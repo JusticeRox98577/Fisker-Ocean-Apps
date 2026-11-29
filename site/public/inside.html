@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inside SuperNova · Ocean Live</title>
+<meta name="description" content="Turn the SuperNova boards in 3D, pull them apart and tap a chip to see what it does. The real board designs, with the real parts.">
+<link rel="canonical" href="https://oceanlive.org/inside">
+<meta property="og:url" content="https://oceanlive.org/inside">
+<meta name="theme-color" content="#0B2545">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ocean Live">
+<meta property="og:title" content="Inside SuperNova · Ocean Live">
+<meta property="og:description" content="Turn the SuperNova boards in 3D, pull them apart and tap a chip to see what it does. The real board designs, with the real parts.">
+<meta property="og:image" content="https://oceanlive.org/icons/icon-512.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:image:alt" content="The Ocean Live app icon">
+<meta name="twitter:card" content="summary">
+<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/inside.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script src="/app.js" defer></script>
+<script type="module" src="/js/inside.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="paper" aria-hidden="true"></div>
+<div class="progress" aria-hidden="true"><i></i></div>
+
+<header class="site-header" id="top">
+  <nav class="wrap nav" aria-label="Main">
+    <a class="brand" href="/" aria-label="Ocean Live home">
+      <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+      Ocean Live
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <ul class="nav-links" id="nav-links">
+      <li><a href="/#features">Features</a></li>
+      <li><a href="/help">Help</a></li>
+      <li><a href="/codes">Fault codes</a></li>
+      <li><a href="/calculators">Calculators</a></li>
+      <li><a href="/releases">Releases</a></li>
+      <li><a href="/roadmap">Roadmap</a></li>
+      <li><a href="/site-index">All pages</a></li>
+      <li class="nav-menu-only"><a href="/#download">Downloads</a></li>
+    </ul>
+    <a class="btn btn-primary btn-small nav-cta" href="/#download">Downloads</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="doc-hero">
+  <div class="wrap">
+    <div class="lightbar" aria-hidden="true"></div>
+    <div class="eyebrow">Nova · Inside look</div>
+    <h1>Inside SuperNova</h1>
+    <p>Turn it, pull it apart and tap a chip to see what it does. These are my real board designs, drawn straight from the files that go to the factory.</p>
+  </div>
+</section>
+<div class="wrap in-wrap">
+<div class="in-stage" id="in-stage">
+  <canvas id="in-c" aria-label="3D model of the SuperNova boards"></canvas>
+  <div class="in-load" id="in-load"><div>Loading the boards<i><b id="in-prog"></b></i></div></div>
+  <div class="in-hint">Drag to turn · pinch or scroll to zoom · tap a chip</div>
+  <div class="in-card" id="in-card"><button id="in-close" aria-label="Close">×</button><small id="in-k"></small><h3 id="in-t"></h3><em id="in-s"></em><p id="in-p"></p></div>
+  <div class="in-hud">
+    <label class="in-pill">Pull apart <input id="in-ex" type="range" min="0" max="1" step="0.01" value="0"></label>
+    <button class="in-pill" id="in-spin" aria-pressed="true">Spin</button>
+    <button class="in-pill" id="in-flip">Underside</button>
+    <button class="in-pill" id="in-home">Reset</button>
+  </div>
+</div>
+<div class="in-tour" id="in-tour" aria-label="Parts to look at"></div>
+
+<section class="in-sec">
+  <h2>What you're looking at</h2>
+  <div class="in-grid">
+    <div class="in-tile"><b>Main board</b><h3>Nova Core</h3><p>The big board. It holds the Android computer, both radios, the car network chips and the power supply that lives on the car's 12 V.</p></div>
+    <div class="in-tile"><b>Plug-in</b><h3>The brain</h3><p>A quad-core computer module with its own memory and storage, running full Android. It plugs in, so it can be replaced or upgraded later.</p></div>
+    <div class="in-tile"><b>Plug-in</b><h3>Video card</h3><p>Sits between the car and its center screen. It can show the factory picture or Nova's, and lets go of the screen by itself if anything is wrong.</p></div>
+    <div class="in-tile"><b>Built in</b><h3>A Nova Light</h3><p>A low-power LTE and GPS chip that stays reachable while the car sleeps, for the Ocean Live phone app.</p></div>
+  </div>
+</section>
+
+<section class="in-sec">
+  <h2>Built to be safe in a car</h2>
+  <div class="in-grid">
+    <div class="in-tile"><h3>Reverse is always the factory camera</h3><p>A small chip on the video card decides who has the screen. It doesn't run Android and it doesn't wait for it.</p></div>
+    <div class="in-tile"><h3>No power, no Nova</h3><p>Four relays connect the car straight to its screen whenever the card is off. Unplugged, the car is stock again.</p></div>
+    <div class="in-tile"><h3>Two computers, on purpose</h3><p>Android does the apps. A separate small chip watches power, sleep and the car network, so a busy or restarting Android never matters to the car.</p></div>
+  </div>
+</section>
+
+<section class="in-sec">
+  <h2>What I'm keeping for later</h2>
+  <div class="in-grid">
+    <div class="in-tile in-soon"><h3>The home screen</h3><p>What it looks like on the center screen, and a few things you can do with it that I think you'll like.</p></div>
+    <div class="in-tile in-soon"><h3>The case</h3><p>What all of this sits in, and where it goes in the car.</p></div>
+    <div class="in-tile in-soon"><h3>The install</h3><p>How it plugs in without cutting anything.</p></div>
+  </div>
+  <p class="in-note in-gap">Where it stands: the designs are finished and checked on the computer. The first SuperNova boards haven't been built yet, so details can still change. The compute module and the LTE card are bought parts and are drawn here from their datasheets.</p>
+</section>
+  <p class="in-note in-gap"><a class="btn btn-primary" href="https://preorder.oceanlive.org/" rel="noopener">Reserve a Nova</a></p>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="/">
+          <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+          Ocean Live
+        </a>
+        <p>Battery, 12V, trips and fault codes for the Fisker Ocean, read from the car through a Bluetooth OBD adapter.</p>
+      </div>
+      <div>
+        <h2>App</h2>
+        <ul>
+          <li><a href="/#download">Download</a></li>
+          <li><a href="/releases">Releases</a></li>
+          <li><a href="/roadmap">Roadmap</a></li>
+          <li><a href="/help">Help</a></li>
+          <li><a href="/codes">Fault codes</a></li>
+          <li><a href="/glossary">Glossary</a></li>
+          <li><a href="/calculators">Calculators</a></li>
+          <li><a href="/news">News by email</a></li>
+          <li><a href="/#faq">FAQ</a></li>
+          <li><a href="/site-index">All pages</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/about">About</a></li>
+          <li><a href="/press">Press kit</a></li>
+          <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps" rel="noopener">GitHub</a></li>
+          <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/blob/main/LICENSE" rel="noopener">License</a></li>
+          <li><a href="/credits">Credits</a></li>
+          <li><a href="https://status.oceanlive.org/" rel="noopener">Service status</a></li>
+          <li><a href="mailto:justice@oceanlive.org">Contact</a></li>
+          <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/issues/new/choose" rel="noopener">Report a bug</a></li>
+          <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/security/advisories/new" rel="noopener">Report a vulnerability</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Privacy</h2>
+        <ul>
+          <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="https://account.oceanlive.org/" rel="noopener">Your account</a></li>
+          <li><a href="/delete-account">Delete your account</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="disclaimer">
+      <p>Ocean Live is an independent, owner-made app. It is not affiliated with or endorsed by Fisker Inc. "Fisker" and "Fisker Ocean" are trademarks of their respective owners and are used only to describe the vehicle the app works with. Other names are trademarks of their owners.</p>
+      <p>3D model: <a href="https://sketchfab.com/3d-models/fisker-ocean-low-poly-f506bfe876864c04b68bdfc59070739a" rel="noopener">"Fisker Ocean (low-poly)"</a> by <a href="https://sketchfab.com/LagzDesign" rel="noopener">LagzDesign</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, changed: drawn as lines, compressed, doors separated. <a href="/credits">All credits</a>.</p>
+      <p>Use at your own risk. Values shown by the app are not a dealer diagnosis. © 2026 Ocean Live LLC.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

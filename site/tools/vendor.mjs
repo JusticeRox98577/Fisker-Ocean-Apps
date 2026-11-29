@@ -35,6 +35,7 @@ copyFileSync(join(NM, "three/LICENSE"), join(OUT, "three/LICENSE"));
 // Addons the site imports, plus whatever they import.
 const ADDONS = [
   "loaders/GLTFLoader.js",
+  "controls/OrbitControls.js",
   "libs/meshopt_decoder.module.js",
   "environments/RoomEnvironment.js",
   "postprocessing/EffectComposer.js",

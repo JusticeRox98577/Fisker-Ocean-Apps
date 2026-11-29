@@ -30,6 +30,7 @@ downloads from Cloudflare R2, so the pages only ever talk to oceanlive.org.
 | `/roadmap` | What is planned, in progress and done, with vote counts (voting is on account.oceanlive.org) |
 | `/community`, `/community/<id>` | Notes from Ocean owners, approved on the admin page (filled in by the Worker) |
 | `/about`, `/press` | Who makes Ocean Live, and the press kit |
+| `/inside` | Inside SuperNova: the Nova boards in 3D with their real parts (`js/inside.js`, `inside.css`, `models/nova-core.glb`, `models/video-card.glb`, `img/inside/`; built by `docs/inside` in the Oceanlive-nova repo) |
 | `/site-index` | Every page, grouped |
 
 The fault code, module and glossary pages are made only from the public owner guide
