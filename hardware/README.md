@@ -61,6 +61,36 @@ When a picked person answers, you get an email ("said yes" or "said no"). Replyi
 them. A no frees the board straight away; once their board has gone to someone else, they can't
 take it back.
 
+## CAN research (the Research tab)
+
+For your own Nova Light running the research build (Oceanlive-nova `fw/nrf/light_research.conf`): the
+board listens to the car's CAN networks and reports which IDs it sees. Off for every box until you
+mark a board as a research board (Research tab, or the button on a Nova Light in the Boxes tab).
+Customer boxes are never marked, so none of this reaches them. Code: `src/research.ts`.
+
+- **Bit rates:** per CAN channel, *Detect* or one fixed rate from the firmware's list. The board gets
+  them at its next check-in (every 5 minutes while the car is awake).
+- **ID map:** the board sends it at every awake check-in; the page shows frames, errors and IDs per
+  channel and a sortable table (frames, length, FD/BRS, which bytes change, lowest and highest per
+  byte). *Download ID map* gives the board's raw `NLR1` block.
+- **Capture now** asks for the last 2 MB of the board's log (512 sectors of 4096 bytes, 128 per
+  check-in). The list shows how far each capture is. **Download** gives one `.nlc` file:
+
+  ```
+  "NLC1\n"
+  one line of JSON ended by "\n": the board's meta (capture, unix, up, seq, sectors, rates, fixed, fw)
+      plus uid, asked, started, finished (milliseconds, or null) and received (sectors in this file)
+  then per sector, in ascending seq: seq as 4 bytes little-endian, then the sector's 4096 bytes
+  ```
+
+  **Delete** removes a capture and its sectors. Everything is kept in the D1 database (a capture is
+  at most 2 MB), so delete captures you no longer need.
+
+The board's uploads (`POST /api/box/research`) carry no secret, like its check-ins. They are only
+taken from a board marked research, for a capture you asked for, in the exact sizes the firmware
+sends, and up to 2400 an hour per board. Someone who knows the board's device ID could replace its ID
+map or spoil a capture in progress; they can't read anything or change a setting.
+
 ## Pre-orders (preorder.oceanlive.org)
 
 The same Worker answers on `preorder.oceanlive.org`, where the home page is `public/preorder.html`.
@@ -118,7 +148,7 @@ earlier answer.
 
 - `src/` the Worker: `form.ts` (checking an answer), `store.ts` (D1, the CSV, the ranking and the
   public counts), `auth.ts` (admin sign-in), `testers.ts` (picking testers and their answers),
-  `mail.ts` (sending through the mail Worker), `index.ts` (the API).
+  `mail.ts` (sending through the mail Worker), `research.ts` (the CAN research build), `index.ts` (the API).
 - `public/` the pages: `index.html` (sign-up), `admin.html`, `invite.html`. Plain HTML, CSS and
   JavaScript modules, in the oceanlive.org look.
 - `migrations/` the database tables.

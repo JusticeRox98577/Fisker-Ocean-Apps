@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0B2545">
 <meta name="color-scheme" content="dark">
 <title>Admin · Ocean Live hardware</title>
-<meta name="description" content="Nova pre-orders, beta sign-ups, boxes and releases.">
+<meta name="description" content="Nova pre-orders, beta sign-ups, boxes, CAN research and releases.">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -46,6 +46,7 @@
       <button class="tab" role="tab" type="button" id="tab-preorders" aria-controls="panel-preorders" data-tab="preorders">Pre-orders</button>
       <button class="tab" role="tab" type="button" id="tab-beta" aria-controls="panel-beta" data-tab="beta">Beta sign-ups</button>
       <button class="tab" role="tab" type="button" id="tab-boxes" aria-controls="panel-boxes" data-tab="boxes">Boxes</button>
+      <button class="tab" role="tab" type="button" id="tab-research" aria-controls="panel-research" data-tab="research">Research</button>
       <button class="tab" role="tab" type="button" id="tab-releases" aria-controls="panel-releases" data-tab="releases">Releases</button>
       <button class="tab" role="tab" type="button" id="tab-dev" aria-controls="panel-dev" data-tab="dev">Developers</button>
     </nav>
@@ -121,6 +122,27 @@
         <p class="code-out" id="code-out" hidden></p>
       </details>
       <ul class="people" id="boxes"></ul>
+    </section>
+
+    <!-- CAN research: the owner's own Nova Light with the research build -->
+    <section class="tab-panel" role="tabpanel" id="panel-research" aria-labelledby="tab-research" hidden>
+      <header class="panel-head">
+        <div>
+          <h1 class="h-md">CAN research (<span id="res-n">0</span>)</h1>
+          <p class="muted small">Your own Nova Light with the research build: it listens to the car's CAN networks (it never sends on them) and reports which IDs it sees. Nothing here applies to a box until you mark it below. The board picks up changes at its next check-in, every 5 minutes while the car is awake.</p>
+        </div>
+        <button class="btn btn-ghost btn-small" type="button" id="res-reload">Refresh</button>
+      </header>
+      <details class="card fold">
+        <summary>Mark a board as a research board</summary>
+        <p class="muted small">Only for a board that runs the research build. Its check-ins then get the bit rates and capture number set here, and its uploads are kept. The device ID is what <code>nova id</code> prints on the board.</p>
+        <div class="row">
+          <input class="input" id="res-uid" placeholder="Device ID, 24 hex digits" aria-label="Device ID" autocomplete="off" spellcheck="false">
+          <button class="btn btn-primary btn-small" type="button" id="res-mark">Mark as research</button>
+        </div>
+        <p class="muted small" id="res-msg" role="status"></p>
+      </details>
+      <ul class="people" id="research"></ul>
     </section>
 
     <!-- Releases -->

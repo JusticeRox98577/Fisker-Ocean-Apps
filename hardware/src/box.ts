@@ -9,6 +9,7 @@
  *   carries commands (the Light is listen-only). When a newer Light build is published (stable channel,
  *   release target nrf-light) it adds { update: { id, v, size } }: the Light downloads
  *   /api/updates/file/<id> with Range while the car is awake and its bootloader installs it.
+ *   A Light the admin marked "research" also gets { research: { capture, rates } } (research.ts).
  * The Nova screen (compute module), to pair a phone:
  *   POST /api/box/pair/start { uid }        -> { code, secret, expiresIn }   the code is shown on screen;
  *                                              the secret never leaves the car screen
@@ -31,6 +32,7 @@
 import { ed25519 } from "@noble/curves/ed25519";
 import { hex, unhex } from "./dev";
 import type { Env } from "./env";
+import { checkinBlock } from "./research";
 import { json, randomToken, sha256 } from "./util";
 
 const PAIR_MS = 10 * 60 * 1000;
@@ -85,10 +87,13 @@ export async function checkin(env: Env, b: Record<string, unknown>, now: number)
       `SELECT id, version, size FROM releases WHERE target = 'nrf-light' AND retired = 0 AND channel = 'stable'
          AND version > ?1 AND size <= ?2 ORDER BY version DESC LIMIT 1`,
     ).bind(num(b.fw), LIGHT_STAGING).first<{ id: number; version: number; size: number }>();
+    // only a board the admin marked "research" (research.ts): bit rates and the capture to send
+    const research = await checkinBlock(env, uid);
     return json({
       commands: [], t: Math.floor(now / 1000),
       ...(readings?.ack !== undefined ? { ack: readings.ack } : {}),
       ...(rel ? { update: { id: rel.id, v: rel.version, size: rel.size } } : {}),
+      ...(research ? { research } : {}),
     });
   }
   // commands still valid and above the car's counter (it ignores the rest anyway)
@@ -272,7 +277,8 @@ export async function listBoxes(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
     `SELECT b.uid, b.kind, b.last_seen, b.fw, b.v12, b.rsrp, b.phones, b.ignition, b.state, b.budget_kb, b.alerts,
        b.last_cmd_action, b.last_cmd_result,
-       (SELECT COUNT(*) FROM commands c WHERE c.uid = b.uid) AS commands
+       (SELECT COUNT(*) FROM commands c WHERE c.uid = b.uid) AS commands,
+       COALESCE((SELECT r.research FROM research_boxes r WHERE r.uid = b.uid), 0) AS research
      FROM boxes b ORDER BY b.last_seen DESC LIMIT 200`,
   ).all();
   return json({ boxes: results });

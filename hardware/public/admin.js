@@ -254,6 +254,21 @@ async function loadBoxes() {
         b.last_cmd_action ? `last: ${b.last_cmd_result >= 128 ? "refused by the car" : TX[b.last_cmd_result] || b.last_cmd_result}` : "",
       ]),
     ].filter(Boolean).join(" · ")));
+    if (light) {
+      // the research build is for the owner's own board only (the Research tab)
+      const actions = el("div", "actions");
+      if (b.research) {
+        actions.append(el("span", "small muted", "Research board: see the Research tab."));
+      } else {
+        const mark = el("button", "btn btn-small btn-ghost", "Mark as research board");
+        mark.type = "button";
+        mark.addEventListener("click", () => {
+          if (confirm(`Mark ${b.uid} as a research board? Only for your own board with the research build: its check-ins then get bit rates and capture requests.`)) markResearch(b.uid, true);
+        });
+        actions.append(mark);
+      }
+      li.append(actions);
+    }
     return li;
   }) : [el("li", "muted", "No Nova box has checked in yet.")]));
 }
@@ -471,6 +486,286 @@ $("code-make").addEventListener("click", async () => {
   $("code-msg").textContent = `Code for ${out.uid}: print it now, it isn't shown again.`;
   $("code-out").textContent = out.code;
   $("code-out").hidden = false;
+});
+
+// ---- CAN research (the owner's own Nova Light with the research build) ---------------------------
+// Server: src/research.ts. The ID map arrives as the board's own "NLR1" block and is decoded here.
+
+let resRates = [];            // the firmware's bit rate list: [nominal, data] in bit/s
+const idMapOpen = new Map();  // uid -> { sort, up, ch }: ID maps that are showing, kept across refreshes
+const kbit = (n) => (n >= 1000000 ? `${n / 1000000} Mbit/s` : `${n / 1000} kbit/s`);
+const rateName = (i) => (resRates[i] ? `${kbit(resRates[i][0])}, data ${kbit(resRates[i][1])}` : `rate ${i}`);
+const FD_LEN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64]; // CAN FD: length code -> bytes
+const hex2 = (b) => b.toString(16).padStart(2, "0");
+
+async function markResearch(uid, on) {
+  const out = await call("/api/admin/research/box", { uid, research: on });
+  if (out.signedOut) return showSignIn();
+  if (out.error) return say($("dash-status"), out.error, "error");
+  say($("dash-status"), on ? `${uid} is a research board now.` : `${uid} is no longer a research board. Its captures are kept until you delete them.`, "ok");
+  loadBoxes();
+  loadResearch();
+}
+
+/** The "NLR1" block (lr_stats in the firmware): a 48-byte head, then 36 bytes per ID. Null if it isn't one. */
+function decodeIdMap(buf) {
+  const b = new Uint8Array(buf);
+  const dv = new DataView(buf);
+  if (b.length < 48 || String.fromCharCode(...b.subarray(0, 4)) !== "NLR1") return null;
+  const four = (o) => [0, 1, 2, 3].map((i) => dv.getUint32(o + 4 * i, true));
+  const n = Math.min(dv.getUint32(4, true), Math.floor((b.length - 48) / 36));
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const o = 48 + 36 * i;
+    const id = dv.getUint32(o + 4, true);
+    const fd = !!(b[o + 1] & 1);
+    const len = fd ? FD_LEN[b[o + 2] & 15] : Math.min(b[o + 2], 8);
+    rows.push({ ch: b[o], fd, brs: !!(b[o + 1] & 2), len, changed: b[o + 3], ext: id >>> 31, id: id & 0x1fffffff,
+      count: dv.getUint32(o + 8, true), last: b.subarray(o + 12, o + 20), min: b.subarray(o + 20, o + 28), max: b.subarray(o + 28, o + 36) });
+  }
+  return { dropped: dv.getUint32(8, true), frames: four(12), errors: four(28), rows };
+}
+
+const bits = (v) => { let n = 0; for (let i = 0; i < 8; i++) n += (v >> i) & 1; return n; };
+const ID_COLS = [
+  ["ch", "Ch", (r) => r.ch], ["id", "ID", (r) => r.ext * 0x20000000 + r.id], ["count", "Frames", (r) => r.count],
+  ["len", "Bytes", (r) => r.len], ["fd", "FD", (r) => Number(r.fd)], ["brs", "BRS", (r) => Number(r.brs)],
+  ["changed", "Bytes that change", (r) => bits(r.changed)],
+];
+
+/** The ID map of one board: totals per channel, then a table that sorts on a click on a heading. */
+function idMapView(map, at, state, rateText) {
+  const box = el("div", "person");
+  const n = (x) => x.toLocaleString();
+  box.append(el("p", "small muted", `As of ${when(at)}: ${n(map.rows.length)} IDs${map.dropped ? `; ${n(map.dropped)} frames of further IDs didn't fit (the map holds 640)` : ""}. The table shows the first 8 bytes of each frame.`));
+  const chans = el("ul", "small dev-log");
+  for (let c = 0; c < 4; c++) {
+    chans.append(el("li", "", `CAN${c + 1}: ${n(map.frames[c])} frames, ${n(map.errors[c])} errors, ${map.rows.filter((r) => r.ch === c + 1).length} IDs · ${rateText[c]}`));
+  }
+  box.append(chans);
+  const pick = el("select", "input");
+  pick.setAttribute("aria-label", "Channel");
+  for (const [v, t] of [[0, "All channels"], [1, "CAN1"], [2, "CAN2"], [3, "CAN3"], [4, "CAN4"]]) {
+    const o = el("option", "", t);
+    o.value = String(v);
+    pick.append(o);
+  }
+  pick.value = String(state.ch);
+  const wrap = el("div", "idmap-wrap");
+  const draw = () => {
+    const col = ID_COLS.find((c) => c[0] === state.sort) || ID_COLS[0];
+    const rows = map.rows.filter((r) => !state.ch || r.ch === state.ch)
+      .sort((a, b) => (col[2](a) - col[2](b)) * (state.up ? 1 : -1) || a.ch - b.ch || a.id - b.id);
+    const table = el("table", "idmap");
+    const hr = el("tr");
+    for (const [key, name] of ID_COLS) {
+      const th = el("th");
+      th.scope = "col";
+      if (key === state.sort) th.setAttribute("aria-sort", state.up ? "ascending" : "descending");
+      const b = el("button", "", `${name}${key === state.sort ? (state.up ? " ▲" : " ▼") : ""}`);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        // a second click on the same heading turns the order round; counts start with the biggest
+        state.up = key === state.sort ? !state.up : key === "ch" || key === "id";
+        state.sort = key;
+        draw();
+      });
+      th.append(b);
+      hr.append(th);
+    }
+    for (const name of ["Last", "Lowest", "Highest"]) hr.append(Object.assign(el("th", "", name), { scope: "col" }));
+    const head = el("thead");
+    head.append(hr);
+    const body = el("tbody");
+    for (const r of rows) {
+      const tr = el("tr");
+      const shown = Math.min(r.len, 8);
+      const bytes = (a) => [...a.subarray(0, shown)].map(hex2).join(" ");
+      // one place per byte: its number if it ever changed, a dot if it stayed the same
+      const changing = Array.from({ length: shown }, (_, i) => ((r.changed >> i) & 1 ? String(i) : "·")).join(" ");
+      tr.append(el("td", "", String(r.ch)), el("td", "", `${r.id.toString(16).toUpperCase().padStart(r.ext ? 8 : 3, "0")}${r.ext ? " x" : ""}`),
+        el("td", "num", n(r.count)), el("td", "num", String(r.len)), el("td", r.fd ? "" : "quiet", r.fd ? "FD" : "–"),
+        el("td", r.brs ? "" : "quiet", r.brs ? "BRS" : "–"), el("td", r.changed ? "" : "quiet", changing || "–"),
+        el("td", "", bytes(r.last)), el("td", "quiet", bytes(r.min)), el("td", "quiet", bytes(r.max)));
+      body.append(tr);
+    }
+    table.append(head, body);
+    wrap.replaceChildren(rows.length ? table : el("p", "muted small", "No IDs on this channel yet."));
+  };
+  pick.addEventListener("change", () => { state.ch = Number(pick.value); draw(); });
+  draw();
+  box.append(pick, wrap, el("p", "small muted", "ID in hex (x = 29-bit). Bytes that change: the byte's number where it changed, a dot where it never did. Lowest and highest are per byte."));
+  return box;
+}
+
+function researchCard(b) {
+  const li = el("li", "person panel");
+  const head = el("div", "person-head");
+  const who = el("div");
+  who.append(el("h3", "", `Research board ${b.uid}`), el("span", "small muted", b.last_seen
+    ? `Last seen ${when(b.last_seen)} · firmware ${ver(b.fw)}${b.kind && b.kind !== "light" ? " · checks in as a SuperNova: the research block only goes to a Light" : ""}`
+    : "Hasn't checked in yet"));
+  head.append(who, el("span", `pill is-${b.research ? "accepted" : "declined"}`, b.research ? "Research on" : "Research off"));
+  li.append(head);
+
+  // what the board reported with its newest capture: the rate each channel was running at
+  const lastMeta = b.captures.find((c) => c.meta && Array.isArray(c.meta.rates));
+  const rateText = b.rates.map((r, i) => {
+    if (r >= 0) return `fixed at ${rateName(r)}`;
+    return lastMeta ? `detecting; ${rateName(lastMeta.meta.rates[i])} at capture ${lastMeta.capture}` : "detecting (the rate found is reported with each capture)";
+  });
+
+  if (b.research) {
+    // bit rates: detect, or one of the firmware's list
+    const rates = el("div", "rate-row");
+    const picks = b.rates.map((r, i) => {
+      const lab = el("label", "", `CAN${i + 1} bit rate`);
+      const sel = el("select", "input");
+      const auto = el("option", "", "Detect (try each rate)");
+      auto.value = "-1";
+      sel.append(auto);
+      resRates.forEach((_, k) => {
+        const o = el("option", "", rateName(k));
+        o.value = String(k);
+        sel.append(o);
+      });
+      sel.value = String(r);
+      lab.append(sel);
+      rates.append(lab);
+      return sel;
+    });
+    li.append(rates);
+    const actions = el("div", "actions");
+    const save = el("button", "btn btn-small btn-ghost", "Save bit rates");
+    save.type = "button";
+    save.addEventListener("click", async () => {
+      const out = await call("/api/admin/research/rates", { uid: b.uid, rates: picks.map((p) => Number(p.value)) });
+      if (out.signedOut) return showSignIn();
+      if (out.error) return say($("dash-status"), out.error, "error");
+      say($("dash-status"), "Bit rates saved. The board uses them from its next check-in.", "ok");
+      loadResearch();
+    });
+    const cap = el("button", "btn btn-small btn-primary", "Capture now");
+    cap.type = "button";
+    cap.addEventListener("click", async () => {
+      cap.disabled = true;
+      const out = await call("/api/admin/research/capture", { uid: b.uid });
+      if (out.signedOut) return showSignIn();
+      if (out.error) { cap.disabled = false; return say($("dash-status"), out.error, "error"); }
+      say($("dash-status"), `Capture ${out.capture} asked for. At its next check-in the board freezes its log and sends the last 2 MB, 512 KB per check-in.`, "ok");
+      loadResearch();
+    });
+    actions.append(cap, save);
+    li.append(actions);
+  }
+
+  // the ID map
+  const mapBox = el("div", "person");
+  const showMap = async () => {
+    const state = idMapOpen.get(b.uid);
+    let buf = null;
+    try {
+      const res = await fetch(`/api/admin/research/stats?uid=${b.uid}`, { credentials: "same-origin", cache: "no-store" });
+      if (res.ok) buf = await res.arrayBuffer();
+    } catch { /* shown below */ }
+    const map = buf && decodeIdMap(buf);
+    mapBox.replaceChildren(map ? idMapView(map, b.stats_at, state, rateText) : el("p", "muted small", "Couldn't read the ID map. Refresh and try again."));
+  };
+  const mapActions = el("div", "actions");
+  if (b.stats_at) {
+    const show = el("button", "btn btn-small btn-ghost", idMapOpen.has(b.uid) ? "Hide the ID map" : "Show the ID map");
+    show.type = "button";
+    show.addEventListener("click", () => {
+      if (idMapOpen.has(b.uid)) {
+        idMapOpen.delete(b.uid);
+        mapBox.replaceChildren();
+        show.textContent = "Show the ID map";
+      } else {
+        idMapOpen.set(b.uid, { sort: "ch", up: true, ch: 0 });
+        show.textContent = "Hide the ID map";
+        showMap();
+      }
+    });
+    const dl = el("a", "btn btn-small btn-ghost", "Download ID map");
+    dl.href = `/api/admin/research/stats?uid=${b.uid}`;
+    dl.download = "";
+    mapActions.append(show, dl);
+    li.append(el("p", "facts", `ID map from ${when(b.stats_at)} (${Math.max(0, (b.stats_bytes - 48) / 36)} IDs)`));
+    if (idMapOpen.has(b.uid)) showMap();
+  } else {
+    li.append(el("p", "facts", "No ID map yet: the board sends one at every check-in while the car is awake."));
+  }
+  const stop = el("button", `btn btn-small btn-ghost${b.research ? " btn-danger" : ""}`, b.research ? "Stop research" : "Turn research on again");
+  stop.type = "button";
+  stop.addEventListener("click", () => {
+    if (!b.research || confirm(`Stop research on ${b.uid}? Its check-ins go back to normal and its uploads are refused. Captures stay until you delete them.`)) markResearch(b.uid, !b.research);
+  });
+  mapActions.append(stop);
+  li.append(mapActions, mapBox);
+
+  // captures
+  li.append(el("h4", "section-title", `Captures (${b.captures.length})`));
+  const list = el("ul", "captures");
+  for (const c of b.captures) {
+    const row = el("li");
+    const state = c.finished_at ? `finished ${when(c.finished_at)}` : c.started_at ? "the board is still sending" : "waiting for the board's next check-in";
+    row.append(el("b", "", `Capture ${c.capture}`));
+    row.append(el("span", "small muted", [
+      `asked ${when(c.asked_at)}`,
+      c.started_at ? `started ${when(c.started_at)}` : "",
+      state,
+      c.meta && c.meta.unix ? `log frozen ${when(c.meta.unix * 1000)}` : "",
+    ].filter(Boolean).join(" · ")));
+    if (c.started_at) {
+      const bar = el("progress");
+      bar.max = Math.max(c.sectors, 1);
+      bar.value = c.received;
+      bar.setAttribute("aria-label", `Capture ${c.capture} progress`);
+      row.append(bar, el("span", "small", `${c.received} of ${c.sectors} sectors received (${(c.received * 4096 / 1048576).toFixed(2)} MB)${c.finished_at && c.received < c.sectors ? "; the rest were never written on the board" : ""}`));
+    }
+    const actions = el("div", "actions");
+    if (c.started_at) {
+      const dl = el("a", "btn btn-small btn-primary", c.finished_at ? "Download" : "Download what arrived so far");
+      dl.href = `/api/admin/research/download?uid=${b.uid}&capture=${c.capture}`;
+      dl.download = "";
+      actions.append(dl);
+    }
+    const del = el("button", "btn btn-small btn-ghost btn-danger", "Delete");
+    del.type = "button";
+    del.addEventListener("click", async () => {
+      if (!confirm(`Delete capture ${c.capture} and its ${c.received} sectors? ${c.finished_at ? "" : "The board stops sending it. "}This can't be undone.`)) return;
+      const out = await call("/api/admin/research/delete", { uid: b.uid, capture: c.capture });
+      if (out.signedOut) return showSignIn();
+      if (out.error) return say($("dash-status"), out.error, "error");
+      loadResearch();
+    });
+    actions.append(del);
+    row.append(actions);
+    list.append(row);
+  }
+  if (!b.captures.length) list.append(el("li", "muted small", "None yet. \"Capture now\" asks the board for the last 2 MB of its log."));
+  li.append(list);
+  return li;
+}
+
+async function loadResearch() {
+  const out = await call("/api/admin/research");
+  if (out.signedOut || out.error) return;
+  resRates = out.rates;
+  $("res-n").textContent = String(out.boxes.filter((b) => b.research).length);
+  $("research").replaceChildren(...(out.boxes.length ? out.boxes.map(researchCard) : [el("li", "muted", "No research board yet.")]));
+}
+
+$("res-reload").addEventListener("click", loadResearch);
+$("res-mark").addEventListener("click", async () => {
+  const uid = $("res-uid").value.trim().toLowerCase();
+  if (!/^[0-9a-f]{24}$/.test(uid)) {
+    $("res-msg").textContent = "The device ID is 24 hex digits (nova id on the board).";
+    return;
+  }
+  $("res-msg").textContent = "";
+  $("res-uid").value = "";
+  await markResearch(uid, true);
 });
 
 // ---- releases -----------------------------------------------------------------------------------
@@ -696,6 +991,7 @@ async function load() {
   loadDev();
   loadReleases();
   loadBoxes();
+  loadResearch();
   loadPreorders();
 }
 

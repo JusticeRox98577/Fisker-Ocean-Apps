@@ -18,6 +18,7 @@
  *   POST /api/admin/delete    { email }   remove their answer
  *
  * SuperNova boxes (box.ts): /api/box/* for cars, car screens and phones; /api/admin/boxes.
+ * The research build on the owner's own Nova Light (research.ts): POST /api/box/research; /api/admin/research*.
  * Nova releases (releases.ts): GET /api/updates, /api/updates/file/<id>; /api/admin/releases*.
  * Developer access to Nova boxes (dev.ts): POST /api/dev/checkin from boxes, /api/admin/dev* for the owner.
  *
@@ -35,6 +36,7 @@ import { allRows, deleteSignUp, publicStats, saveSignUp, tally, toCsv } from "./
 import { checkin, checkins, listCerts, register, revoke } from "./dev";
 import * as releases from "./releases";
 import * as box from "./box";
+import * as research from "./research";
 import * as preorders from "./preorders";
 import { inviteAnswer, inviteInfo, pick, unpick } from "./testers";
 import { bump, cleanup, json, plainHeaders, readJson, sameOrigin, sha256, tokenFrom } from "./util";
@@ -144,6 +146,18 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
     if (!body || body === "too-big") return badBody();
     return box.makeBoxCode(env, body, now);
   }
+  if (path === "/api/admin/research") return req.method === "GET" ? research.list(env) : wrongMethod("GET");
+  if (path === "/api/admin/research/stats") return req.method === "GET" ? research.statsFile(env, new URL(req.url)) : wrongMethod("GET");
+  if (path === "/api/admin/research/download") return req.method === "GET" ? research.download(env, new URL(req.url)) : wrongMethod("GET");
+  if (["/api/admin/research/box", "/api/admin/research/rates", "/api/admin/research/capture", "/api/admin/research/delete"].includes(path)) {
+    if (req.method !== "POST") return wrongMethod("POST");
+    if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
+    const body = await readJson(req);
+    if (!body || body === "too-big") return badBody();
+    if (path.endsWith("/box")) return research.setBox(env, body, now);
+    if (path.endsWith("/rates")) return research.setRates(env, body);
+    return path.endsWith("/capture") ? research.captureNow(env, body, now) : research.deleteCapture(env, body);
+  }
   if (path === "/api/admin/preorders") return req.method === "GET" ? preorders.list(env, new URL(req.url), now) : wrongMethod("GET");
   if (path === "/api/admin/tester-signature") {
     if (req.method !== "GET") return wrongMethod("GET");
@@ -238,6 +252,10 @@ export default {
             "/api/box/pair/finish": box.pairFinish, "/api/box/claim": box.claim, "/api/box/command": box.command }[url.pathname]!;
           return await fn(env, body, now);
         }
+        case "/api/box/research":
+          // from a research board: a binary body, counted per board (research.ts)
+          if (req.method !== "POST") return wrongMethod("POST");
+          return await research.upload(env, req, url, now);
         case "/api/box/pair/poll":
           if (req.method !== "GET") return wrongMethod("GET");
           return await box.pairPoll(env, url.searchParams.get("code") ?? "", url.searchParams.get("secret") ?? "", now);
