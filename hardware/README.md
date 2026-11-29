@@ -83,8 +83,14 @@ Customer boxes are never marked, so none of this reaches them. Code: `src/resear
   then per sector, in ascending seq: seq as 4 bytes little-endian, then the sector's 4096 bytes
   ```
 
-  **Delete** removes a capture and its sectors. Everything is kept in the D1 database (a capture is
-  at most 2 MB), so delete captures you no longer need.
+  One capture at a time: **Capture now** is refused while a capture is still waiting or being sent
+  (the board starts only the newest number it is given, so an older one would wait for ever).
+
+  **Delete** removes a finished capture and its sectors. Everything is kept in the D1 database (a
+  capture is at most 2 MB), so delete captures you no longer need. On an unfinished capture the
+  button says **Discard**: it removes the capture here and lets you ask for a new one, but the board
+  can't be told to stop. It still freezes its log and sends the whole capture (up to 2 MB of SIM
+  data); none of it is kept, and a new capture starts only after that.
 
 The board's uploads (`POST /api/box/research`) carry no secret, like its check-ins. They are only
 taken from a board marked research, for a capture you asked for, in the exact sizes the firmware

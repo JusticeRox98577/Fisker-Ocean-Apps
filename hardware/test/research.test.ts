@@ -110,6 +110,8 @@ describe("The Light research build", () => {
     }
     expect((await admin("/rates", { uid: OTHER, rates: [0, 0, 0, 0] })).status).toBe(404);
     expect(((await (await admin("/capture", { uid: UID })).json()) as any).capture).toBe(1);
+    await post("meta", 1, 0, meta(1, 900, 2));
+    await post("end", 1, 0);
     expect(((await (await admin("/capture", { uid: UID })).json()) as any).capture).toBe(2);
     expect((await checkin()).body.research).toEqual({ capture: 2, rates: [0, -1, 3, 5] });
     const out = (await (await admin("")).json()) as any;
@@ -218,19 +220,49 @@ describe("The Light research build", () => {
     expect(results).toEqual([{ seq: 900 }]);
   });
 
+  it("takes one capture at a time: Capture now is refused while one is waiting or being sent", async () => {
+    await admin("/box", { uid: UID, research: true });
+    expect(((await (await admin("/capture", { uid: UID })).json()) as any).capture).toBe(1);
+    // waiting for the board: the board would start only the newer one, and this one would wait for ever
+    const waiting = await admin("/capture", { uid: UID });
+    expect(waiting.status).toBe(409);
+    expect(await waiting.json()).toMatchObject({ capture: 1, error: expect.stringContaining("Capture 1 is still waiting or being sent") });
+    await post("meta", 1, 0, meta(1, 900, 2));
+    await post("log", 1, 900, sector(900));
+    expect((await admin("/capture", { uid: UID })).status).toBe(409); // being sent
+    // nothing changed: same number in the check-in, one capture listed
+    expect((await checkin()).body.research.capture).toBe(1);
+    expect((await listed())[0]).toMatchObject({ capture: 1 });
+    expect((await listed())[0].captures.map((c: any) => c.capture)).toEqual([1]);
+    await post("end", 1, 0);
+    expect(((await (await admin("/capture", { uid: UID })).json()) as any).capture).toBe(2);
+    // a discarded capture doesn't block the next one either, and its number isn't used again
+    expect((await admin("/delete", { uid: UID, capture: 2 })).status).toBe(200);
+    expect(((await (await admin("/capture", { uid: UID })).json()) as any).capture).toBe(3);
+    expect((await listed())[0].captures.map((c: any) => c.capture)).toEqual([3, 1]);
+    // another board's open capture is its own business
+    await admin("/box", { uid: OTHER, research: true });
+    expect(((await (await admin("/capture", { uid: OTHER })).json()) as any).capture).toBe(1);
+    // a board that is no longer research: 404, not 409
+    await admin("/box", { uid: UID, research: false });
+    expect((await admin("/capture", { uid: UID })).status).toBe(404);
+  });
+
   it("lets the admin delete a capture; the board's later parts are answered and dropped", async () => {
     await admin("/box", { uid: UID, research: true });
     await admin("/capture", { uid: UID });
-    await admin("/capture", { uid: UID });
     await post("meta", 1, 0, meta(1, 900, 2));
     await post("log", 1, 899, sector(899));
-    await post("meta", 2, 0, meta(2, 950, 2));
-    await post("log", 2, 950, sector(950));
     expect((await admin("/delete", { uid: UID, capture: 1 })).status).toBe(200);
     expect((await admin("/delete", { uid: UID, capture: 1 })).status).toBe(404);
     expect((await admin("/delete", { uid: UID })).status).toBe(400);
     expect((await admin(`/download?uid=${UID}&capture=1`)).status).toBe(404);
+    await admin("/capture", { uid: UID });
+    await post("meta", 2, 0, meta(2, 950, 2));
+    await post("log", 2, 950, sector(950));
+    // the board wasn't told: it sends the deleted capture to its end, and each part is answered 200 and dropped
     expect(await (await post("log", 1, 900, sector(900))).json()).toEqual({ ok: true, kept: false });
+    expect(await (await post("end", 1, 0)).json()).toEqual({ ok: true, kept: false });
     const { results } = await env.DB.prepare("SELECT capture, seq FROM research_sectors WHERE uid = ?1").bind(UID).all();
     expect(results).toEqual([{ capture: 2, seq: 950 }]); // the other capture is untouched
     expect((await listed())[0].captures.map((c: any) => c.capture)).toEqual([2]);

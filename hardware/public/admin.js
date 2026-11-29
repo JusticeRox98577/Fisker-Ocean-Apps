@@ -652,7 +652,7 @@ function researchCard(b) {
       const out = await call("/api/admin/research/capture", { uid: b.uid });
       if (out.signedOut) return showSignIn();
       if (out.error) { cap.disabled = false; return say($("dash-status"), out.error, "error"); }
-      say($("dash-status"), `Capture ${out.capture} asked for. At its next check-in the board freezes its log and sends the last 2 MB, 512 KB per check-in.`, "ok");
+      say($("dash-status"), `Capture ${out.capture} asked for. At its next check-in the board freezes its log and sends the last 2 MB, 512 KB per check-in. If it is still sending a capture you discarded, it finishes that one first.`, "ok");
       loadResearch();
     });
     actions.append(cap, save);
@@ -730,10 +730,14 @@ function researchCard(b) {
       dl.download = "";
       actions.append(dl);
     }
-    const del = el("button", "btn btn-small btn-ghost btn-danger", "Delete");
+    // the board can't be told to stop (src/research.ts): an unfinished capture is only thrown away here
+    const del = el("button", "btn btn-small btn-ghost btn-danger", c.finished_at ? "Delete" : "Discard");
     del.type = "button";
     del.addEventListener("click", async () => {
-      if (!confirm(`Delete capture ${c.capture} and its ${c.received} sectors? ${c.finished_at ? "" : "The board stops sending it. "}This can't be undone.`)) return;
+      const ask = c.finished_at ? `Delete capture ${c.capture} and its ${c.received} sectors? This can't be undone.`
+        : c.started_at ? `Discard capture ${c.capture} and the ${c.received} sectors received so far? This does not stop the board: it still sends the rest (up to 2 MB of SIM data in all, its log frozen until it is done), and none of it is kept. This can't be undone.`
+        : `Discard capture ${c.capture}? This does not cancel it on the board: at its next check-in it still freezes its log and sends 2 MB of SIM data, and none of it is kept. This can't be undone.`;
+      if (!confirm(ask)) return;
       const out = await call("/api/admin/research/delete", { uid: b.uid, capture: c.capture });
       if (out.signedOut) return showSignIn();
       if (out.error) return say($("dash-status"), out.error, "error");

@@ -22,12 +22,20 @@
  * A capture that is finished or was deleted answers 200 and keeps nothing, so a board that missed an
  * answer carries on instead of sending the same part for ever.
  *
+ * Deleting a capture does not stop the board. The firmware starts the newest number it is given, looks
+ * only at the status of each answer, and has no way to be told "stop": a deleted capture that was still
+ * waiting is frozen and sent all the same (up to 2 MB of SIM data), and one that was being sent is sent
+ * to its end; none of it is kept. For the same reason one board has one open capture at a time: asked
+ * for two, it would run only the newer one and the older would wait for ever.
+ * Follow-up, needs a firmware change: a real cancel, for example the board stops when an answer says
+ * "kept": false, or the check-in block names a capture to give up.
+ *
  * Admin:
  *   GET  /api/admin/research                       boards, their settings and captures, the bit rate list
  *   POST /api/admin/research/box      { uid, research }   mark or unmark a board
  *   POST /api/admin/research/rates    { uid, rates: [4] } -1 = detect, or an index into RATES
- *   POST /api/admin/research/capture  { uid } -> { capture }   "Capture now"
- *   POST /api/admin/research/delete   { uid, capture }   delete a capture and its sectors
+ *   POST /api/admin/research/capture  { uid } -> { capture }   "Capture now"; 409 while one is still open
+ *   POST /api/admin/research/delete   { uid, capture }   delete a capture and its sectors (the board isn't told)
  *   GET  /api/admin/research/stats?uid=              the raw ID map block
  *   GET  /api/admin/research/download?uid=&capture=  one file per capture (the container below)
  *
@@ -217,20 +225,32 @@ export async function setRates(env: Env, b: Record<string, unknown>): Promise<Re
   return done ? json({ ok: true, rates: r }) : json({ error: "Not a research board." }, 404);
 }
 
-/** "Capture now": the board sees the new number at its next check-in, freezes its log and sends it. */
+/**
+ * "Capture now": the board sees the new number at its next check-in, freezes its log and sends it.
+ * Refused while the board has a capture that isn't finished: the board starts only the newest number,
+ * and only when it isn't sending one, so a second request would leave the first waiting for ever.
+ */
 export async function captureNow(env: Env, b: Record<string, unknown>, now: number): Promise<Response> {
   if (!uidOk(b.uid)) return json({ error: "uid" }, 400);
-  await env.DB.batch([
-    env.DB.prepare("UPDATE research_boxes SET capture = capture + 1 WHERE uid = ?1 AND research = 1").bind(b.uid),
+  const open = "SELECT 1 FROM research_captures WHERE uid = ?1 AND finished_at IS NULL";
+  const [asked] = await env.DB.batch<{ capture: number }>([
+    env.DB.prepare(`UPDATE research_boxes SET capture = capture + 1 WHERE uid = ?1 AND research = 1 AND NOT EXISTS (${open}) RETURNING capture`)
+      .bind(b.uid),
     env.DB.prepare(
       `INSERT INTO research_captures (uid, capture, asked_at)
-       SELECT uid, capture, ?2 FROM research_boxes WHERE uid = ?1 AND research = 1`,
+       SELECT uid, capture, ?2 FROM research_boxes WHERE uid = ?1 AND research = 1 AND NOT EXISTS (${open})`,
     ).bind(b.uid, now),
   ]);
-  const r = await env.DB.prepare("SELECT capture FROM research_boxes WHERE uid = ?1 AND research = 1").bind(b.uid).first<{ capture: number }>();
-  return r ? json({ ok: true, capture: r.capture }) : json({ error: "Not a research board." }, 404);
+  if (asked.results.length) return json({ ok: true, capture: asked.results[0].capture });
+  const busy = await env.DB.prepare(
+    `SELECT c.capture FROM research_captures c JOIN research_boxes r ON r.uid = c.uid AND r.research = 1
+     WHERE c.uid = ?1 AND c.finished_at IS NULL ORDER BY c.capture DESC`,
+  ).bind(b.uid).first<{ capture: number }>();
+  if (!busy) return json({ error: "Not a research board." }, 404);
+  return json({ error: `Capture ${busy.capture} is still waiting or being sent. Wait for it to finish, or discard it.`, capture: busy.capture }, 409);
 }
 
+/** Removes a capture and its sectors here. The board isn't told (see the top): it still sends an unfinished one. */
 export async function deleteCapture(env: Env, b: Record<string, unknown>): Promise<Response> {
   if (!uidOk(b.uid) || !isUint(b.capture)) return json({ error: "uid, capture" }, 400);
   const [, gone] = await env.DB.batch([
