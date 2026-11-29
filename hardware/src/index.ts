@@ -21,7 +21,8 @@
  * Nova releases (releases.ts): GET /api/updates, /api/updates/file/<id>; /api/admin/releases*.
  * Developer access to Nova boxes (dev.ts): POST /api/dev/checkin from boxes, /api/admin/dev* for the owner.
  *
- * Pre-orders (preorders.ts): /api/preorder*, /api/reservation*; /api/admin/preorders*. On preorder.oceanlive.org
+ * Pre-orders (preorders.ts): /api/preorder*, /api/reservation*; /api/admin/preorders*; /api/stripe/webhook
+ * (payments, stripe.ts). On preorder.oceanlive.org
  * the home page is public/preorder.html.
  *
  * Everything else is the static pages in public/. No cookies for visitors; the only thing kept about
@@ -152,12 +153,13 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
     return new Response(new Uint8Array(r.sig_png as ArrayLike<number>), { headers: plainHeaders({ "Content-Type": "image/png", "Content-Security-Policy": "default-src 'none'" }) });
   }
   if (path === "/api/admin/preorders/signature") return req.method === "GET" ? preorders.signatureImage(env, new URL(req.url)) : wrongMethod("GET");
-  if (path === "/api/admin/preorders/request" || path === "/api/admin/preorders/mark" || path === "/api/admin/preorders/step") {
+  if (path === "/api/admin/preorders/request" || path === "/api/admin/preorders/mark" || path === "/api/admin/preorders/step" || path === "/api/admin/preorders/refund") {
     if (req.method !== "POST") return wrongMethod("POST");
     if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
     const body = await readJson(req);
     if (!body || body === "too-big") return badBody();
     if (path.endsWith("/step")) return preorders.setStep(env, body, now);
+    if (path.endsWith("/refund")) return preorders.refundAdmin(env, body);
     return path.endsWith("/request") ? preorders.requestPayments(env, body, now) : preorders.mark(env, body, now);
   }
   if (path === "/api/admin/dev") return req.method === "GET" ? listCerts(env, now) : wrongMethod("GET");
@@ -268,7 +270,8 @@ export default {
         case "/api/preorder/lookup":
         case "/api/reservation":
         case "/api/reservation/confirm":
-        case "/api/reservation/cancel": {
+        case "/api/reservation/cancel":
+        case "/api/reservation/pay": {
           if (req.method !== "POST") return wrongMethod("POST");
           if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
           // a reservation carries the drawn signature (a small PNG)
@@ -284,8 +287,13 @@ export default {
           if (reserving) return await preorders.reserve(env, body, now);
           const token = tokenFrom(body.token);
           if (url.pathname === "/api/reservation") return await preorders.show(env, token);
+          if (url.pathname === "/api/reservation/pay") return await preorders.pay(env, token, body.method);
           return url.pathname.endsWith("/confirm") ? await preorders.confirm(env, ctx, token, now) : await preorders.cancel(env, ctx, token, now);
         }
+        case "/api/stripe/webhook":
+          // from Stripe, not a browser: no same-origin check; the signature is checked instead
+          if (req.method !== "POST") return wrongMethod("POST");
+          return await preorders.webhook(env, ctx, req, now);
         case "/api/invite":
         case "/api/invite/answer":
           if (req.method !== "POST") return wrongMethod("POST");
