@@ -554,7 +554,7 @@ export async function list(env: Env, url: URL, now: number): Promise<Response> {
   if (url.searchParams.get("format") === "csv") {
     const cols = ["id", "product", "status", "email", "name", "region", "car", "notes", "price_cents", "deposit_cents",
       "created_at", "confirmed_at", "deposit_requested_at", "paid_at", "balance_requested_at", "balance_paid_at", "cancelled_at", "bundle",
-      "sig_name", "sig_at", "sig_version"] as const;
+      "sig_name", "sig_at", "sig_version", "pay_state", "deposit_pi", "balance_pi", "refunded_cents"] as const;
     const cell = (v: unknown) => {
       let s = v === null || v === undefined ? "" : String(v);
       if (/^[=+\-@]/.test(s)) s = "'" + s; // no formulas when opened in a spreadsheet
@@ -577,7 +577,9 @@ export async function list(env: Env, url: URL, now: number): Promise<Response> {
       depositRequestedAt: r.deposit_requested_at, paidAt: r.paid_at, cancelledAt: r.cancelled_at, bundle: r.bundle,
       signedName: r.sig_name, signedAt: r.sig_at, signedVersion: r.sig_version,
       balanceRequestedAt: r.balance_requested_at, balancePaidAt: r.balance_paid_at, batch: r.batch,
+      payState: r.pay_state, depositPi: r.deposit_pi, balancePi: r.balance_pi, refunded: r.refunded_cents,
     })),
+    stripe: stripe.stripeOn(env),
   });
 }
 
@@ -696,6 +698,162 @@ export async function mark(env: Env, body: Record<string, unknown>, now: number)
   if (!r) return json({ error: "No such reservation." }, 404);
   await env.DB.prepare(`UPDATE preorders SET ${set} WHERE id = ?1`).bind(id, now).run();
   return json({ ok: true });
+}
+
+// ---- Stripe ----------------------------------------------------------------------------------------
+
+/** POST /api/reservation/pay { token, method }: a Stripe Checkout page for what this reservation owes. */
+export async function pay(env: Env, token: string, method: unknown): Promise<Response> {
+  const r = await byToken(env.DB, token);
+  if (!r) return badLink();
+  if (!stripe.stripeOn(env)) return json({ error: "Online payment isn't set up yet. Use the link in your email." }, 503);
+  const due = owed(r);
+  if (!due) return json({ error: "There's nothing to pay on this reservation right now." }, 409);
+  if (r.pay_state === "processing") {
+    return json({ error: "Your bank payment is already on its way: bank payments take a few days to clear. Nothing more to do." }, 409);
+  }
+  const p = PRODUCTS[r.product];
+  const site = env.PREORDER_URL || env.SITE_URL;
+  // The token never goes to Stripe: the page keeps it in sessionStorage and picks it up again on return.
+  const s = await stripe.checkout(env, {
+    amount: due.amount,
+    email: r.email,
+    name: `${p?.name ?? r.product} ${due.kind === "deposit" ? "deposit" : "balance"}`,
+    description: due.kind === "deposit"
+      ? "Refundable deposit for your pre-order"
+      : `The rest of your batch's price${r.batch ? ` (batch ${r.batch})` : ""}`,
+    method: method === "card" ? "card" : "bank",
+    metadata: { reservation: String(r.id), kind: due.kind, amount: String(due.amount), product: r.product },
+    successUrl: `${site}/reservation?paid=1`,
+    cancelUrl: `${site}/reservation?paid=0`,
+  });
+  if (!s.ok) return json({ error: s.status === 503 ? s.error : "Couldn't start the payment. Please try again in a minute." }, 502);
+  return json({ url: s.data.url });
+}
+
+const PI_COL: Record<Kind, string> = { deposit: "deposit_pi", balance: "balance_pi" };
+const PAID_SET: Record<Kind, string> = {
+  deposit: "status = 'deposit_paid', paid_at = ?2",
+  balance: "status = 'paid', balance_paid_at = ?2",
+};
+const AWAITING: Record<Kind, string> = { deposit: "deposit_requested", balance: "balance_requested" };
+
+// EDIT: the email when a payment arrives, and when a bank payment fails.
+function receivedEmail(kind: Kind, p: Product | undefined, r: Row, amount: number): { subject: string; text: string } {
+  const hi = r.name ? `Hi ${r.name},` : "Hi,";
+  const name = p?.name ?? r.product;
+  return kind === "deposit"
+    ? { subject: `Your ${name}: deposit received`,
+        text: `${hi}\n\nThanks, your ${dollars(amount)} deposit is in and your place in the batch is kept. ` +
+          `I'll email you for the rest right before I order the parts. Until then you can cancel from your reservation page and the deposit comes straight back.\n\nJustice\nOcean Live LLC` }
+    : { subject: `Your ${name}: paid in full`,
+        text: `${hi}\n\nThanks, your ${dollars(amount)} payment is in: your ${name} is paid in full. ` +
+          `Once the batch is paid I order the parts, and you can follow each step of the build on your reservation page.\n\nJustice\nOcean Live LLC` };
+}
+
+/** POST /api/stripe/webhook: Stripe's events about the Checkout pages made by pay(). */
+export async function webhook(env: Env, ctx: ExecutionContext, req: Request, now: number): Promise<Response> {
+  const body = await req.text();
+  if (body.length > 256 * 1024) return json({ error: "Too big." }, 413);
+  if (!(await stripe.verifyWebhook(env.STRIPE_WEBHOOK_SECRET ?? "", req.headers.get("Stripe-Signature"), body, now))) {
+    return json({ error: "Bad signature." }, 400);
+  }
+  let event: { id?: string; type?: string; data?: { object?: Record<string, any> } };
+  try {
+    event = JSON.parse(body);
+  } catch {
+    return json({ error: "Bad JSON." }, 400);
+  }
+  const id = String(event.id ?? "");
+  if (!id) return json({ error: "No event id." }, 400);
+  if (await env.DB.prepare("SELECT 1 FROM stripe_events WHERE id = ?1").bind(id).first()) return json({ ok: true, duplicate: true });
+
+  const s = event.data?.object ?? {};
+  const meta = (s.metadata ?? {}) as Record<string, string>;
+  const kind = meta.kind === "balance" ? "balance" : meta.kind === "deposit" ? "deposit" : null;
+  const r = kind ? await env.DB.prepare("SELECT * FROM preorders WHERE id = ?1").bind(Number(meta.reservation)).first<Row>() : null;
+  const pi = typeof s.payment_intent === "string" ? s.payment_intent : null;
+  const admin = (subject: string, text: string) =>
+    ctx.waitUntil(sendEmail(env, { label: "Nova pre-order", to: env.ADMIN_EMAIL, subject, text })
+      .then((x) => { if (!x.ok) console.error("stripe notice not sent", x.error); }));
+
+  if (r && kind) {
+    const p = PRODUCTS[r.product];
+    const who = r.name ? `${r.name} (${r.email})` : r.email;
+    const amount = Number(s.amount_total ?? 0);
+    const settled = event.type === "checkout.session.async_payment_succeeded" ||
+      (event.type === "checkout.session.completed" && s.payment_status === "paid");
+
+    if (event.type === "checkout.session.completed" && s.payment_status !== "paid") {
+      // a bank payment: accepted, clearing for a few days
+      await env.DB.prepare(`UPDATE preorders SET pay_state = 'processing', ${PI_COL[kind]} = ?2 WHERE id = ?1`).bind(r.id, pi).run();
+    } else if (settled) {
+      if (amount !== Number(meta.amount)) {
+        admin(`${p?.name ?? r.product}: payment amount doesn't match`, `Stripe says ${who} paid ${dollars(amount)} for the ${kind}, but ${dollars(Number(meta.amount))} was asked. Check it in Stripe (${pi}).`);
+      }
+      const done = await env.DB.prepare(`UPDATE preorders SET ${PAID_SET[kind]}, ${PI_COL[kind]} = ?3, pay_state = '' WHERE id = ?1 AND status = ?4`)
+        .bind(r.id, now, pi, AWAITING[kind]).run();
+      if ((done.meta?.changes ?? 0) > 0) {
+        ctx.waitUntil(sendEmail(env, { label: "Nova pre-order", to: r.email, ...receivedEmail(kind, p, r, amount) })
+          .then((x) => { if (!x.ok) console.error("receipt not sent", x.error); }));
+        admin(`${p?.name ?? r.product}: ${who} paid the ${kind}`, `${dollars(amount)} through Stripe (${pi}).`);
+      } else if (r.status === "cancelled" && pi) {
+        // they cancelled while a bank payment was clearing: give it straight back
+        const back = await stripe.refund(env, pi, null, `late-${r.id}-${pi}`);
+        if (back.ok) await env.DB.prepare("UPDATE preorders SET refunded_cents = refunded_cents + ?2, pay_state = '' WHERE id = ?1").bind(r.id, amount).run();
+        admin(`${p?.name ?? r.product}: payment from ${who} after they cancelled`,
+          back.ok ? `${dollars(amount)} arrived after the cancellation and was refunded automatically.` : `${dollars(amount)} arrived after the cancellation. The automatic refund failed (${back.error}): refund it in Stripe (${pi}).`);
+      } else {
+        admin(`${p?.name ?? r.product}: unexpected payment from ${who}`, `${dollars(amount)} for the ${kind} arrived while the reservation is "${r.status}". Check it in Stripe (${pi}).`);
+      }
+    } else if (event.type === "checkout.session.async_payment_failed") {
+      // the bank payment bounced: they can try again from their page (a fresh link, as with every email)
+      const token = randomToken();
+      await env.DB.prepare("UPDATE preorders SET pay_state = 'failed', token_hash = ?2 WHERE id = ?1").bind(r.id, await sha256(token)).run();
+      const hi = r.name ? `Hi ${r.name},` : "Hi,";
+      ctx.waitUntil(sendEmail(env, { label: "Nova pre-order", to: r.email,
+        subject: `Your ${p?.name ?? r.product}: the bank payment didn't go through`,
+        text: `${hi}\n\nYour bank didn't complete the ${dollars(amount)} payment for your ${p?.name ?? r.product} ${kind}, so nothing was taken. ` +
+          `Please try again from your reservation page, with another account or a card:\n\n${link(env, token)}\n\nJustice\nOcean Live LLC`,
+      }).then((x) => { if (!x.ok) console.error("failed-payment email not sent", x.error); }));
+      admin(`${p?.name ?? r.product}: bank payment from ${who} failed`, `The ${kind} (${dollars(amount)}) bounced; they've been asked to pay again.`);
+    }
+  }
+  await env.DB.prepare("INSERT OR IGNORE INTO stripe_events (id, at) VALUES (?1, ?2)").bind(id, now).run();
+  return json({ ok: true });
+}
+
+/**
+ * POST /api/admin/preorders/refund { id, amount? }: gives money back through Stripe, from the balance
+ * payment first, then the deposit. Without an amount: everything not refunded yet.
+ */
+export async function refundAdmin(env: Env, body: Record<string, unknown>): Promise<Response> {
+  if (!stripe.stripeOn(env)) return json({ error: "Stripe isn't set up: refund in the payment provider." }, 503);
+  const r = await env.DB.prepare("SELECT * FROM preorders WHERE id = ?1").bind(Number(body.id)).first<Row>();
+  if (!r) return json({ error: "No such reservation." }, 404);
+  const dep = r.deposit_pi ? r.deposit_cents : 0;
+  const bal = r.balance_pi && r.status === "paid" ? r.price_cents - r.deposit_cents : 0;
+  const done = r.refunded_cents ?? 0;
+  const left = dep + bal - done;
+  if (left <= 0) return json({ error: "Nothing paid through Stripe is left to refund." }, 409);
+  const want = body.amount === undefined || body.amount === null || body.amount === "" ? left : Math.round(Number(body.amount));
+  if (!Number.isInteger(want) || want <= 0 || want > left) return json({ error: `Refund between $0.01 and ${dollars(left)}.` }, 400);
+  // balance first: what's been refunded so far came out of it first too
+  const balLeft = Math.max(0, bal - done);
+  const parts: [string, number][] = [];
+  if (balLeft > 0) parts.push([r.balance_pi!, Math.min(want, balLeft)]);
+  if (want > balLeft) parts.push([r.deposit_pi!, want - balLeft]);
+  let given = 0;
+  for (const [pi, amount] of parts) {
+    const x = await stripe.refund(env, pi, amount, `admin-${r.id}-${done + given}-${amount}`);
+    if (!x.ok) {
+      if (given) await env.DB.prepare("UPDATE preorders SET refunded_cents = refunded_cents + ?2 WHERE id = ?1").bind(r.id, given).run();
+      return json({ error: `Refunded ${dollars(given)}, then Stripe said: ${x.error}` }, 502);
+    }
+    given += amount;
+  }
+  await env.DB.prepare("UPDATE preorders SET refunded_cents = refunded_cents + ?2 WHERE id = ?1").bind(r.id, given).run();
+  return json({ ok: true, refunded: given, total: done + given });
 }
 
 /** GET /api/admin/preorders/signature?id=: the drawn signature, as a PNG. */
