@@ -281,6 +281,12 @@ textarea.input { resize: vertical; min-height: 110px; }
 .progress { display: grid; gap: 6px; margin: 8px 0 4px; }
 .progress .bar span { display: block; height: 100%; width: 0; background: var(--cyan); border-radius: 4px; transition: width var(--dur); }
 .steps { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
+.value-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.value-list li { padding: 14px 16px; border: 1px solid var(--panel-border); border-radius: 16px; background: rgba(7,26,51,.55); }
+.value-list b { color: var(--ink); }
+.value p b { color: var(--ink); }
+.floor { color: var(--cyan); margin: 6px 0 0; }
+.floor:empty { display: none; }
 .price-note { font: 500 .9rem/1.3 var(--font-body); color: var(--ink-muted); margin-left: 6px; }
 .tiers { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: .8125rem; color: var(--ink-muted); }
 .tiers li { padding: 3px 8px; border: 1px dashed var(--line); border-radius: 999px; }

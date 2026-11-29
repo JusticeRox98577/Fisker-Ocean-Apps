@@ -61,6 +61,12 @@ function renderPrices() {
       card.querySelector("[data-next]").textContent = next
         ? `${next[0] - p.reserved} more and it drops to ${money(next[1])} for everyone`
         : "lowest price reached";
+      const floor = p.tiers[p.tiers.length - 1];
+      const floorLine = card.querySelector("[data-floor]");
+      if (floorLine && floor && floor[1] < p.price) {
+        floorLine.textContent = `${money(p.price)} today, ${money(floor[1])} for everyone if the batch reaches ${floor[0]}.`;
+      }
+      for (const el of document.querySelectorAll(`[data-floor-of="${p.id}"]`)) if (floor) el.textContent = money(floor[1]);
       card.querySelector("[data-tiers]").replaceChildren(...p.tiers.map(([from, cents], i) => {
         const to = p.tiers[i + 1] ? p.tiers[i + 1][0] - 1 : null;
         const li = document.createElement("li");
