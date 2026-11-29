@@ -9,6 +9,9 @@ in.
 - **Receives mail** for oceanlive.org. Mail for a known mailbox is parsed
   ([postal-mime](https://github.com/postalsys/postal-mime)) and stored; mail for any other address
   is rejected. `+tags` work: `name+tag@oceanlive.org` lands in `name@`.
+  **Email Routing setup:** the zone's **catch-all** rule must send to this Worker (`ocean-live-mail`),
+  not just a rule per address: the Worker decides which addresses are mailboxes. With only a
+  per-address rule, a mailbox added in webmail (e.g. `support@`) bounces before it reaches the Worker.
 - **Sends mail** through the [Resend](https://resend.com) API, always from the signed-in mailbox,
   with a copy kept in Sent.
 - **Web app** (`public/`, plain HTML, CSS and JS in the oceanlive.org look): Inbox, Sent, Trash,
