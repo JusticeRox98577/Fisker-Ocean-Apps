@@ -16,6 +16,8 @@ const testEnv = (): Env => ({ ...env, MAIL: mail, PREORDER_URL: ORIGIN, PER_IP_P
 /** Calls to Stripe's API, answered by a fake. */
 let stripeCalls: { path: string; body: URLSearchParams; key: string | null }[] = [];
 let refundFails = false;
+/** What the fake Stripe says about a Checkout page when asked (GET checkout/sessions/<id>). */
+let sessions: Record<string, Record<string, unknown>> = {};
 
 async function call(path: string, body?: unknown, cookie?: string, origin = ORIGIN) {
   const headers = new Headers();
@@ -93,6 +95,7 @@ beforeEach(async () => {
   sent = [];
   stripeCalls = [];
   refundFails = false;
+  sessions = {};
   await env.DB.batch(["preorders", "build_steps", "counters", "login_links", "sessions", "stripe_events"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(typeof input === "string" ? input : (input as Request).url);
@@ -101,6 +104,10 @@ beforeEach(async () => {
     const headers = new Headers(init?.headers);
     stripeCalls.push({ path, body: new URLSearchParams(String(init?.body ?? "")), key: headers.get("Idempotency-Key") });
     if (path === "checkout/sessions") return Response.json({ id: "cs_1", url: "https://checkout.stripe.com/c/pay/cs_1" });
+    if (path.startsWith("checkout/sessions/")) {
+      const one = sessions[path.split("/")[2]];
+      return one ? Response.json(one) : Response.json({ error: { message: "No such checkout.session" } }, { status: 404 });
+    }
     if (path === "refunds") {
       return refundFails ? Response.json({ error: { message: "No such payment" } }, { status: 400 }) : Response.json({ id: "re_1", status: "succeeded" });
     }
@@ -145,7 +152,7 @@ describe("paying through Stripe", () => {
     expect(b.get("payment_method_types[0]")).toBe("us_bank_account");
     expect(b.get("customer_email")).toBe("sam@example.com");
     expect(b.get("metadata[reservation]")).toBe(String(id));
-    expect(b.get("success_url")).toBe(`${ORIGIN}/reservation?paid=1`);
+    expect(b.get("success_url")).toBe(`${ORIGIN}/reservation?paid=1&session={CHECKOUT_SESSION_ID}`);
     expect([...b.values()].some((v) => v.includes(token))).toBe(false);
     await call("/api/reservation/pay", { token, method: "card" });
     expect(stripeCalls[1].body.get("payment_method_types[0]")).toBe("card");
@@ -178,6 +185,23 @@ describe("paying through Stripe", () => {
     expect((await call("/api/reservation/pay", { token: fresh, method: "card" })).body.url).toBeTruthy();
     await hook(evt("checkout.session.async_payment_succeeded", session(id, "deposit", 10000, { payment_status: "paid" })));
     expect(await status(id)).toMatchObject({ status: "deposit_paid", pay_state: "" });
+  });
+
+  it("asks Stripe on the way back, so a payment shows even before the webhook, and counts it once", async () => {
+    const { id, token } = await depositAsked();
+    sessions.cs_test_abc = { id: "cs_test_abc", status: "complete", ...session(id, "deposit", 10000, { payment_status: "paid" }) };
+    sessions.cs_test_other = { id: "cs_test_other", status: "complete", ...session(id + 1, "deposit", 10000, { payment_status: "paid" }) };
+    // someone else's payment page doesn't count for this reservation
+    expect((await call("/api/reservation", { token, session: "cs_test_other" })).body.status).toBe("deposit_requested");
+    sent = [];
+    const back = (await call("/api/reservation", { token, session: "cs_test_abc" })).body;
+    expect(back).toMatchObject({ status: "deposit_paid", owed: null });
+    expect(sent.filter((m) => m.to === "sam@example.com")).toHaveLength(1);
+    // the webhook arrives afterwards: nothing more happens
+    sent = [];
+    await hook(evt("checkout.session.completed", session(id, "deposit", 10000, { payment_status: "paid" })));
+    expect(sent).toHaveLength(0);
+    expect((await status(id)).status).toBe("deposit_paid");
   });
 
   it("refuses webhooks without a good signature", async () => {

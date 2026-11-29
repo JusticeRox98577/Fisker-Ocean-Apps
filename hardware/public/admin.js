@@ -415,6 +415,22 @@ function preRow(r, names) {
   return li;
 }
 
+/** Which Stripe account and mode the site's key belongs to, and its latest payment pages. */
+async function stripeCheck(out) {
+  const s = await call("/api/admin/stripe");
+  if (s.error) return say(out, s.error, "error");
+  if (!s.configured) return say(out, "Stripe isn't set up: no STRIPE_SECRET_KEY.", "error");
+  const acct = s.account.error ? `account error: ${s.account.error}` : `${s.account.name || "(no name)"} · ${s.account.id}`;
+  const lines = [`Mode: ${s.mode.toUpperCase()} · ${acct} · webhook secret ${s.webhookSecret ? "set" : "MISSING"}`];
+  if (s.sessions.error) lines.push(`Payment pages: ${s.sessions.error}`);
+  else if (!s.sessions.length) lines.push("No payment pages yet.");
+  else for (const x of s.sessions) {
+    lines.push(`${when(x.created)} · ${x.id.slice(0, 14)}… · ${x.status}/${x.paymentStatus} · ${usd(x.amount || 0)} · reservation ${x.reservation ?? "?"} ${x.kind ?? ""}`);
+  }
+  out.textContent = lines.join("\n");
+  out.style.whiteSpace = "pre-wrap";
+}
+
 async function loadPreorders() {
   const [out, build] = await Promise.all([call("/api/admin/preorders"), call("/api/preorder/build")]);
   if (out.signedOut || out.error) return;
@@ -422,6 +438,16 @@ async function loadPreorders() {
   const names = Object.fromEntries(out.products.map((p) => [p.id, p.name]));
   const builds = Object.fromEntries(((build && build.products) || []).map((b) => [b.id, b]));
   $("pre-products").replaceChildren(...out.products.map((p) => preProduct(p, out.preorders, builds[p.id])));
+  if (stripeOn && !document.getElementById("stripe-check")) {
+    const box = el("div", "actions");
+    box.id = "stripe-check";
+    const b = el("button", "btn btn-small btn-ghost", "Check Stripe");
+    b.type = "button";
+    const outLine = el("p", "facts", "");
+    b.addEventListener("click", () => stripeCheck(outLine));
+    box.append(b, outLine);
+    $("pre-products").after(box);
+  }
   $("preorders").replaceChildren(...(out.preorders.length
     ? out.preorders.map((r) => preRow(r, names))
     : [el("li", "muted", "No reservations yet.")]));

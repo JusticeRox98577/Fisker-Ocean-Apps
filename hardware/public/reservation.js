@@ -3,7 +3,11 @@
 document.documentElement.classList.replace("no-js", "js");
 
 // Back from Stripe's payment page: the token was kept in this tab (it never goes to Stripe).
-const back = new URLSearchParams(location.search).get("paid");
+const query = new URLSearchParams(location.search);
+const back = query.get("paid");
+// Stripe's id for the payment page they came back from: the server asks Stripe how it went
+const checkout = back === "1" ? query.get("session") || "" : "";
+const ask = () => post("/api/reservation", checkout ? { session: checkout } : {});
 let stored = "";
 try { stored = sessionStorage.getItem("nova-res") || ""; } catch { /* storage blocked */ }
 const token = location.hash.slice(1) || (back !== null ? stored : "");
@@ -160,7 +164,7 @@ $("r-again").addEventListener("click", () => act("/api/reservation/confirm", "Re
     title.textContent = "This link is incomplete";
     return fail("Open the link from your email again, or copy the whole link into your browser.");
   }
-  let r = await post("/api/reservation");
+  let r = await ask();
   if (r.error) {
     title.textContent = "This link doesn't work";
     return fail(r.error);
@@ -177,7 +181,7 @@ $("r-again").addEventListener("click", () => act("/api/reservation/confirm", "Re
   if (back === "1" && r.owed && r.payState !== "processing") {
     for (const wait of [2000, 4000, 8000]) {
       await new Promise((ok) => setTimeout(ok, wait));
-      const again = await post("/api/reservation");
+      const again = await ask();
       if (again.error) break;
       show(again);
       if (!again.owed || again.payState === "processing") {

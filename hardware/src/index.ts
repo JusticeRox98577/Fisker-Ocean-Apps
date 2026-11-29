@@ -152,6 +152,7 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
     if (!r?.sig_png) return json({ error: "No signature." }, 404);
     return new Response(new Uint8Array(r.sig_png as ArrayLike<number>), { headers: plainHeaders({ "Content-Type": "image/png", "Content-Security-Policy": "default-src 'none'" }) });
   }
+  if (path === "/api/admin/stripe") return req.method === "GET" ? preorders.stripeStatus(env) : wrongMethod("GET");
   if (path === "/api/admin/preorders/signature") return req.method === "GET" ? preorders.signatureImage(env, new URL(req.url)) : wrongMethod("GET");
   if (path === "/api/admin/preorders/request" || path === "/api/admin/preorders/mark" || path === "/api/admin/preorders/step" || path === "/api/admin/preorders/refund") {
     if (req.method !== "POST") return wrongMethod("POST");
@@ -286,7 +287,7 @@ export default {
           if (url.pathname === "/api/preorder/lookup") return await preorders.lookup(env, body);
           if (reserving) return await preorders.reserve(env, body, now);
           const token = tokenFrom(body.token);
-          if (url.pathname === "/api/reservation") return await preorders.show(env, token);
+          if (url.pathname === "/api/reservation") return await preorders.show(env, ctx, token, body.session, now);
           if (url.pathname === "/api/reservation/pay") return await preorders.pay(env, token, body.method);
           return url.pathname.endsWith("/confirm") ? await preorders.confirm(env, ctx, token, now) : await preorders.cancel(env, ctx, token, now);
         }

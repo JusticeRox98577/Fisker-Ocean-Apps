@@ -482,10 +482,27 @@ async function goalNotice(env: Env, ctx: ExecutionContext, before: Record<string
   }
 }
 
-/** POST /api/reservation { token } */
-export async function show(env: Env, token: string): Promise<Response> {
-  const r = await byToken(env.DB, token);
-  return r ? json(await view(env.DB, r, stripe.stripeOn(env))) : badLink();
+/**
+ * POST /api/reservation { token, session? }. With `session` (back from Stripe's page), Stripe is asked
+ * how that payment went first, so the page is right even before (or without) the webhook.
+ */
+export async function show(env: Env, ctx: ExecutionContext, token: string, sessionId: unknown, now: number): Promise<Response> {
+  let r = await byToken(env.DB, token);
+  if (!r) return badLink();
+  if (typeof sessionId === "string" && sessionId && stripe.stripeOn(env)) {
+    const s = await stripe.session(env, sessionId);
+    // only this reservation's own payment page counts
+    if (s.ok && String(s.data.metadata?.reservation) === String(r.id) && s.data.status === "complete") {
+      await applySession(env, ctx, "checkout.session.completed", s.data, now);
+      r = (await env.DB.prepare("SELECT * FROM preorders WHERE id = ?1").bind(r.id).first<Row>()) ?? r;
+    }
+  }
+  return json(await view(env.DB, r, stripe.stripeOn(env)));
+}
+
+/** GET /api/admin/stripe: which Stripe account and mode the site uses, and its latest payment pages. */
+export async function stripeStatus(env: Env): Promise<Response> {
+  return json(await stripe.status(env));
 }
 
 /** POST /api/reservation/confirm { token } */
@@ -724,7 +741,7 @@ export async function pay(env: Env, token: string, method: unknown): Promise<Res
       : `The rest of your batch's price${r.batch ? ` (batch ${r.batch})` : ""}`,
     method: method === "card" ? "card" : "bank",
     metadata: { reservation: String(r.id), kind: due.kind, amount: String(due.amount), product: r.product },
-    successUrl: `${site}/reservation?paid=1`,
+    successUrl: `${site}/reservation?paid=1&session={CHECKOUT_SESSION_ID}`,
     cancelUrl: `${site}/reservation?paid=0`,
   });
   if (!s.ok) return json({ error: s.status === 503 ? s.error : "Couldn't start the payment. Please try again in a minute." }, 502);
@@ -751,24 +768,11 @@ function receivedEmail(kind: Kind, p: Product | undefined, r: Row, amount: numbe
           `Once the batch is paid I order the parts, and you can follow each step of the build on your reservation page.\n\nJustice\nOcean Live LLC` };
 }
 
-/** POST /api/stripe/webhook: Stripe's events about the Checkout pages made by pay(). */
-export async function webhook(env: Env, ctx: ExecutionContext, req: Request, now: number): Promise<Response> {
-  const body = await req.text();
-  if (body.length > 256 * 1024) return json({ error: "Too big." }, 413);
-  if (!(await stripe.verifyWebhook(env.STRIPE_WEBHOOK_SECRET ?? "", req.headers.get("Stripe-Signature"), body, now))) {
-    return json({ error: "Bad signature." }, 400);
-  }
-  let event: { id?: string; type?: string; data?: { object?: Record<string, any> } };
-  try {
-    event = JSON.parse(body);
-  } catch {
-    return json({ error: "Bad JSON." }, 400);
-  }
-  const id = String(event.id ?? "");
-  if (!id) return json({ error: "No event id." }, 400);
-  if (await env.DB.prepare("SELECT 1 FROM stripe_events WHERE id = ?1").bind(id).first()) return json({ ok: true, duplicate: true });
-
-  const s = event.data?.object ?? {};
+/**
+ * What a Checkout page's outcome means for its reservation: paid, clearing (a bank payment) or failed.
+ * Used by the webhook and by the check when someone comes back from Stripe; safe to run twice.
+ */
+async function applySession(env: Env, ctx: ExecutionContext, type: string, s: Record<string, any>, now: number): Promise<void> {
   const meta = (s.metadata ?? {}) as Record<string, string>;
   const kind = meta.kind === "balance" ? "balance" : meta.kind === "deposit" ? "deposit" : null;
   const r = kind ? await env.DB.prepare("SELECT * FROM preorders WHERE id = ?1").bind(Number(meta.reservation)).first<Row>() : null;
@@ -781,12 +785,17 @@ export async function webhook(env: Env, ctx: ExecutionContext, req: Request, now
     const p = PRODUCTS[r.product];
     const who = r.name ? `${r.name} (${r.email})` : r.email;
     const amount = Number(s.amount_total ?? 0);
-    const settled = event.type === "checkout.session.async_payment_succeeded" ||
-      (event.type === "checkout.session.completed" && s.payment_status === "paid");
+    const settled = type === "checkout.session.async_payment_succeeded" ||
+      (type === "checkout.session.completed" && s.payment_status === "paid");
 
-    if (event.type === "checkout.session.completed" && s.payment_status !== "paid") {
+    const seen = !!pi && (r as unknown as Record<string, unknown>)[PI_COL[kind]] === pi;
+    if (type === "checkout.session.completed" && s.payment_status !== "paid") {
       // a bank payment: accepted, clearing for a few days
-      await env.DB.prepare(`UPDATE preorders SET pay_state = 'processing', ${PI_COL[kind]} = ?2 WHERE id = ?1`).bind(r.id, pi).run();
+      if (r.status === AWAITING[kind]) {
+        await env.DB.prepare(`UPDATE preorders SET pay_state = 'processing', ${PI_COL[kind]} = ?2 WHERE id = ?1`).bind(r.id, pi).run();
+      }
+    } else if (settled && seen && r.status !== AWAITING[kind]) {
+      // already recorded (by the check when they came back from Stripe, or an earlier event)
     } else if (settled) {
       if (amount !== Number(meta.amount)) {
         admin(`${p?.name ?? r.product}: payment amount doesn't match`, `Stripe says ${who} paid ${dollars(amount)} for the ${kind}, but ${dollars(Number(meta.amount))} was asked. Check it in Stripe (${pi}).`);
@@ -806,7 +815,7 @@ export async function webhook(env: Env, ctx: ExecutionContext, req: Request, now
       } else {
         admin(`${p?.name ?? r.product}: unexpected payment from ${who}`, `${dollars(amount)} for the ${kind} arrived while the reservation is "${r.status}". Check it in Stripe (${pi}).`);
       }
-    } else if (event.type === "checkout.session.async_payment_failed") {
+    } else if (type === "checkout.session.async_payment_failed") {
       // the bank payment bounced: they can try again from their page (a fresh link, as with every email)
       const token = randomToken();
       await env.DB.prepare("UPDATE preorders SET pay_state = 'failed', token_hash = ?2 WHERE id = ?1").bind(r.id, await sha256(token)).run();
@@ -819,6 +828,26 @@ export async function webhook(env: Env, ctx: ExecutionContext, req: Request, now
       admin(`${p?.name ?? r.product}: bank payment from ${who} failed`, `The ${kind} (${dollars(amount)}) bounced; they've been asked to pay again.`);
     }
   }
+}
+
+/** POST /api/stripe/webhook: Stripe's events about the Checkout pages made by pay(). */
+export async function webhook(env: Env, ctx: ExecutionContext, req: Request, now: number): Promise<Response> {
+  const body = await req.text();
+  if (body.length > 256 * 1024) return json({ error: "Too big." }, 413);
+  if (!(await stripe.verifyWebhook(env.STRIPE_WEBHOOK_SECRET ?? "", req.headers.get("Stripe-Signature"), body, now))) {
+    return json({ error: "Bad signature." }, 400);
+  }
+  let event: { id?: string; type?: string; data?: { object?: Record<string, any> } };
+  try {
+    event = JSON.parse(body);
+  } catch {
+    return json({ error: "Bad JSON." }, 400);
+  }
+  const id = String(event.id ?? "");
+  if (!id) return json({ error: "No event id." }, 400);
+  if (await env.DB.prepare("SELECT 1 FROM stripe_events WHERE id = ?1").bind(id).first()) return json({ ok: true, duplicate: true });
+
+  await applySession(env, ctx, String(event.type ?? ""), event.data?.object ?? {}, now);
   await env.DB.prepare("INSERT OR IGNORE INTO stripe_events (id, at) VALUES (?1, ?2)").bind(id, now).run();
   return json({ ok: true });
 }

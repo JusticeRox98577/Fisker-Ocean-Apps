@@ -119,3 +119,25 @@ export async function signWebhook(secret: string, body: string, now: number): Pr
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return `t=${t},v1=${hex(await crypto.subtle.sign("HMAC", key, enc.encode(`${t}.${body}`)))}`;
 }
+
+/** One Checkout page, as Stripe has it now (status, payment_status, metadata, payment_intent). */
+export async function session(env: Env, id: string): Promise<StripeResult> {
+  if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(id)) return { ok: false, error: "Not a Checkout page id.", status: 400 };
+  return call(env, "GET", `checkout/sessions/${id}`);
+}
+
+/** For /admin: which Stripe account and mode the key belongs to, and its latest Checkout pages. */
+export async function status(env: Env): Promise<Record<string, unknown>> {
+  const key = env.STRIPE_SECRET_KEY ?? "";
+  if (!key) return { configured: false };
+  const mode = key.startsWith("sk_live_") || key.startsWith("rk_live_") ? "live" : key.startsWith("sk_test_") || key.startsWith("rk_test_") ? "test" : "unknown";
+  const [acct, list] = await Promise.all([call(env, "GET", "account"), call(env, "GET", "checkout/sessions", { limit: 8 })]);
+  return {
+    configured: true, mode, webhookSecret: !!env.STRIPE_WEBHOOK_SECRET,
+    account: acct.ok ? { id: acct.data.id, name: acct.data.settings?.dashboard?.display_name || acct.data.business_profile?.name || "", charges: acct.data.charges_enabled } : { error: acct.error },
+    sessions: list.ok ? (list.data.data as Record<string, any>[]).map((s) => ({
+      id: s.id, created: s.created * 1000, status: s.status, paymentStatus: s.payment_status, amount: s.amount_total,
+      reservation: s.metadata?.reservation ?? null, kind: s.metadata?.kind ?? null, livemode: s.livemode,
+    })) : { error: list.error },
+  };
+}
