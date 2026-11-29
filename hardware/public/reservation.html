@@ -50,6 +50,17 @@
       </div>
       <ul class="plain-list" id="r-facts"></ul>
 
+      <!-- Paying from this page (Stripe). Bank first: no card fee. -->
+      <div class="pay-box" id="r-pay" hidden>
+        <h2 class="h-sm" id="r-pay-title">Pay</h2>
+        <p class="muted small" id="r-pay-line"></p>
+        <div class="answer-row">
+          <button class="btn btn-primary" type="button" id="r-pay-bank">Pay by bank account</button>
+          <button class="btn btn-ghost" type="button" id="r-pay-card">Pay by card</button>
+        </div>
+        <p class="muted small">Payments go through Stripe. Bank payments take a few days to clear; your place is kept meanwhile.</p>
+      </div>
+
       <h2 class="h-sm" id="r-build-title">Build progress</h2>
       <p class="muted small" id="r-build-line"></p>
       <ol class="checklist" id="r-build" aria-labelledby="r-build-title"></ol>

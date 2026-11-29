@@ -263,18 +263,25 @@ async function loadBoxes() {
 const PRE_STATUS = { unconfirmed: "not confirmed yet", confirmed: "reserved", deposit_requested: "deposit asked",
   deposit_paid: "deposit paid", balance_requested: "rest asked", paid: "paid in full", cancelled: "cancelled" };
 const usd = (c) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+/** Whether payments go through Stripe (people pay on their reservation page; no link to paste). */
+let stripeOn = false;
 
 /** A payment link box and button: kind "deposit" (to everyone reserved) or "balance" (to everyone whose deposit is paid). */
 function payBox(p, kind, n) {
   const wrap = el("div", "actions");
   const link = el("input", "input");
+  link.hidden = stripeOn;
   link.placeholder = kind === "deposit" ? "Deposit payment link ($100, https://…)" : "Payment link for the rest (https://…)";
   link.setAttribute("aria-label", `${p.name} ${kind} payment link`);
   const send = el("button", "btn btn-small btn-primary",
     kind === "deposit" ? `Ask ${n} for the deposit` : `Ask ${n} for the rest (closes the batch)`);
   send.type = "button";
   send.addEventListener("click", async () => {
-    const q = kind === "deposit"
+    const q = stripeOn
+      ? (kind === "deposit"
+        ? `Email ${n} people to pay the ${p.name} deposit on their reservation page (Stripe)?`
+        : `Email ${n} people to pay the rest of the ${p.name} price on their reservation page (Stripe)? This closes the batch at today's price and starts its build tracker.`)
+      : kind === "deposit"
       ? `Email the ${p.name} deposit link to ${n} people?`
       : `Email ${n} people for the rest of the ${p.name} price? This closes the batch at today's price and starts its build tracker. Each email states that person's amount, so use a payment link where they enter it (or one link per amount).`;
     if (!window.confirm(q)) return;
@@ -340,7 +347,22 @@ function preRow(r, names) {
     : r.bundle ? `bundled with ${names[r.bundle] || r.bundle}` : "";
   li.append(el("p", "facts", [r.email, PRE_STATUS[r.status] || r.status, usd(r.price), bundle, r.batch ? `batch ${r.batch}` : "",
     r.region, r.car, r.confirmedAt ? `confirmed ${when(r.confirmedAt)}` : `asked ${when(r.createdAt)}`,
-    r.paidAt ? `deposit ${when(r.paidAt)}` : "", r.balancePaidAt ? `paid ${when(r.balancePaidAt)}` : ""].filter(Boolean).join(" · ")));
+    r.paidAt ? `deposit ${when(r.paidAt)}` : "", r.balancePaidAt ? `paid ${when(r.balancePaidAt)}` : "",
+    r.payState === "processing" ? "bank payment clearing" : r.payState === "failed" ? "bank payment failed" : "",
+    r.refunded ? `${usd(r.refunded)} refunded` : ""].filter(Boolean).join(" · ")));
+  const pis = [["deposit", r.depositPi], ["balance", r.balancePi]].filter(([, pi]) => pi);
+  if (pis.length) {
+    const line = el("p", "facts", "Stripe: ");
+    pis.forEach(([kind, pi], i) => {
+      const a = el("a", "", kind);
+      a.href = `https://dashboard.stripe.com/payments/${encodeURIComponent(pi)}`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      if (i) line.append(" · ");
+      line.append(a);
+    });
+    li.append(line);
+  }
   if (r.signedName) {
     const sig = el("p", "facts", `Signed the disclosure (v${r.signedVersion}) as "${r.signedName}", ${when(r.signedAt)} · `);
     const a = el("a", "", "see signature");
@@ -367,7 +389,27 @@ function preRow(r, names) {
   };
   if (r.status === "deposit_requested") button("Deposit paid", "deposit_paid");
   if (r.status === "balance_requested") button("Paid in full", "paid");
-  if (r.status !== "cancelled") button("Cancel", "cancelled", `Cancel ${r.email}'s reservation? Refund any payment in the payment provider yourself.`);
+  if (r.status !== "cancelled") button("Cancel", "cancelled", `Cancel ${r.email}'s reservation? Refund any payment with the Refund button (or in the payment provider).`);
+  // refund through Stripe: what was paid there and isn't refunded yet
+  const paidIn = (r.depositPi ? r.deposit : 0) + (r.balancePi && r.status === "paid" ? r.price - r.deposit : 0);
+  const left = paidIn - (r.refunded || 0);
+  if (stripeOn && left > 0) {
+    const b = el("button", "btn btn-small btn-ghost", "Refund…");
+    b.type = "button";
+    b.addEventListener("click", async () => {
+      const answer = window.prompt(`Refund how much to ${r.email}? Up to ${usd(left)} (the balance payment is refunded first, then the deposit).`, (left / 100).toFixed(2));
+      if (answer === null) return;
+      const cents = Math.round(Number(answer.replaceAll("$", "").replaceAll(",", "").trim()) * 100);
+      if (!Number.isFinite(cents) || cents <= 0) return say($("dash-status"), "Enter an amount like 100 or 129.50.", "error");
+      b.disabled = true;
+      const x = await call("/api/admin/preorders/refund", { id: r.id, amount: cents });
+      b.disabled = false;
+      if (x.error) return say($("dash-status"), x.error, "error");
+      say($("dash-status"), `Refunded ${usd(x.refunded)} to ${r.email}.`, "ok");
+      loadPreorders();
+    });
+    actions.append(b);
+  }
   if (r.status === "cancelled") button("Back to reserved", "confirmed");
   if (actions.childElementCount) li.append(actions);
   return li;
@@ -376,6 +418,7 @@ function preRow(r, names) {
 async function loadPreorders() {
   const [out, build] = await Promise.all([call("/api/admin/preorders"), call("/api/preorder/build")]);
   if (out.signedOut || out.error) return;
+  stripeOn = !!out.stripe;
   const names = Object.fromEntries(out.products.map((p) => [p.id, p.name]));
   const builds = Object.fromEntries(((build && build.products) || []).map((b) => [b.id, b]));
   $("pre-products").replaceChildren(...out.products.map((p) => preProduct(p, out.preorders, builds[p.id])));

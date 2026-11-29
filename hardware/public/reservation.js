@@ -2,18 +2,23 @@
 // logs; it's sent in a POST body. Opening the link from the first email confirms the reservation.
 document.documentElement.classList.replace("no-js", "js");
 
-const token = location.hash.slice(1);
+// Back from Stripe's payment page: the token was kept in this tab (it never goes to Stripe).
+const back = new URLSearchParams(location.search).get("paid");
+let stored = "";
+try { stored = sessionStorage.getItem("nova-res") || ""; } catch { /* storage blocked */ }
+const token = location.hash.slice(1) || (back !== null ? stored : "");
+if (token && !location.hash) history.replaceState(null, "", `/reservation#${token}`);
 const $ = (id) => document.getElementById(id);
 const title = $("r-title");
 const status = $("r-status");
 const money = (cents) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
-async function post(url) {
+async function post(url, extra = {}) {
   try {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token, ...extra }),
       credentials: "omit",
       cache: "no-store",
     });
@@ -31,9 +36,9 @@ function fail(msg) {
 }
 
 const LINES = {
-  deposit_requested: "The deposit link is in your email. Pay it to keep your place.",
+  deposit_requested: "Time for the deposit: pay it to keep your place.",
   deposit_paid: "Your deposit is in. I'll email you for the rest right before I order the parts.",
-  balance_requested: "The parts are about to be ordered: the link for the rest of the price is in your email.",
+  balance_requested: "The parts are about to be ordered: time to pay the rest of the price.",
   paid: "You've paid in full. Follow your batch's build below.",
 };
 
@@ -86,12 +91,44 @@ function show(r) {
       : "Nothing has been charged.",
   ].filter(Boolean);
   $("r-facts").replaceChildren(...facts.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
+  renderPay(r);
   renderBuild(r);
   $("r-cancel-row").hidden = cancelled;
   $("r-sure").hidden = true;
   $("r-again-row").hidden = !cancelled;
   $("r-view").hidden = false;
 }
+
+function renderPay(r) {
+  const box = $("r-pay");
+  const clearing = r.payState === "processing";
+  box.hidden = !r.owed && !clearing;
+  if (box.hidden) return;
+  $("r-pay-title").textContent = clearing ? "Payment on its way"
+    : r.owed.kind === "deposit" ? `Pay the ${money(r.owed.amount)} deposit` : `Pay the rest: ${money(r.owed.amount)}`;
+  $("r-pay-line").textContent = clearing
+    ? "Your bank payment is clearing. That takes a few business days; I'll email you when it's in. Nothing more to do."
+    : r.payState === "failed"
+    ? "Your last bank payment didn't go through, so nothing was taken. Please try again, with another account or a card."
+    : r.owed.kind === "deposit"
+    ? "Refundable: cancel any time before you've paid in full and it comes straight back."
+    : "Your batch's final price, less the deposit you've paid. After this I order the parts.";
+  for (const id of ["r-pay-bank", "r-pay-card"]) $(id).hidden = clearing;
+}
+
+async function payWith(method) {
+  try { sessionStorage.setItem("nova-res", token); } catch { /* storage blocked: the email link still works */ }
+  const buttons = document.querySelectorAll("#r-view button");
+  for (const b of buttons) b.disabled = true;
+  status.textContent = "Opening the secure payment page…";
+  status.classList.remove("is-error");
+  const r = await post("/api/reservation/pay", { method });
+  if (r.url) return location.assign(r.url);
+  for (const b of buttons) b.disabled = false;
+  fail(r.error || "Couldn't start the payment. Please try again.");
+}
+$("r-pay-bank").addEventListener("click", () => payWith("bank"));
+$("r-pay-card").addEventListener("click", () => payWith("card"));
 
 async function act(url, working) {
   const buttons = document.querySelectorAll("#r-view button");
@@ -133,5 +170,20 @@ $("r-again").addEventListener("click", () => act("/api/reservation/confirm", "Re
     if (r.error) return fail(r.error);
     status.textContent = "Confirmed. Thank you!";
   }
+  if (back === "1") status.textContent = r.payState === "processing" ? "Thanks! Your bank payment is on its way." : "Thanks! Your payment is going through; this page updates once it's in.";
+  if (back === "0") status.textContent = "Payment cancelled: nothing was charged.";
   show(r);
+  // the webhook can arrive a moment after Stripe sends people back: look again a few times
+  if (back === "1" && r.owed && r.payState !== "processing") {
+    for (const wait of [2000, 4000, 8000]) {
+      await new Promise((ok) => setTimeout(ok, wait));
+      const again = await post("/api/reservation");
+      if (again.error) break;
+      show(again);
+      if (!again.owed || again.payState === "processing") {
+        status.textContent = again.payState === "processing" ? "Thanks! Your bank payment is on its way." : "Thanks! Your payment is in.";
+        break;
+      }
+    }
+  }
 })();

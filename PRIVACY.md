@@ -501,8 +501,9 @@ keep a record of the order. Never sold or shared, and never used for anything el
 
 Who processes it: **Cloudflare** stores it and runs the server, and the emails are delivered by
 **Resend**, with a copy in the developer's mailbox on the Ocean Live mail server. When you pay a
-deposit, the payment provider named on the payment page handles your payment details; Ocean
-Live never sees your card number. The pre-order pages set no cookies.
+deposit or the rest of the price, **Stripe** handles your payment details (card or bank account)
+on its own payment page; Ocean Live never sees your card or account number, only that you paid,
+how much, and Stripe's payment reference. The pre-order pages set no cookies.
 
 How long: a reservation you never confirm is deleted after 7 days. Others are kept while your
 order is open, and afterwards for as long as the law requires for business records. Email
