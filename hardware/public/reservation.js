@@ -174,7 +174,11 @@ $("r-again").addEventListener("click", () => act("/api/reservation/confirm", "Re
     if (r.error) return fail(r.error);
     status.textContent = "Confirmed. Thank you!";
   }
-  if (back === "1") status.textContent = r.payState === "processing" ? "Thanks! Your bank payment is on its way." : "Thanks! Your payment is going through; this page updates once it's in.";
+  if (back === "1") {
+    status.textContent = r.payState === "processing" ? "Thanks! Your bank payment is on its way."
+      : !r.owed ? "Thanks! Your payment is in."
+      : "Thanks! Your payment is going through; this page updates once it's in.";
+  }
   if (back === "0") status.textContent = "Payment cancelled: nothing was charged.";
   show(r);
   // the webhook can arrive a moment after Stripe sends people back: look again a few times
