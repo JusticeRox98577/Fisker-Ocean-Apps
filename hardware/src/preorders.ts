@@ -10,25 +10,37 @@
  *
  * Admin (signed in):
  *   GET  /api/admin/preorders              ?format=json|csv
- *   POST /api/admin/preorders/request      { product, link, kind }  emails the payment link: kind "deposit" to
+ *   POST /api/admin/preorders/request      { product, kind, link? }  asks for payment: kind "deposit" from
  *                                          everyone confirmed once the product has its goal, "balance" (the
- *                                          rest of the price, right before the parts are ordered) to everyone
- *                                          whose deposit is paid
+ *                                          rest of the price, right before the parts are ordered) from everyone
+ *                                          whose deposit is paid. With Stripe set up, the email sends them to
+ *                                          their reservation page to pay; without, it carries the pasted link
+ *   POST /api/admin/preorders/refund       { id, amount? }  refunds through Stripe (default: all that's left)
  *   POST /api/admin/preorders/mark         { id, status: confirmed | deposit_paid | paid | cancelled }
  *   GET  /api/admin/preorders/signature    ?id=  the signed disclosure's drawn signature (PNG)
  *   POST /api/admin/preorders/step         { product, batch, step, done }  tick a build step on or off
  *   GET  /api/preorder/build               each product's latest batch and its build steps (public)
  *   POST /api/preorder/lookup              { email } emails links to that address's reservations
+ *   POST /api/reservation/pay              { token, method: bank | card } -> { url }  a Stripe Checkout page
+ *                                          for exactly what this reservation owes now
+ *   POST /api/stripe/webhook               Stripe's events: marks payments paid, clearing or failed
  *
  * Nobody is charged here. Reserving needs the first-generation disclosure signed (typed name and a drawn
  * signature, kept with the reservation). A reservation only counts once its email is confirmed. When a
  * product reaches its goal (10), the admin gets an email, and from /admin sends everyone a link to pay
- * the refundable $100 deposit (a payment link made in the payment provider). The rest of the price is
- * asked for the same way right before the parts are ordered. Each person keeps the price they reserved at.
+ * the refundable $100 deposit. The rest of the price is asked for the same way right before the parts are
+ * ordered. Each person keeps the price they reserved at, or the batch's lower one.
+ *
+ * Payment (stripe.ts): each person pays from their own reservation page, through a Stripe Checkout page
+ * for exactly what they owe (bank account offered first: 0.8% capped at $5, against 2.9% + 30¢ for a
+ * card). The webhook marks it paid; a bank payment shows as clearing for a few days first. Cancelling
+ * before paying in full refunds the deposit automatically. Without Stripe set up, the admin pastes a
+ * payment link and marks payments by hand, as before.
  */
 import type { Env } from "./env";
 import { EMAIL, line, text } from "./form";
 import { sendEmail } from "./mail";
+import * as stripe from "./stripe";
 import { json, plainHeaders, randomToken, sha256 } from "./util";
 
 export interface Product {
@@ -245,6 +257,20 @@ interface Row {
   balance_requested_at: number | null;
   balance_paid_at: number | null;
   batch: number | null;
+  /** '' | 'processing' (a bank payment clearing) | 'failed' */
+  pay_state: string;
+  deposit_pi: string | null;
+  balance_pi: string | null;
+  refunded_cents: number;
+}
+
+type Kind = "deposit" | "balance";
+
+/** What this reservation can pay right now, if anything. */
+function owed(r: Row): { kind: Kind; amount: number } | null {
+  if (r.status === "deposit_requested") return { kind: "deposit", amount: r.deposit_cents };
+  if (r.status === "balance_requested" && r.price_cents > r.deposit_cents) return { kind: "balance", amount: r.price_cents - r.deposit_cents };
+  return null;
 }
 
 async function counts(db: D1Database): Promise<Record<string, number>> {
@@ -413,7 +439,7 @@ async function byToken(db: D1Database, token: string): Promise<Row | null> {
 
 const badLink = () => json({ error: "This link isn't valid any more. Use the newest email about your reservation, or reserve again." }, 404);
 
-async function view(db: D1Database, r: Row): Promise<Record<string, unknown>> {
+async function view(db: D1Database, r: Row, online = false): Promise<Record<string, unknown>> {
   const p = PRODUCTS[r.product];
   const all = await counts(db);
   const n = all[r.product] ?? 0;
@@ -432,6 +458,8 @@ async function view(db: D1Database, r: Row): Promise<Record<string, unknown>> {
     // Flare/Quasar: a Light reserved with it ('light') or already owned ('has-light'); Light: what it came with
     bundle: r.bundle,
     batch: r.batch, build: await stepsFor(db, r.product, r.batch),
+    // paying from this page (Stripe): what's owed now, and a bank payment that's clearing or failed
+    owed: online ? owed(r) : null, payState: r.pay_state ?? "", refunded: r.refunded_cents ?? 0,
   };
 }
 
@@ -457,7 +485,7 @@ async function goalNotice(env: Env, ctx: ExecutionContext, before: Record<string
 /** POST /api/reservation { token } */
 export async function show(env: Env, token: string): Promise<Response> {
   const r = await byToken(env.DB, token);
-  return r ? json(await view(env.DB, r)) : badLink();
+  return r ? json(await view(env.DB, r, stripe.stripeOn(env))) : badLink();
 }
 
 /** POST /api/reservation/confirm { token } */
@@ -472,10 +500,13 @@ export async function confirm(env: Env, ctx: ExecutionContext, token: string, no
     r.confirmed_at = now;
     await goalNotice(env, ctx, before);
   }
-  return json(await view(env.DB, r));
+  return json(await view(env.DB, r, stripe.stripeOn(env)));
 }
 
-/** POST /api/reservation/cancel { token }. A paid deposit is refunded by hand (the admin gets an email). */
+/**
+ * POST /api/reservation/cancel { token }. A deposit paid through Stripe is refunded automatically while
+ * the price isn't paid in full; after that (parts may be bought) the admin refunds by hand, less parts.
+ */
 export async function cancel(env: Env, ctx: ExecutionContext, token: string, now: number): Promise<Response> {
   const r = await byToken(env.DB, token);
   if (!r) return badLink();
@@ -484,20 +515,35 @@ export async function cancel(env: Env, ctx: ExecutionContext, token: string, now
     await followLight(env.DB, r, "cancelled", now);
     const p = PRODUCTS[r.product];
     const who = r.name ? `${r.name} (${r.email})` : r.email;
+    const depositIn = ["deposit_paid", "balance_requested"].includes(r.status);
+    let refunded = "";
+    if (depositIn && r.deposit_pi && stripe.stripeOn(env)) {
+      const back = r.deposit_cents - (r.refunded_cents ?? 0);
+      if (back > 0) {
+        const x = await stripe.refund(env, r.deposit_pi, back, `cancel-${r.id}-${r.deposit_pi}`);
+        if (x.ok) {
+          await env.DB.prepare("UPDATE preorders SET refunded_cents = refunded_cents + ?2 WHERE id = ?1").bind(r.id, back).run();
+          r.refunded_cents = (r.refunded_cents ?? 0) + back;
+          refunded = `The ${dollars(back)} deposit was refunded through Stripe automatically.`;
+        } else refunded = `The automatic refund failed (${x.error}): refund ${dollars(back)} by hand in Stripe.`;
+      }
+    }
     ctx.waitUntil(
       sendEmail(env, { label: "Nova pre-order",
         to: env.ADMIN_EMAIL,
-        subject: `${p?.name ?? r.product}: ${who} cancelled${["deposit_paid", "balance_requested", "paid"].includes(r.status) ? " (refund due)" : ""}`,
+        subject: `${p?.name ?? r.product}: ${who} cancelled${r.status === "paid" || (depositIn && !refunded.startsWith("The $")) ? " (refund due)" : ""}`,
         text: r.status === "paid"
-          ? `${who} cancelled their ${p?.name ?? r.product} after paying in full. Refund ${dollars(r.price_cents)}, less the cost of any parts already bought for their unit, in the payment provider.`
-          : ["deposit_paid", "balance_requested"].includes(r.status)
-          ? `${who} cancelled their ${p?.name ?? r.product} reservation after paying the deposit. Refund ${dollars(r.deposit_cents)} in the payment provider.`
+          ? `${who} cancelled their ${p?.name ?? r.product} after paying in full. Refund ${dollars(r.price_cents)}, less the cost of any parts already bought for their unit, from the Pre-orders section of ${env.SITE_URL}/admin (or in Stripe).`
+          : depositIn
+          ? `${who} cancelled their ${p?.name ?? r.product} reservation after paying the deposit. ${refunded || `Refund ${dollars(r.deposit_cents)} in the payment provider.`}`
+          : r.pay_state === "processing"
+          ? `${who} cancelled their ${p?.name ?? r.product} reservation while a bank payment was clearing. If it clears, it's refunded automatically.`
           : `${who} cancelled their ${p?.name ?? r.product} reservation${r.bundle === "light" ? " (and the Nova Light reserved with it)" : ""}. Nothing to refund.`,
       }).then((x) => { if (!x.ok) console.error("cancel notice not sent", x.error); }),
     );
     r.status = "cancelled";
   }
-  return json(await view(env.DB, r));
+  return json(await view(env.DB, r, stripe.stripeOn(env)));
 }
 
 /** GET /api/admin/preorders */
@@ -535,10 +581,33 @@ export async function list(env: Env, url: URL, now: number): Promise<Response> {
   });
 }
 
-// EDIT: the payment request emails. `pay` is the payment link made in the payment provider.
-function payEmail(kind: "deposit" | "balance", p: Product, r: Row, pay: string, manage: string): { subject: string; text: string } {
+// EDIT: the payment request emails. `pay` is a pasted payment link, or null: they pay from their
+// reservation page (`manage`) through Stripe.
+function payEmail(kind: "deposit" | "balance", p: Product, r: Row, pay: string | null, manage: string): { subject: string; text: string } {
   const hi = r.name ? `Hi ${r.name},` : "Hi,";
   const sign = `Justice\nOcean Live LLC`;
+  if (!pay) {
+    const amount = kind === "deposit" ? r.deposit_cents : r.price_cents - r.deposit_cents;
+    const how = `Pay it from your reservation page, by bank account or card:\n\n${manage}\n\n`;
+    if (kind === "deposit") {
+      return {
+        subject: `Your ${p.name}: time for the deposit`,
+        text:
+          `${hi}\n\n${p.name} has reached ${p.goal} reservations. To keep your place, please pay the refundable ${dollars(amount)} deposit. ${how}` +
+          `Your price is ${dollars(r.price_cents)} right now, and it still drops if more people reserve before I order the parts; you'll pay the batch's lowest price. ` +
+          `The rest is due right before I order the parts and start building your batch; I'll email you for it then. ` +
+          `Until you've paid in full you can cancel on the same page, and the deposit comes straight back.\n\n${sign}`,
+      };
+    }
+    return {
+      subject: `Your ${p.name}: the rest of the price, before I order the parts`,
+      text:
+        `${hi}\n\nI'm ready to order the parts and build the ${p.name} batch. Your batch's final price is ${dollars(r.price_cents)}, ` +
+        `so the rest is ${dollars(amount)}. ${how}` +
+        `Once everyone has paid, I order the parts, and I'll email you when your unit is built and again when it ships.\n\n` +
+        `As in the first-generation disclosure you signed: once you've paid in full and the parts are ordered, a cancellation is refunded less the cost of the parts already bought for your unit.\n\n${sign}`,
+    };
+  }
   if (kind === "deposit") {
     return {
       subject: `Your ${p.name}: time for the deposit`,
@@ -570,12 +639,16 @@ export async function requestPayments(env: Env, body: Record<string, unknown>, n
   const p = PRODUCTS[id];
   if (!p) return json({ error: "Unknown product." }, 400);
   const kind = body.kind === "balance" ? "balance" : "deposit";
-  const pay = String(body.link ?? "").trim();
-  let ok = false;
-  try {
-    ok = new URL(pay).protocol === "https:" && pay.length <= 500;
-  } catch { /* not a URL */ }
-  if (!ok) return json({ error: "Paste the payment link (https://…)." }, 400);
+  const pasted = String(body.link ?? "").trim();
+  // With Stripe, everyone pays from their own reservation page; a pasted link is only needed without it.
+  const pay = pasted || stripe.stripeOn(env) ? pasted || null : "";
+  if (pay !== null) {
+    let ok = false;
+    try {
+      ok = new URL(pay).protocol === "https:" && pay.length <= 500;
+    } catch { /* not a URL */ }
+    if (!ok) return json({ error: "Paste the payment link (https://…)." }, 400);
+  }
   if (kind === "deposit" && ((await counts(env.DB))[id] ?? 0) < p.goal) {
     return json({ error: `${p.name} hasn't reached ${p.goal} confirmed reservations yet.` }, 409);
   }
@@ -600,7 +673,7 @@ export async function requestPayments(env: Env, body: Record<string, unknown>, n
       failed.push(r.email);
       continue;
     }
-    await env.DB.prepare(`UPDATE preorders SET status = ?4, ${at} = ?2, token_hash = ?3${kind === "balance" ? ", price_cents = ?5, batch = ?6" : ""} WHERE id = ?1`)
+    await env.DB.prepare(`UPDATE preorders SET status = ?4, ${at} = ?2, token_hash = ?3, pay_state = ''${kind === "balance" ? ", price_cents = ?5, batch = ?6" : ""} WHERE id = ?1`)
       .bind(...[r.id, now, await sha256(token), to, ...(kind === "balance" ? [r.price_cents, batch] : [])]).run();
     sent++;
   }

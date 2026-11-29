@@ -30,6 +30,10 @@ export interface Env {
   PREORDER_URL?: string;
   /** "true" stops new reservations (existing ones keep working). */
   PREORDERS_CLOSED?: string;
+  /** Secret: Stripe API key (sk_live_… / sk_test_…). Without it, payment requests use a pasted link. */
+  STRIPE_SECRET_KEY?: string;
+  /** Secret: the signing secret (whsec_…) of the Stripe webhook endpoint /api/stripe/webhook. */
+  STRIPE_WEBHOOK_SECRET?: string;
   /** Seconds the public counters are reused (0: never). */
   STATS_CACHE_SECONDS?: string;
 }
