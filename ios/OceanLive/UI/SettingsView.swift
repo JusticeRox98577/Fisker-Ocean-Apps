@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject var car: Car
+    @StateObject private var accounts = Accounts.shared
+    @StateObject private var businessLog = BusinessLogStore.shared
     @State private var customKwh = ""
     @State private var homePrice = ""
     @State private var dcPrice = ""
@@ -149,8 +151,26 @@ struct SettingsView: View {
                 Note(String(localized: "Turn on only if charging shows as using power on your car."))
             }
 
-            Text("Ocean Live 3.3 · unofficial community app. It only reads from the car, except when you clear fault codes or restart a module from the Faults tab.")
+            // The owner's business use log: TestFlight and debug builds only, and only for the owner.
+            if BusinessLog.available(isTestFlight: BusinessLog.isTestFlight, isDebug: BusinessLog.isDebug,
+                                     email: accounts.account?.email, unlocked: businessLog.unlocked) {
+                BusinessLogSection()
+            }
+
+            let footer = Text("Ocean Live 3.3 · unofficial community app. It only reads from the car, except when you clear fault codes or restart a module from the Faults tab.")
                 .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 18)
+            if BusinessLog.buildAllows {
+                // Holding the version text for two seconds turns the business use log on or off, for when the
+                // owner is signed in with another address. App Store builds get the plain text, with no gesture.
+                // The empty tap comes first so a drag that starts on the text still scrolls the page.
+                footer
+                    .contentShape(Rectangle())
+                    .onTapGesture {}
+                    .onLongPressGesture(minimumDuration: 2) { businessLog.setUnlocked(!businessLog.unlocked) }
+                    .sensoryFeedback(.success, trigger: businessLog.unlocked)
+            } else {
+                footer
+            }
         }
     }
 

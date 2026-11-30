@@ -83,6 +83,13 @@ jobs:
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CURRENT_PROJECT_VERSION=$BUILD_NUMBER OCEAN_ASK_URL="$OCEAN_ASK_URL" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
+      - name: Unit tests
+        # The OceanLiveTests target on an iPhone simulator. A failure stops the run before any TestFlight upload.
+        run: |
+          SIM=$(xcrun simctl list devices available | grep -E '^\s+iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          [ -n "$SIM" ] || { echo "No iPhone simulator on this runner:"; xcrun simctl list devices available; exit 1; }
+          xcodebuild -project OceanLive.xcodeproj -scheme OceanLive -destination "id=$SIM" -derivedDataPath build-test \
+            OCEAN_ASK_URL="$OCEAN_ASK_URL" CODE_SIGNING_ALLOWED=NO test
       - name: Package unsigned IPA
         run: |
           rm -rf Payload && mkdir Payload

@@ -84,7 +84,8 @@ enum BusinessLog {
         return address == ownerEmail || unlocked
     }
 
-    /// TestFlight builds carry a sandbox receipt; App Store builds carry a file named "receipt".
+    /// TestFlight builds carry a sandbox receipt; App Store installs carry a file named "receipt".
+    /// Apple's App Review also runs in the sandbox, so the copy under review may count as TestFlight here.
     static var isTestFlight: Bool { Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" }
 
     static var isDebug: Bool {
