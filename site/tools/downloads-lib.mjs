@@ -6,19 +6,30 @@
 //   <channel>/b<build>-<commit>/OceanLive-Wear.apk      serves is never overwritten
 //   <channel>/latest.json   the public latest.json, plus per file "object" (the key its fixed URL serves)
 //                           and "previous" (the build before, kept so downloads already running can finish)
-// Channels: stable (/downloads/, the one the pages use) and preview (/downloads/preview/, unlisted).
+// Channels: stable (/downloads/, the one the pages use) and preview (/downloads/preview/, unlisted) hold
+// the phone and watch apps; nova (/downloads/nova/) holds the Nova launcher for AI boxes and Pulse units
+// (OceanLive-Nova.apk), published from the Oceanlive-nova repository with the same tool and the same key.
 //
 // A publish uploads the build's two files and reads them back, writes latest.json last (the one write
 // that switches oceanlive.org to the new build), then deletes the build before the previous one.
 import { createHash } from "node:crypto";
 
-export const CHANNELS = { stable: "/downloads/", preview: "/downloads/preview/" };
+export const CHANNELS = { stable: "/downloads/", preview: "/downloads/preview/", nova: "/downloads/nova/" };
 export const FILES = { android: "OceanLive-Android.apk", wear: "OceanLive-Wear.apk" };
+export const NOVA_FILES = { nova: "OceanLive-Nova.apk" };
+// The phone app's channels: the only ones seed and check look at (the site deploy needs stable).
+export const APP_CHANNELS = ["stable", "preview"];
+export const filesOf = (channel) => (channel === "nova" ? NOVA_FILES : FILES);
 export const APK_TYPE = "application/vnd.android.package-archive";
 export const JSON_TYPE = "application/json";
 export const MAX_BYTES = 300 * 1024 * 1024; // wrangler r2 object put uploads files up to 300 MiB
 // The same pattern as DOWNLOAD_OBJECT in src/worker.js, which serves nothing else.
-export const OBJECT_KEY = /^(stable|preview)\/b\d{1,9}-[0-9a-f]{7,8}\/(OceanLive-(?:Android|Wear)\.apk)$/;
+export const OBJECT_KEY = /^(stable|preview|nova)\/b\d{1,9}-[0-9a-f]{7,8}\/(OceanLive-(?:Android|Wear|Nova)\.apk)$/;
+// A key of the right form whose file also belongs to its channel (no launcher in stable, no phone app in nova).
+export function objectInChannel(k, channel) {
+  const m = typeof k === "string" ? OBJECT_KEY.exec(k) : null;
+  return !!m && m[1] === channel && Object.values(filesOf(channel)).includes(m[2]);
+}
 
 export class DownloadsError extends Error {}
 export const die = (msg) => {
@@ -31,7 +42,7 @@ export const shortVersion = (version) => version.replace(/\.0$/, "");
 const validName = (name) => (typeof name === "string" && /^[\w.-]{1,100}\.apk$/.test(name) ? name : null);
 
 export function checkChannel(channel) {
-  if (!Object.hasOwn(CHANNELS, String(channel))) die(`channel must be stable or preview, not "${channel}"`);
+  if (!Object.hasOwn(CHANNELS, String(channel))) die(`channel must be stable, preview or nova, not "${channel}"`);
 }
 export function checkVersion(version) {
   if (typeof version !== "string" || !/^\d+(\.\d+){1,3}$/.test(version)) die(`version "${version}" is not x.y.z`);
@@ -50,13 +61,14 @@ export function checkApk(buf, what) {
 
 // The R2 key of one build's file, for example preview/b123-0123abcd/OceanLive-Android.apk.
 export function objectKey(channel, build, commit, key) {
-  const k = `${channel}/b${Number(build)}-${commit.slice(0, 8).toLowerCase()}/${FILES[key]}`;
-  if (!OBJECT_KEY.test(k)) die(`${k} is not a valid download object key`);
+  const k = `${channel}/b${Number(build)}-${commit.slice(0, 8).toLowerCase()}/${filesOf(channel)[key]}`;
+  if (!objectInChannel(k, channel)) die(`${k} is not a valid download object key`);
   return k;
 }
 
 // The name the browser saves the file as, for example OceanLive-1.4-Android.apk.
-export const fileName = (version, key) => `OceanLive-${shortVersion(version)}-${key === "android" ? "Android" : "Wear"}.apk`;
+export const fileName = (version, key) =>
+  key === "nova" ? `OceanLive-Nova-${shortVersion(version)}.apk` : `OceanLive-${shortVersion(version)}-${key === "android" ? "Android" : "Wear"}.apk`;
 
 // Reads a latest.json: the one deployed in public/ the old way (stored = false), or the one in R2
 // (stored = true, with "object" and "previous"). Throws a DownloadsError when anything is off.
@@ -76,7 +88,7 @@ export function parseLatest(raw, channel, stored) {
     const m = typeof k === "string" ? OBJECT_KEY.exec(k) : null;
     return !!m && m[1] === channel && m[2] === file;
   };
-  for (const [key, file] of Object.entries(FILES)) {
+  for (const [key, file] of Object.entries(filesOf(channel))) {
     const f = info.files[key];
     const path = CHANNELS[channel] + file;
     if (!f || typeof f !== "object") die(`${channel}: latest.json does not list ${key}`);
@@ -94,8 +106,9 @@ export function parseLatest(raw, channel, stored) {
 // can finish. Publishing the same build again (a re-run) keeps the build before it instead.
 export function previousOf(old, objects) {
   if (!old) return null;
-  const current = Object.fromEntries(Object.keys(FILES).map((k) => [k, old.files[k].object]));
-  if (Object.keys(FILES).every((k) => current[k] === objects[k])) return old.previous || null;
+  const keys = Object.keys(objects);
+  const current = Object.fromEntries(keys.map((k) => [k, old.files[k].object]));
+  if (keys.every((k) => current[k] === objects[k])) return old.previous || null;
   return current;
 }
 
@@ -104,7 +117,7 @@ export function previousOf(old, objects) {
 export function cleanupKeys(old, next, channel) {
   const used = (info) => (info ? [...Object.values(info.files).map((f) => f.object), ...Object.values(info.previous || {})] : []);
   const keep = new Set(used(next));
-  return [...new Set(used(old))].filter((k) => !keep.has(k) && OBJECT_KEY.exec(k)?.[1] === channel);
+  return [...new Set(used(old))].filter((k) => !keep.has(k) && objectInChannel(k, channel));
 }
 
 /**
@@ -119,7 +132,7 @@ export async function publish({ r2, channel, apks, version, build, commit, date,
   checkCommit(commit);
   const files = {};
   const objects = {};
-  for (const [key, file] of Object.entries(FILES)) {
+  for (const [key, file] of Object.entries(filesOf(channel))) {
     const buf = apks[key];
     checkApk(buf, `the ${key} APK`);
     objects[key] = objectKey(channel, build, commit, key);
@@ -161,7 +174,7 @@ export async function publish({ r2, channel, apks, version, build, commit, date,
     previous: previousOf(old, objects),
   };
 
-  for (const key of Object.keys(FILES)) {
+  for (const key of Object.keys(filesOf(channel))) {
     const k = objects[key];
     const f = files[key];
     const served = old && old.files[key].object === k ? old.files[key] : null;
@@ -216,7 +229,7 @@ export async function publish({ r2, channel, apks, version, build, commit, date,
  */
 export async function checkR2({ r2, log = console.log, warn = console.log }) {
   const out = {};
-  for (const channel of Object.keys(CHANNELS)) {
+  for (const channel of APP_CHANNELS) {
     const raw = await r2.get(latestKey(channel));
     let info = null;
     let problem = raw ? null : `R2 has no ${latestKey(channel)}`;
@@ -252,7 +265,7 @@ export async function checkR2({ r2, log = console.log, warn = console.log }) {
 export async function seed({ r2, fetchLive, skip = [], dryRun = false, log = console.log, warn = console.log }) {
   const problems = [];
   const done = {};
-  for (const channel of Object.keys(CHANNELS)) {
+  for (const channel of APP_CHANNELS) {
     if (skip.includes(channel)) {
       log(`${channel}: skipped`);
       done[channel] = "skipped";

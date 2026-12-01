@@ -20,6 +20,8 @@
 //   GET  /downloads/OceanLive-Android.apk, /downloads/OceanLive-Wear.apk, /downloads/latest.json
 //                                -> the APK downloads, from R2 (bucket ocean-live-downloads, bound as DOWNLOADS);
 //                                   the same under /downloads/preview/ (unlisted); anything else there is a 404
+//   GET  /downloads/nova/OceanLive-Nova.apk, /downloads/nova/latest.json
+//                                -> the Nova launcher for AI boxes and Pulse units, the same way (channel nova)
 //
 // Plain JS, no dependencies. Tested by tools/worker.test.mjs (node --test).
 
@@ -241,11 +243,17 @@ async function community(request, env, url) {
 // <channel>/latest.json last: the public latest.json plus, per file, "object", the R2 key its fixed URL
 // serves. So one write switches both files and the version and SHA-256 the pages show, all at once.
 // A channel with no latest.json in R2 yet is served from public/ (env.ASSETS), as before R2.
-const DOWNLOAD = /^\/downloads\/(preview\/)?(OceanLive-Android\.apk|OceanLive-Wear\.apk|latest\.json)$/;
-const DOWNLOAD_KEYS = { "OceanLive-Android.apk": "android", "OceanLive-Wear.apk": "wear" };
+const DOWNLOAD = /^\/downloads\/(?:(preview|nova)\/)?(OceanLive-Android\.apk|OceanLive-Wear\.apk|OceanLive-Nova\.apk|latest\.json)$/;
+const DOWNLOAD_KEYS = { "OceanLive-Android.apk": "android", "OceanLive-Wear.apk": "wear", "OceanLive-Nova.apk": "nova" };
+// Which APKs each channel has: the phone and watch apps in stable and preview, the launcher in nova.
+const CHANNEL_APKS = {
+  stable: ["OceanLive-Android.apk", "OceanLive-Wear.apk"],
+  preview: ["OceanLive-Android.apk", "OceanLive-Wear.apk"],
+  nova: ["OceanLive-Nova.apk"],
+};
 // The only objects ever served: one build's folder in the same channel, and the requested file.
 // tools/downloads-lib.mjs writes keys of exactly this form.
-const DOWNLOAD_OBJECT = /^(stable|preview)\/b\d{1,9}-[0-9a-f]{7,8}\/(OceanLive-(?:Android|Wear)\.apk)$/;
+const DOWNLOAD_OBJECT = /^(stable|preview|nova)\/b\d{1,9}-[0-9a-f]{7,8}\/(OceanLive-(?:Android|Wear|Nova)\.apk)$/;
 const APK_TYPE = "application/vnd.android.package-archive";
 const MAX_LATEST = 64 * 1024;
 const DOWNLOAD_UNAVAILABLE = "This download isn't available right now. Try again later.";
@@ -311,8 +319,9 @@ async function download(request, env, url) {
   if (!m) return notFound(env, url);
   const head = request.method === "HEAD";
   if (!head && request.method !== "GET") return new Response("Method not allowed.", { status: 405, headers: { Allow: "GET, HEAD" } });
-  const channel = m[1] ? "preview" : "stable";
+  const channel = m[1] || "stable";
   const file = m[2];
+  if (file !== "latest.json" && !CHANNEL_APKS[channel].includes(file)) return notFound(env, url);
   if (!env.DOWNLOADS) return downloadFromAssets(request, env, channel, file);
   let latest, raw;
   try {

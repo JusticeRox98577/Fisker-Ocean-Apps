@@ -4,10 +4,13 @@
 //
 // Channels:  stable  -> /downloads/OceanLive-Android.apk, /downloads/OceanLive-Wear.apk, /downloads/latest.json
 //            preview -> the same under /downloads/preview/ (unlisted; never used by the pages)
+//            nova    -> /downloads/nova/OceanLive-Nova.apk, /downloads/nova/latest.json (the Nova launcher for
+//                       AI boxes and Pulse units; published by the Oceanlive-nova repository's release workflow)
 //
 // Usage (from the repository root or site/; Node 20+, no dependencies):
 //   node site/tools/downloads.mjs publish --channel stable|preview --android <apk> --wear <apk> \
 //        --version <x.y.z> --build <n> --commit <sha>    upload a build and switch the channel to it
+//   node site/tools/downloads.mjs publish --channel nova --nova <apk> --version <x.y.z> --build <n> --commit <sha>
 //   node site/tools/downloads.mjs seed [--base <origin>] [--skip <channel>]
 //                                    copy each channel R2 doesn't have yet from the downloads deployed in
 //                                    public/ the old way; --skip leaves a channel out (the Android workflow
@@ -125,6 +128,7 @@ try {
         channel: { type: "string" },
         android: { type: "string" },
         wear: { type: "string" },
+        nova: { type: "string" },
         version: { type: "string" },
         build: { type: "string" },
         commit: { type: "string" },
@@ -147,9 +151,13 @@ try {
 
   if (command === "publish") {
     if (opt.base || opt.skip) die(`--${opt.base ? "base" : "skip"} is for seed only`);
-    for (const k of ["channel", "android", "wear", "version", "build", "commit"]) if (!opt[k]) die(`publish needs --${k}`);
+    if (!opt.channel) die("publish needs --channel");
     checkChannel(opt.channel);
-    const apks = { android: readApk(opt.android, "android"), wear: readApk(opt.wear, "wear") };
+    const nova = opt.channel === "nova";
+    const need = nova ? ["nova"] : ["android", "wear"];
+    for (const k of [...need, "version", "build", "commit"]) if (!opt[k]) die(`publish --channel ${opt.channel} needs --${k}`);
+    for (const k of nova ? ["android", "wear"] : ["nova"]) if (opt[k]) die(`--${k} is not used by the ${opt.channel} channel`);
+    const apks = Object.fromEntries(need.map((k) => [k, readApk(opt[k], k)]));
     tokenNote();
     const info = await publish({
       r2,
@@ -163,7 +171,7 @@ try {
     });
     console.log(dryRun ? "Dry run: nothing uploaded." : `Published ${info.version} build ${info.build} to the ${opt.channel} channel.`);
   } else if (command === "seed") {
-    for (const k of ["channel", "android", "wear", "version", "build", "commit"]) if (opt[k]) die(`--${k} is for publish only`);
+    for (const k of ["channel", "android", "wear", "nova", "version", "build", "commit"]) if (opt[k]) die(`--${k} is for publish only`);
     const base = opt.base || LIVE;
     if (!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(base)) die("--base must be an https origin (or http://localhost for testing)");
     // Another origin is for testing the fetch and verify steps only: never copy its files into R2.
@@ -174,7 +182,7 @@ try {
     const summary = Object.entries(done).map(([channel, what]) => `${channel} ${what}`).join(", ");
     console.log(`Seed done: ${summary}.${dryRun ? " Dry run: nothing uploaded." : ""}`);
   } else if (command === "check") {
-    for (const k of ["channel", "android", "wear", "version", "build", "commit", "base", "skip"]) if (opt[k]) die(`--${k} is not used by check`);
+    for (const k of ["channel", "android", "wear", "nova", "version", "build", "commit", "base", "skip"]) if (opt[k]) die(`--${k} is not used by check`);
     if (dryRun) die("check only reads R2; it has no --dry-run");
     tokenNote();
     await checkR2({ r2, warn });

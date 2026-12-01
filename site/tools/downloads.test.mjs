@@ -372,3 +372,26 @@ test("a seed dry run fetches and verifies without touching R2", async () => {
   await seed({ r2: { get: refuse, put: refuse, delete: refuse }, fetchLive: site.fetchLive, dryRun: true, log: quiet, warn: quiet });
   assert.equal(site.fetched.length, 6);
 });
+
+test("the nova channel: one launcher file, its own folder, ignored by seed and check", async () => {
+  assert.equal(objectKey("nova", 12, SHA, "nova"), "nova/b12-abcdef01/OceanLive-Nova.apk");
+  assert.throws(() => objectKey("stable", 12, SHA, "nova"), DownloadsError);
+  assert.throws(() => objectKey("nova", 12, SHA, "android"), DownloadsError);
+  const r2 = memoryR2();
+  const launcher = apk("launcher 12");
+  const info = await publish({ r2, channel: "nova", apks: { nova: launcher }, version: "0.1.0", build: "12", commit: SHA, log: quiet, warn: quiet });
+  assert.deepEqual(Object.keys(info.files), ["nova"]);
+  assert.equal(info.files.nova.name, "OceanLive-Nova-0.1.apk");
+  assert.equal(info.files.nova.path, "/downloads/nova/OceanLive-Nova.apk");
+  assert.equal(info.files.nova.sha256, hex(launcher));
+  assert.deepEqual(parseLatest(r2.objects.get("nova/latest.json"), "nova", true).files.nova.object, "nova/b12-abcdef01/OceanLive-Nova.apk");
+  // Two more builds: the previous one is kept, the one before deleted.
+  for (const n of [13, 14]) await publish({ r2, channel: "nova", apks: { nova: apk(`launcher ${n}`) }, version: "0.1.0", build: String(n), commit: SHA, log: quiet, warn: quiet });
+  assert.deepEqual([...r2.objects.keys()].filter((k) => k.endsWith(".apk")).sort(), ["nova/b13-abcdef01/OceanLive-Nova.apk", "nova/b14-abcdef01/OceanLive-Nova.apk"]);
+  // The phone app's files are not a launcher build.
+  await assert.rejects(publish({ ...build(15, "nova"), r2 }), DownloadsError);
+  // seed and check only look at stable and preview.
+  r2.calls.length = 0;
+  await assert.rejects(checkR2({ r2, log: quiet, warn: quiet }), DownloadsError);
+  assert.ok(!r2.calls.some((c) => c[1].startsWith("nova/")));
+});

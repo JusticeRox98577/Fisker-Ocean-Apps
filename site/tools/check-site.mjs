@@ -33,6 +33,8 @@ const idsOf = (file) => {
 function checkRef(where, url, base) {
   if (/^(mailto:|tel:|data:|javascript:)/.test(url)) return;
   if (/^https?:\/\//.test(url)) return;
+  // The launcher's fixed download URL: served by src/worker.js from R2 (the nova channel), never in public/.
+  if (url === "/downloads/nova/OceanLive-Nova.apk") return;
   checked++;
   let target;
   if (url.startsWith("#")) target = base;

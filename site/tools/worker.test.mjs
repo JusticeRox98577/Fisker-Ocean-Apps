@@ -710,3 +710,42 @@ test("builds published by tools/downloads-lib.mjs are served with the SHA-256 th
   ]);
   assert.equal((await worker.fetch(get("/downloads/latest.json"), downloadsEnv(objects, {}))).status, 404);
 });
+
+test("the nova channel serves the launcher, and only the launcher", async () => {
+  const objects = new Map();
+  const r2 = {
+    get: async (key) => (objects.has(key) ? Buffer.from(objects.get(key)) : null),
+    put: async (key, data) => { objects.set(key, Buffer.from(data)); },
+    delete: async (key) => { objects.delete(key); },
+  };
+  putChannel(objects, "stable");
+  const launcher = Buffer.concat([Buffer.from("PK\x03\x04"), Buffer.from("nova launcher")]);
+  const quiet = () => {};
+  await publish({ r2, channel: "nova", apks: { nova: launcher }, version: "0.1.0", build: "12", commit: "abcdef0123456789abcdef0123456789abcdef01", log: quiet, warn: quiet });
+  const latest = JSON.parse(await (await worker.fetch(get("/downloads/nova/latest.json"), downloadsEnv(objects))).text());
+  assert.equal(latest.files.nova.path, "/downloads/nova/OceanLive-Nova.apk");
+  const res = await worker.fetch(get("/downloads/nova/OceanLive-Nova.apk"), downloadsEnv(objects));
+  assert.equal(res.status, 200);
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), launcher);
+  assert.equal(res.headers.get("Content-Disposition"), 'attachment; filename="OceanLive-Nova-0.1.apk"');
+  assert.equal(res.headers.get("X-Robots-Tag"), null);
+  // The phone app's channels are untouched, and no file is served from the wrong channel.
+  assert.equal((await worker.fetch(get("/downloads/OceanLive-Android.apk"), downloadsEnv(objects))).status, 200);
+  for (const path of ["/downloads/nova/OceanLive-Android.apk", "/downloads/nova/OceanLive-Wear.apk", "/downloads/OceanLive-Nova.apk", "/downloads/preview/OceanLive-Nova.apk", "/downloads/nova/", "/downloads/nova/preview/latest.json"]) {
+    const env = downloadsEnv(objects);
+    assert.equal((await worker.fetch(get(path), env)).status, 404, path);
+    assert.deepEqual(env.DOWNLOADS.calls, [], path);
+  }
+  // A nova latest.json that names another channel's object is never followed.
+  const bad = JSON.parse(objects.get("nova/latest.json").toString("utf8"));
+  bad.files.nova.object = "stable/b7-0123abcd/OceanLive-Android.apk";
+  objects.set("nova/latest.json", Buffer.from(JSON.stringify(bad)));
+  assert.equal((await worker.fetch(get("/downloads/nova/OceanLive-Nova.apk"), downloadsEnv(objects))).status, 503);
+});
+
+test("no nova latest.json in R2 yet: the launcher URL is the 404 page", async () => {
+  const objects = new Map();
+  putChannel(objects, "stable");
+  const res = await worker.fetch(get("/downloads/nova/OceanLive-Nova.apk"), downloadsEnv(objects));
+  assert.equal(res.status, 404);
+});
