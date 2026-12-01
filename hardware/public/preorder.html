@@ -70,6 +70,18 @@
         </div>
         <button class="btn btn-ghost btn-small" type="button" data-pick="supernova">Reserve a SuperNova</button>
       </li>
+      <li class="panel product product-research" data-product="assist" data-interest>
+        <h3>Nova Drive Assist <span class="tag-research">Early research</span></h3>
+        <p class="price"><b>Interest list</b> <span class="price-note">free, no price yet</span></p>
+        <p>An add-on for the SuperNova that would use the Ocean's own cameras for driver assistance, like help staying in your lane and keeping a distance to the car ahead.</p>
+        <ul class="plain-list">
+          <li><b>Very early research.</b> I'm only starting to study what the car's cameras and sensors send. Nothing is designed yet, and it may never become a product.</li>
+          <li>Anything that helps steer or brake would have to be proven safe before anyone could use it.</li>
+          <li>Not for pre-order: no price, no deposit, nothing to sign. Joining just tells me how many people want it.</li>
+        </ul>
+        <p class="small muted interest-count" hidden><b data-reserved>0</b> <span data-people>people are</span> interested so far</p>
+        <button class="btn btn-ghost btn-small" type="button" data-pick="assist">Join the interest list</button>
+      </li>
       <li class="panel product" data-product="light">
         <h3>Nova Light</h3>
         <p class="price"><b data-price>$179</b></p>
@@ -169,6 +181,7 @@
           <label class="chip"><input type="radio" name="product" value="light"><span data-chip="light">Nova Light · $179</span></label>
           <label class="chip"><input type="radio" name="product" value="quasar"><span data-chip="quasar">Nova Quasar + Light · $629</span></label>
           <label class="chip"><input type="radio" name="product" value="flare"><span data-chip="flare">Nova Flare + Light · $599</span></label>
+          <label class="chip"><input type="radio" name="product" value="assist"><span data-chip="assist">Drive Assist · interest list, free</span></label>
         </div>
         <div class="light-row" id="light-row" hidden>
           <label class="consent">
@@ -225,7 +238,7 @@
     </form>
     <div class="thanks" id="thanks" hidden tabindex="-1">
       <h3>Check your email</h3>
-      <p>I've sent you a link to confirm your reservation. It only counts once you've confirmed. Nothing has been charged.</p>
+      <p id="thanks-line">I've sent you a link to confirm your reservation. It only counts once you've confirmed. Nothing has been charged.</p>
       <p class="small"><button class="link-btn" type="button" id="again">Reserve something else</button></p>
     </div>
     <p class="nojs">The form needs JavaScript. You can also write to <a href="mailto:support@oceanlive.org?subject=Nova%20pre-order">support@oceanlive.org</a>.</p>

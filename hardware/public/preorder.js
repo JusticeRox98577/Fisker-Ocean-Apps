@@ -50,7 +50,12 @@ function renderPrices() {
   }
   for (const p of info.products) {
     const card = document.querySelector(`.product[data-product="${p.id}"]`);
-    if (card) {
+    if (card && p.interest) {
+      // an interest list: just how many people want it
+      card.querySelector("[data-reserved]").textContent = String(p.reserved);
+      card.querySelector("[data-people]").textContent = p.reserved === 1 ? "person is" : "people are";
+      card.querySelector(".interest-count").hidden = p.reserved < 1;
+    } else if (card) {
       card.querySelector("[data-price]").textContent = money(p.price);
       const bundle = card.querySelector("[data-bundle]");
       if (bundle) bundle.textContent = `+ Nova Light ${money(lightBundle())} = ${money(p.price + lightBundle())}`;
@@ -85,6 +90,7 @@ function renderChips() {
   const own = $("p-has-light").checked;
   for (const el of document.querySelectorAll("[data-chip]")) {
     const id = el.dataset.chip;
+    if (id === "assist") continue; // interest list: no price
     const p = product(id);
     const name = p ? p.name : el.textContent.split(" · ")[0].replace(" + Light", "");
     const price = p ? p.price : { light: 17900, supernova: 59900, flare: 47000, quasar: 50000 }[id];
@@ -118,6 +124,7 @@ function updateBundle() {
   const id = picked();
   const p = product(id);
   const needs = id === "flare" || id === "quasar";
+  form.querySelector('button[type="submit"]').textContent = isInterest(id) ? "Join the interest list (free)" : "Reserve (free)";
   $("light-row").hidden = !needs;
   if (!needs) return;
   const own = $("p-has-light").checked;
@@ -146,8 +153,39 @@ form.addEventListener("submit", (e) => {
     return setStatus(status, "Enter a valid email address.", true);
   }
   setStatus(status, "");
+  if (isInterest(picked())) return joinInterest();
   openDisclosure(true);
 });
+
+// An interest list (Drive Assist) has nothing to sign and never asks for money: send it straight away.
+function isInterest(id) {
+  const p = product(id);
+  return p ? !!p.interest : id === "assist";
+}
+
+async function joinInterest() {
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  setStatus(status, "Sending…");
+  const data = new FormData(form);
+  const r = await postJson("/api/preorder", {
+    product: picked(),
+    email: String(data.get("email") || "").trim(),
+    name: data.get("name"),
+    region: data.get("region"),
+    car: data.get("car"),
+    notes: data.get("notes"),
+    website: data.get("website"),
+  });
+  button.disabled = false;
+  if (r.error) return setStatus(status, r.error, true);
+  setStatus(status, "");
+  $("thanks-line").textContent = "I've sent you a link to confirm you're on the interest list. It only counts once you've confirmed. There's nothing to pay.";
+  form.hidden = true;
+  $("thanks").hidden = false;
+  $("thanks").focus();
+  loadInfo();
+}
 
 $("again").addEventListener("click", () => {
   form.reset();
@@ -179,6 +217,7 @@ const disclosureReady = loadDisclosure({
       signature,
     });
     if (r.error) return r.error;
+    $("thanks-line").textContent = "I've sent you a link to confirm your reservation. It only counts once you've confirmed. Nothing has been charged.";
     form.hidden = true;
     $("thanks").hidden = false;
     $("thanks").focus();
@@ -232,7 +271,7 @@ async function openTracker(id) {
     return li;
   }));
 }
-for (const card of document.querySelectorAll(".product[data-product]")) {
+for (const card of document.querySelectorAll(".product[data-product]:not([data-interest])")) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "link-btn small";

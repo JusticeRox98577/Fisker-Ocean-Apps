@@ -65,7 +65,31 @@ function renderBuild(r) {
   }));
 }
 
+/** An interest list (Drive Assist): no line, price, payments or build, just in or out. */
+function showInterest(r) {
+  const cancelled = r.status === "cancelled";
+  title.textContent = cancelled ? `You've left the ${r.productName} interest list` : `You're on the ${r.productName} interest list`;
+  $("r-line").textContent = cancelled
+    ? "You can join again below."
+    : `${r.reserved} ${r.reserved === 1 ? "person is" : "people are"} interested so far. Thanks for letting me know.`;
+  document.querySelector("#r-view .progress").hidden = true;
+  $("r-facts").replaceChildren(...[
+    "This is very early research, not a pre-order. Nothing is designed yet, and it may never become a product.",
+    "There's no price, no deposit and nothing to pay. I'll only email you about it if it gets closer to being real.",
+  ].map((t) => Object.assign(document.createElement("li"), { textContent: t })));
+  $("r-pay").hidden = true;
+  for (const id of ["r-build-title", "r-build-line", "r-build"]) $(id).hidden = true;
+  $("r-cancel").textContent = "Leave the interest list";
+  $("r-cancel-yes").textContent = "Yes, take me off";
+  $("r-again").textContent = "Join again";
+  $("r-cancel-row").hidden = cancelled;
+  $("r-sure").hidden = true;
+  $("r-again-row").hidden = !cancelled;
+  $("r-view").hidden = false;
+}
+
 function show(r) {
+  if (r.interest) return showInterest(r);
   const cancelled = r.status === "cancelled";
   const left = Math.max(0, r.goal - r.reserved);
   title.textContent = cancelled ? `Your ${r.productName} reservation is cancelled` : `You've reserved a ${r.productName}`;
@@ -172,7 +196,7 @@ $("r-again").addEventListener("click", () => act("/api/reservation/confirm", "Re
   if (r.status === "unconfirmed") {
     r = await post("/api/reservation/confirm");
     if (r.error) return fail(r.error);
-    status.textContent = "Confirmed. Thank you!";
+    status.textContent = r.interest ? "Confirmed: you're on the list." : "Confirmed. Thank you!";
   }
   if (back === "1") {
     status.textContent = r.payState === "processing" ? "Thanks! Your bank payment is on its way."

@@ -58,6 +58,9 @@ export interface Product {
   /** Works only with a Nova Light: reserving it also reserves a Light at LIGHT_BUNDLE_OFF less, unless the
    * person says they already have one. */
   needsLight?: boolean;
+  /** An interest list, not a pre-order: free, no price, no deposit and no disclosure to sign. It never asks
+   * anyone for money, and it has no goal or batch. */
+  interest?: boolean;
 }
 
 // EDIT: how much less the Light costs when it's reserved together with a Flare or Quasar (US cents).
@@ -100,6 +103,16 @@ export const PRODUCTS: Record<string, Product> = {
     goal: 10,
     blurb: "Android on the center screen with its own LTE for streaming, working with your Nova Light",
     needsLight: true,
+  },
+  // EDIT: early research, so only an interest list to see how many people want it.
+  assist: {
+    name: "Nova Drive Assist",
+    tiers: [[1, 0]],
+    price: 0,
+    deposit: 0,
+    goal: 0,
+    blurb: "driver assistance from the Ocean's own cameras, an add-on for the SuperNova. It's early research, not a product yet",
+    interest: true,
   },
 };
 
@@ -290,7 +303,7 @@ export async function info(env: Env): Promise<Response> {
     open: open(env),
     products: Object.entries(PRODUCTS).map(([id, p]) => ({
       id, name: p.name, price: tierPrice(p, Math.max(1, n[id] ?? 0)), tiers: p.tiers, deposit: p.deposit, goal: p.goal,
-      reserved: n[id] ?? 0, needsLight: !!p.needsLight,
+      reserved: n[id] ?? 0, needsLight: !!p.needsLight, interest: !!p.interest,
     })),
     lightBundleOff: LIGHT_BUNDLE_OFF,
   });
@@ -322,6 +335,21 @@ function confirmEmail(p: Product, price: number, lightPrice: number, name: strin
       `You signed the first-generation disclosure as "${signed}" (version ${DISCLOSURE_VERSION}). You can read it again at ${site}/#disclosure.\n\n` +
       `Keep this email: the same link shows your place in line and lets you cancel at any time. ` +
       `If you didn't ask for this, ignore it and the reservation is deleted in ${UNCONFIRMED_DAYS} days.\n\n` +
+      `Justice\nOcean Live LLC`,
+  };
+}
+
+function interestEmail(p: Product, name: string, url: string): { subject: string; text: string } {
+  return {
+    subject: `Confirm: ${p.name} interest list`,
+    text:
+      `${name ? `Hi ${name},` : "Hi,"}\n\n` +
+      `Thanks for your interest in ${p.name}, ${p.blurb}. Please confirm here:\n\n${url}\n\n` +
+      `This is an interest list, not a pre-order. It's very early research: nothing is designed yet, it may never become a product, ` +
+      `and anything that helps steer or brake would have to be proven safe first. Joining tells me how many people want it. ` +
+      `There's no price, no deposit and nothing to pay, and I'll only email you about it if it gets closer to being real.\n\n` +
+      `The same link lets you leave the list at any time. ` +
+      `If you didn't ask for this, ignore it and it's deleted in ${UNCONFIRMED_DAYS} days.\n\n` +
       `Justice\nOcean Live LLC`,
   };
 }
@@ -359,11 +387,12 @@ export async function reserve(env: Env, body: Record<string, unknown>, now: numb
   if (!p) return json({ error: "Pick a product." }, 400);
   const email = line(body.email, 254).toLowerCase();
   if (!EMAIL.test(email)) return json({ error: "Enter a valid email address." }, 400);
-  if (body.consent !== true) return json({ error: "Tick the box to agree to the pre-order terms." }, 400);
-  const signed = line(body.signedName, 100);
-  if (signed.length < 3) return json({ error: "Type your full name to sign the disclosure." }, 400);
-  const png = signature(body.signature);
-  if (!png) return json({ error: "Draw your signature in the box to sign the disclosure." }, 400);
+  // An interest list has nothing to sign: it never asks for money.
+  if (!p.interest && body.consent !== true) return json({ error: "Tick the box to agree to the pre-order terms." }, 400);
+  const signed = p.interest ? "" : line(body.signedName, 100);
+  if (!p.interest && signed.length < 3) return json({ error: "Type your full name to sign the disclosure." }, 400);
+  const png = p.interest ? null : signature(body.signature);
+  if (!p.interest && !png) return json({ error: "Draw your signature in the box to sign the disclosure." }, 400);
   const name = line(body.name, 100);
   const region = line(body.region, 100);
   const car = line(body.car, 100);
@@ -387,7 +416,8 @@ export async function reserve(env: Env, body: Record<string, unknown>, now: numb
   const n = await counts(env.DB);
   const price = tierPrice(p, Math.max(1, n[id] ?? 0));
   const lightPrice = tierPrice(PRODUCTS.light, Math.max(1, n.light ?? 0)) - LIGHT_BUNDLE_OFF;
-  const sent = await sendEmail(env, { label: "Nova pre-order", to: email, ...confirmEmail(p, price, lightPrice, name, link(env, token), bundle, signed, site) });
+  const mail = p.interest ? interestEmail(p, name, link(env, token)) : confirmEmail(p, price, lightPrice, name, link(env, token), bundle, signed, site);
+  const sent = await sendEmail(env, { label: "Nova pre-order", to: email, ...mail });
   if (!sent.ok) return json({ error: "Couldn't send the email. Please try again in a few minutes." }, 502);
   const upsert = `INSERT INTO preorders (product, email, name, region, car, notes, status, token_hash, price_cents, deposit_cents, created_at, bundle,
        sig_name, sig_png, sig_at, sig_version)
@@ -399,7 +429,7 @@ export async function reserve(env: Env, body: Record<string, unknown>, now: numb
        sig_name = excluded.sig_name, sig_png = excluded.sig_png, sig_at = excluded.sig_at, sig_version = excluded.sig_version,
        confirmed_at = NULL, deposit_requested_at = NULL, paid_at = NULL, cancelled_at = NULL,
        balance_requested_at = NULL, balance_paid_at = NULL`;
-  const sig = [signed, png, DISCLOSURE_VERSION] as const;
+  const sig = [signed, png, p.interest ? "" : DISCLOSURE_VERSION] as const;
   const writes = [env.DB.prepare(upsert).bind(id, email, name, region, car, notes, hash, price, p.deposit, now, bundle, ...sig)];
   if (bundle === "light") {
     const light = PRODUCTS.light;
@@ -453,7 +483,7 @@ async function view(db: D1Database, r: Row, online = false): Promise<Record<stri
   }
   return {
     product: r.product, productName: p?.name ?? r.product, name: r.name, status: r.status, position,
-    reserved: n, goal: p?.goal ?? 10, price: current(r, all), reservedAt: r.price_cents, deposit: r.deposit_cents,
+    reserved: n, goal: p?.goal ?? 10, interest: !!p?.interest, price: current(r, all), reservedAt: r.price_cents, deposit: r.deposit_cents,
     tiers: p?.tiers ?? [], bundleOff: r.product === "light" && isBundled(r.bundle) ? LIGHT_BUNDLE_OFF : 0,
     // Flare/Quasar: a Light reserved with it ('light') or already owned ('has-light'); Light: what it came with
     bundle: r.bundle,
@@ -467,7 +497,7 @@ async function view(db: D1Database, r: Row, online = false): Promise<Record<stri
 async function goalNotice(env: Env, ctx: ExecutionContext, before: Record<string, number>): Promise<void> {
   const after = await counts(env.DB);
   for (const [id, p] of Object.entries(PRODUCTS)) {
-    if ((before[id] ?? 0) < p.goal && (after[id] ?? 0) >= p.goal) {
+    if (!p.interest && (before[id] ?? 0) < p.goal && (after[id] ?? 0) >= p.goal) {
       // EDIT: the email to the admin when a product reaches its goal.
       ctx.waitUntil(
         sendEmail(env, { label: "Nova pre-order",
@@ -587,7 +617,7 @@ export async function list(env: Env, url: URL, now: number): Promise<Response> {
     });
   }
   return json({
-    products: Object.entries(PRODUCTS).map(([id, p]) => ({ id, name: p.name, price: tierPrice(p, Math.max(1, n[id] ?? 0)), deposit: p.deposit, goal: p.goal, reserved: n[id] ?? 0 })),
+    products: Object.entries(PRODUCTS).map(([id, p]) => ({ id, name: p.name, price: tierPrice(p, Math.max(1, n[id] ?? 0)), deposit: p.deposit, goal: p.goal, reserved: n[id] ?? 0, interest: !!p.interest })),
     preorders: results.map((r) => ({
       id: r.id, product: r.product, status: r.status, email: r.email, name: r.name, region: r.region, car: r.car, notes: r.notes,
       price: current(r, n), deposit: r.deposit_cents, createdAt: r.created_at, confirmedAt: r.confirmed_at,
@@ -657,6 +687,7 @@ export async function requestPayments(env: Env, body: Record<string, unknown>, n
   const id = String(body.product ?? "");
   const p = PRODUCTS[id];
   if (!p) return json({ error: "Unknown product." }, 400);
+  if (p.interest) return json({ error: `${p.name} is an interest list: nobody is asked to pay.` }, 409);
   const kind = body.kind === "balance" ? "balance" : "deposit";
   const pasted = String(body.link ?? "").trim();
   // With Stripe, everyone pays from their own reservation page; a pasted link is only needed without it.

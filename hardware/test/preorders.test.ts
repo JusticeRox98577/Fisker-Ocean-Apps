@@ -64,14 +64,15 @@ beforeEach(async () => {
 });
 
 describe("pre-orders", () => {
-  it("lists four products with volume prices and $100 deposits", async () => {
+  it("lists four products with volume prices and $100 deposits, and the Drive Assist interest list", async () => {
     const r = await call("/api/preorder/info");
     expect(r.body.open).toBe(true);
-    expect(r.body.products.map((p: any) => [p.id, p.price, p.deposit, p.goal, p.needsLight])).toEqual([
-      ["light", 17900, 10000, 10, false],
-      ["supernova", 59900, 10000, 10, false],
-      ["flare", 47000, 10000, 10, true],
-      ["quasar", 50000, 10000, 10, true],
+    expect(r.body.products.map((p: any) => [p.id, p.price, p.deposit, p.goal, p.needsLight, p.interest])).toEqual([
+      ["light", 17900, 10000, 10, false, false],
+      ["supernova", 59900, 10000, 10, false, false],
+      ["flare", 47000, 10000, 10, true, false],
+      ["quasar", 50000, 10000, 10, true, false],
+      ["assist", 0, 0, 0, false, true],
     ]);
     expect(r.body.lightBundleOff).toBe(5000);
     expect((await call("/api/preorder", { product: "pulse", email: "a@b.co", ...signed })).status).toBe(400);
@@ -201,6 +202,34 @@ describe("pre-orders", () => {
 
     const csv = await call("/api/admin/preorders?format=csv", undefined, cookie, ADMIN);
     expect(String(csv.body).split("\n")[0]).toContain("product,status,email");
+  });
+
+  it("takes Drive Assist interest with nothing to sign, never asks for money, and can be left", async () => {
+    sent = [];
+    const r = await call("/api/preorder", { product: "assist", email: "fan@example.com", name: "Fan" });
+    expect(r.body).toEqual({ ok: true });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].subject).toContain("interest list");
+    expect(sent[0].text).toContain("not a pre-order");
+    expect(sent[0].text).toContain("no deposit");
+    expect(sent[0].text).not.toContain("$100");
+    expect(sent[0].text).not.toContain("disclosure");
+    const token = tokenIn(sent[0].text);
+    sent = [];
+    const c = await call("/api/reservation/confirm", { token });
+    expect(c.body).toMatchObject({ product: "assist", status: "confirmed", interest: true, price: 0, deposit: 0, reserved: 1 });
+    expect(sent).toHaveLength(0); // no goal email
+    const row = await env.DB.prepare("SELECT sig_name, sig_png, sig_version, price_cents, deposit_cents FROM preorders WHERE email = 'fan@example.com'").first<any>();
+    expect(row).toMatchObject({ sig_name: "", sig_png: null, sig_version: "", price_cents: 0, deposit_cents: 0 });
+    expect((await call("/api/reservation/pay", { token, method: "card" })).status).toBeGreaterThanOrEqual(400);
+    const cookie = await signIn();
+    const ask = await call("/api/admin/preorders/request", { product: "assist", kind: "deposit", link: "https://pay.example.com/x" }, cookie, ADMIN);
+    expect(ask.status).toBe(409);
+    const list = await call("/api/admin/preorders", undefined, cookie, ADMIN);
+    expect(list.body.products.find((p: any) => p.id === "assist")).toMatchObject({ interest: true, reserved: 1 });
+    const out = await call("/api/reservation/cancel", { token });
+    expect(out.body).toMatchObject({ status: "cancelled", interest: true });
+    expect((await call("/api/preorder/info")).body.products.find((p: any) => p.id === "assist").reserved).toBe(0);
   });
 
   it("keeps the admin endpoints behind sign-in", async () => {

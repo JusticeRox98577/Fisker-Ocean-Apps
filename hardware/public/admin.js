@@ -345,6 +345,11 @@ function buildBox(p, b) {
 
 function preProduct(p, rows, build) {
   const li = el("li", "slot");
+  if (p.interest) {
+    // an interest list: a count only, nobody is ever asked to pay
+    li.append(el("span", "slot-n", p.name), el("b", "", `${p.reserved} interested`), el("span", "slot-state", "interest list, no payments"));
+    return li;
+  }
   li.append(el("span", "slot-n", p.name), el("b", "", `${p.reserved} of ${p.goal} in the open batch`),
     el("span", "slot-state", `now ${usd(p.price)}, deposit ${usd(p.deposit)}`));
   const reserved = rows.filter((r) => r.product === p.id && r.status === "confirmed").length;
