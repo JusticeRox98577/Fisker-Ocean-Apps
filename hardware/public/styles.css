@@ -404,3 +404,4 @@ html.has-dialog { overflow: hidden; }
 .assist-more h4 { font: 600 .875rem/1.3 var(--font-head); color: var(--ink); margin: 14px 0 6px; }
 .assist-more ol.plain-list { padding-left: 1.2em; list-style: decimal; }
 .assist-more > p { margin-top: 12px; }
+.plan-short { margin-bottom: 28px; }
