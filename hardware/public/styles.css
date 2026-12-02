@@ -405,3 +405,27 @@ html.has-dialog { overflow: hidden; }
 .assist-more ol.plain-list { padding-left: 1.2em; list-style: decimal; }
 .assist-more > p { margin-top: 12px; }
 .plan-short { margin-bottom: 28px; }
+
+/* ---------- Parts shop (parts.html) ---------- */
+.shop-items { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.shop-item { display: grid; gap: 8px; align-content: start; }
+.shop-item h3 { margin-bottom: 0; }
+.shop-item .price b { color: var(--ink); font: 600 1.25rem/1.2 var(--font-head); }
+.shop-item .stock { font-size: .875rem; font-weight: 600; color: var(--amber); }
+.shop-item .stock.is-in { color: var(--green); }
+.shop-item.is-unavailable { border-style: dashed; }
+.shop-item.is-unavailable .price b { color: var(--ink-muted); }
+.stepper { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.stepper .qty { min-width: 2ch; text-align: center; font: 600 1.15rem/1 var(--font-head); font-variant-numeric: tabular-nums; }
+.cart h2 { font-size: clamp(1.3rem, 3vw, 1.6rem); margin-bottom: 12px; }
+.cart > .muted, .cart > .small { margin-top: 8px; }
+.cart-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cart-lines li, .cart-sums div { display: flex; justify-content: space-between; gap: 12px; }
+.cart-lines li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.cart-lines .amount, .cart-sums dd { flex: none; font-variant-numeric: tabular-nums; }
+.cart-sums { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 6px; color: var(--ink-muted); }
+.cart-sums dd { margin: 0; color: var(--ink); }
+.cart-sums .cart-total { padding-top: 6px; font-weight: 600; color: var(--ink); }
+.cart .submit-row { margin-top: 16px; }
+.admin-page .stock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.admin-page .stock-row .input { width: 110px; }

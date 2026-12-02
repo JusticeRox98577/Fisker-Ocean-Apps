@@ -473,6 +473,92 @@ async function loadPreorders() {
     : [el("li", "muted", "No reservations yet.")]));
 }
 
+// ---- parts shop (src/shop.ts) --------------------------------------------------------------------
+
+const SHOP_STATUS = { pending: "Checkout open (not paid)", paid: "Paid: to ship", shipped: "Shipped", cancelled: "Cancelled" };
+const SHOP_PILL = { pending: "invited", paid: "invited", shipped: "accepted", cancelled: "declined" };
+
+function stockCard(i) {
+  const li = el("li", "slot");
+  li.append(el("span", "slot-n", i.sku), el("b", "", i.name),
+    el("span", "slot-state", `${usd(i.price)} · up to ${i.max} per order${i.orderable ? "" : " · not for sale (coming soon)"}`));
+  const row = el("div", "stock-row");
+  const qty = el("input", "input");
+  qty.type = "number";
+  qty.min = "0";
+  qty.step = "1";
+  qty.inputMode = "numeric";
+  qty.value = String(i.stock);
+  qty.setAttribute("aria-label", `${i.name} in stock`);
+  const b = el("button", "btn btn-small btn-ghost", "Save stock");
+  b.type = "button";
+  b.addEventListener("click", async () => {
+    const n = Number(qty.value);
+    if (!Number.isInteger(n) || n < 0) return say($("dash-status"), "Stock is a whole number, 0 or more.", "error");
+    b.disabled = true;
+    const x = await call("/api/admin/shop/stock", { sku: i.sku, qty: n });
+    b.disabled = false;
+    if (x.error) return say($("dash-status"), x.error, "error");
+    say($("dash-status"), `${i.name}: ${x.qty} in stock.`, "ok");
+  });
+  row.append(qty, b);
+  li.append(row);
+  return li;
+}
+
+function shopOrder(o) {
+  const li = el("li", "person panel");
+  const head = el("div", "person-head");
+  head.append(el("h3", "", `Order ${o.id}: ${o.name || o.email || "(not paid yet)"}`), el("span", `pill is-${SHOP_PILL[o.status] || "declined"}`, SHOP_STATUS[o.status] || o.status));
+  li.append(head);
+  li.append(el("p", "facts", [o.email, `${usd(o.total)} (${usd(o.subtotal)} + ${o.shipping ? usd(o.shipping) : "free"} shipping)`,
+    `started ${when(o.createdAt)}`, o.paidAt ? `paid ${when(o.paidAt)}` : "", o.shippedAt ? `shipped ${when(o.shippedAt)}` : ""].filter(Boolean).join(" · ")));
+  li.append(el("p", "facts", o.items.map((l) => `${l.qty} × ${l.name} (${l.sku})`).join(" · ")));
+  if (o.address.length) li.append(el("p", "notes", [o.name, ...o.address].filter(Boolean).join("\n")));
+  if (o.tracking) li.append(el("p", "facts", `Tracking: ${o.tracking}`));
+  if (o.stockNote) li.append(el("p", "d-more", `Check this: ${o.stockNote}`));
+  if (o.paymentIntent) {
+    const a = el("a", "", "See the payment in Stripe");
+    a.href = `https://dashboard.stripe.com/payments/${encodeURIComponent(o.paymentIntent)}`;
+    a.target = "_blank";
+    a.rel = "noopener";
+    const p = el("p", "facts");
+    p.append(a);
+    li.append(p);
+  }
+  if (o.status === "paid") {
+    const actions = el("div", "actions");
+    const note = el("input", "input");
+    note.maxLength = 300;
+    note.placeholder = "Tracking or note for the buyer (optional)";
+    note.setAttribute("aria-label", `Tracking for order ${o.id}`);
+    const b = el("button", "btn btn-small btn-primary", "Mark shipped");
+    b.type = "button";
+    b.addEventListener("click", async () => {
+      if (!window.confirm(`Mark order ${o.id} shipped and email ${o.email || "the buyer"}?`)) return;
+      b.disabled = true;
+      const x = await call("/api/admin/shop/ship", { id: o.id, tracking: note.value.trim() });
+      b.disabled = false;
+      if (x.error) return say($("dash-status"), x.error, "error");
+      say($("dash-status"), x.emailed ? `Order ${o.id} shipped; the buyer has been emailed.` : `Order ${o.id} shipped, but the email didn't go out.`, x.emailed ? "ok" : "error");
+      loadShop();
+    });
+    actions.append(note, b);
+    li.append(actions);
+  }
+  return li;
+}
+
+async function loadShop() {
+  const out = await call("/api/admin/shop");
+  if (out.signedOut || out.error) return;
+  $("shop-stock").replaceChildren(...out.items.map(stockCard));
+  // checkouts nobody finished aren't worth showing once they're cancelled
+  const orders = out.orders.filter((o) => o.status !== "cancelled" || o.paidAt);
+  $("shop-orders").replaceChildren(...(orders.length ? orders.map(shopOrder) : [el("li", "muted", "No orders yet.")]));
+}
+$("shop-reload").addEventListener("click", loadShop);
+
 // ---- box codes (Nova Light) ---------------------------------------------------------------------
 
 $("code-make").addEventListener("click", async () => {
@@ -1002,6 +1088,7 @@ async function load() {
   loadBoxes();
   loadResearch();
   loadPreorders();
+  loadShop();
 }
 
 function showSignIn() {

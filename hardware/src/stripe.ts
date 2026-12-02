@@ -1,7 +1,7 @@
 /**
  * Stripe, through its REST API (no SDK: plain fetch, form-encoded bodies, as Stripe documents).
  *
- * Used by the pre-orders: each person pays their own deposit or balance from their reservation page
+ * Used by the pre-orders and the parts shop (shop.ts). Pre-orders: each person pays their own deposit or balance from their reservation page
  * through a Stripe Checkout page made for exactly that amount. Bank payments (ACH, us_bank_account) are
  * offered first because they cost 0.8% capped at $5 against 2.9% + 30¢ for a card; they take a few days
  * to clear, which the webhook follows. Nothing is saved or charged without the person paying on Stripe's
@@ -80,6 +80,14 @@ export async function checkout(env: Env, c: Checkout): Promise<StripeResult> {
     // the page is made when they press Pay, so a short life is enough
     expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
   });
+}
+
+/**
+ * A Stripe Checkout page from params made by the caller (the parts shop, shop.ts: several line items and
+ * shipping). `key` makes a retry return the same page instead of a second one.
+ */
+export async function checkoutWith(env: Env, params: Record<string, unknown>, key?: string): Promise<StripeResult> {
+  return call(env, "POST", "checkout/sessions", params, key);
 }
 
 /** Refunds a payment (all of it, or `amount` cents). The key stops a double-click refunding twice. */

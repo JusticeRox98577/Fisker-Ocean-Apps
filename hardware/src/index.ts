@@ -25,6 +25,7 @@
  * Pre-orders (preorders.ts): /api/preorder*, /api/reservation*; /api/admin/preorders*; /api/stripe/webhook
  * (payments, stripe.ts). On preorder.oceanlive.org
  * the home page is public/preorder.html.
+ * The parts shop (shop.ts, public/parts.html): /api/shop*; /api/admin/shop*.
  *
  * Everything else is the static pages in public/. No cookies for visitors; the only thing kept about
  * someone who doesn't sign up is a hashed network address in a counter that expires after an hour.
@@ -38,6 +39,7 @@ import * as releases from "./releases";
 import * as box from "./box";
 import * as research from "./research";
 import * as preorders from "./preorders";
+import * as shop from "./shop";
 import { inviteAnswer, inviteInfo, pick, unpick } from "./testers";
 import { bump, cleanup, json, plainHeaders, readJson, sameOrigin, sha256, tokenFrom } from "./util";
 
@@ -177,6 +179,14 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
     if (path.endsWith("/refund")) return preorders.refundAdmin(env, body);
     return path.endsWith("/request") ? preorders.requestPayments(env, body, now) : preorders.mark(env, body, now);
   }
+  if (path === "/api/admin/shop") return req.method === "GET" ? shop.adminList(env) : wrongMethod("GET");
+  if (path === "/api/admin/shop/stock" || path === "/api/admin/shop/ship") {
+    if (req.method !== "POST") return wrongMethod("POST");
+    if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
+    const body = await readJson(req);
+    if (!body || body === "too-big") return badBody();
+    return path.endsWith("/stock") ? shop.setStock(env, body) : shop.ship(env, body, now);
+  }
   if (path === "/api/admin/dev") return req.method === "GET" ? listCerts(env, now) : wrongMethod("GET");
   if (path === "/api/admin/dev/checkins") {
     return req.method === "GET" ? checkins(env, Number(new URL(req.url).searchParams.get("serial"))) : wrongMethod("GET");
@@ -309,6 +319,24 @@ export default {
           if (url.pathname === "/api/reservation/pay") return await preorders.pay(env, token, body.method);
           return url.pathname.endsWith("/confirm") ? await preorders.confirm(env, ctx, token, now) : await preorders.cancel(env, ctx, token, now);
         }
+        case "/api/shop":
+          if (req.method !== "GET" && req.method !== "HEAD") return wrongMethod("GET, HEAD");
+          return await shop.catalog(env);
+        case "/api/shop/checkout":
+        case "/api/shop/order": {
+          const checkingOut = url.pathname === "/api/shop/checkout";
+          if (req.method !== (checkingOut ? "POST" : "GET")) return wrongMethod(checkingOut ? "POST" : "GET");
+          if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
+          const ip = req.headers.get("CF-Connecting-IP");
+          if (ip && (await bump(env.DB, `shop${checkingOut ? "" : "-order"}:${await sha256(`hardware:${ip}`)}`, HOUR, now)) > (checkingOut ? 20 : 60)) {
+            return json({ error: "Too many tries from this network. Please try again in an hour." }, 429);
+          }
+          if (!checkingOut) return await shop.order(env, ctx, url, now);
+          const body = await readJson(req);
+          if (body === "too-big") return json({ error: "That cart is too big." }, 413);
+          if (!body) return badBody();
+          return await shop.checkout(env, body, now);
+        }
         case "/api/stripe/webhook":
           // from Stripe, not a browser: no same-origin check; the signature is checked instead
           if (req.method !== "POST") return wrongMethod("POST");
@@ -330,5 +358,6 @@ export default {
     await cleanup(env.DB, Date.now());
     await box.cleanup(env, Date.now());
     await preorders.cleanup(env, Date.now());
+    await shop.cleanup(env, Date.now());
   },
 };

@@ -40,6 +40,7 @@
 import type { Env } from "./env";
 import { EMAIL, line, text } from "./form";
 import { sendEmail } from "./mail";
+import * as shop from "./shop";
 import * as stripe from "./stripe";
 import { json, plainHeaders, randomToken, sha256 } from "./util";
 
@@ -861,7 +862,7 @@ async function applySession(env: Env, ctx: ExecutionContext, type: string, s: Re
   }
 }
 
-/** POST /api/stripe/webhook: Stripe's events about the Checkout pages made by pay(). */
+/** POST /api/stripe/webhook: Stripe's events about the Checkout pages made by pay() and by the parts shop. */
 export async function webhook(env: Env, ctx: ExecutionContext, req: Request, now: number): Promise<Response> {
   const body = await req.text();
   if (body.length > 256 * 1024) return json({ error: "Too big." }, 413);
@@ -878,7 +879,10 @@ export async function webhook(env: Env, ctx: ExecutionContext, req: Request, now
   if (!id) return json({ error: "No event id." }, 400);
   if (await env.DB.prepare("SELECT 1 FROM stripe_events WHERE id = ?1").bind(id).first()) return json({ ok: true, duplicate: true });
 
-  await applySession(env, ctx, String(event.type ?? ""), event.data?.object ?? {}, now);
+  const object = event.data?.object ?? {};
+  // parts shop orders (shop.ts) carry metadata.kind "shop"; everything else is a reservation's payment
+  if (object.metadata?.kind === "shop") await shop.applySession(env, ctx, String(event.type ?? ""), object, now);
+  else await applySession(env, ctx, String(event.type ?? ""), object, now);
   await env.DB.prepare("INSERT OR IGNORE INTO stripe_events (id, at) VALUES (?1, ?2)").bind(id, now).run();
   return json({ ok: true });
 }

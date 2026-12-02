@@ -130,6 +130,21 @@ can get fresh links from "Check your order" on the page.
 * The text of the page, the terms and the emails are marked `EDIT` in `public/preorder.html` and
   `src/preorders.ts`.
 
+## Parts shop (/parts)
+
+Spare cables and parts at `preorder.oceanlive.org/parts` (`public/parts.html`, `src/shop.ts`), paid by
+card on a Stripe Checkout page, shipped to US addresses only.
+
+* **Parts and prices** are in `CATALOG` in `src/shop.ts`; the page only sends part numbers and
+  quantities. Shipping is a flat $7, free from $75 (`SHIPPING`, `FREE_FROM`). No sales tax is collected.
+* **Stock** is set per part in /admin, Parts shop. Every part starts at 0, so nothing sells until you
+  set it. Stock is taken when a payment arrives; if it ran short, the order is kept and the "New parts
+  order" email says so.
+* The Stripe webhook endpoint (`/api/stripe/webhook`) needs `checkout.session.expired` as well as
+  `checkout.session.completed`, so unfinished checkouts are cancelled (they're also cancelled after two
+  days by the daily cleanup).
+* Mark an order shipped in /admin, with an optional tracking note: the buyer gets an email.
+
 ## First deploy
 
 1. Create the database: `npx wrangler d1 create ocean-live-hardware`. Put its id in the Cloudflare

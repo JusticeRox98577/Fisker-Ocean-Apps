@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0B2545">
+<meta name="color-scheme" content="dark">
+<!-- EDIT: the title and description shown in search results and link previews. -->
+<title>Spare parts · Ocean Live</title>
+<meta name="description" content="Spare cables and parts for Fisker Ocean installs. Ships from the US.">
+<link rel="canonical" href="https://preorder.oceanlive.org/parts">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ocean Live">
+<meta property="og:url" content="https://preorder.oceanlive.org/parts">
+<meta property="og:title" content="Spare parts · Ocean Live">
+<meta property="og:description" content="Spare cables and parts for Fisker Ocean installs. Ships from the US.">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/parts.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="https://oceanlive.org/">
+      <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+      Ocean Live
+    </a>
+    <span class="top-label">Parts</span>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<section class="doc-hero">
+  <div class="wrap">
+    <div class="lightbar" aria-hidden="true"></div>
+    <div class="eyebrow">For the Fisker Ocean</div>
+    <!-- EDIT: the headline and the line under it. The parts and prices come from the server (src/shop.ts). -->
+    <h1>Spare parts</h1>
+    <p class="lede">Spare cables and parts for Fisker Ocean installs. Ships from the US.</p>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="thanks" id="result" hidden tabindex="-1">
+    <h3 id="result-title"></h3>
+    <p id="result-line"></p>
+    <ul class="plain-list" id="result-items"></ul>
+  </div>
+
+  <section aria-labelledby="parts-title">
+    <h2 id="parts-title" class="section-title">Parts</h2>
+    <p class="status" id="load-status" role="status" aria-live="polite"></p>
+    <ul class="products shop-items" id="items"></ul>
+    <p class="nojs">The shop needs JavaScript. You can also write to <a href="mailto:support@oceanlive.org?subject=Parts%20order">support@oceanlive.org</a>.</p>
+  </section>
+
+  <section class="sheet cart" aria-labelledby="cart-title">
+    <h2 id="cart-title">Your cart</h2>
+    <p class="muted" id="cart-empty">Nothing in your cart yet. Choose parts above.</p>
+    <ul class="cart-lines" id="cart-lines"></ul>
+    <dl class="cart-sums" id="cart-sums" hidden>
+      <div><dt>Subtotal</dt><dd id="sum-sub"></dd></div>
+      <div><dt>Shipping (US only)</dt><dd id="sum-ship"></dd></div>
+      <div class="cart-total"><dt>Total</dt><dd id="sum-total"></dd></div>
+    </dl>
+    <p class="small muted" id="ship-note"></p>
+    <div class="submit-row">
+      <button class="btn btn-primary" type="button" id="checkout" disabled>Checkout</button>
+      <p class="status" id="cart-status" role="status" aria-live="polite" tabindex="-1"></p>
+    </div>
+    <p class="small muted">You pay by card on Stripe's secure page and enter your shipping address there. Sales tax isn't added.</p>
+  </section>
+
+  <section class="about" aria-labelledby="terms-title">
+    <h2 id="terms-title" class="section-title">Good to know</h2>
+    <p>Parts ship within a few business days, to US addresses only. You'll get an email receipt, and another email when your order ships.</p>
+    <p>Sold by Ocean Live LLC (Washington, USA). Questions or returns: <a href="mailto:support@oceanlive.org">support@oceanlive.org</a>.</p>
+  </section>
+</div>
+</main>
+
+<footer class="foot wrap">
+  <a href="https://preorder.oceanlive.org/">Pre-order Nova</a>
+  <a href="https://oceanlive.org/">oceanlive.org</a>
+  <a href="https://oceanlive.org/privacy#preorders">Privacy</a>
+  <a href="mailto:support@oceanlive.org">Contact</a>
+</footer>
+</body>
+</html>

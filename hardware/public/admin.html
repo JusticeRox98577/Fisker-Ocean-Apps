@@ -44,6 +44,7 @@
   <div id="dash" hidden>
     <nav class="tabs" role="tablist" aria-label="Admin sections">
       <button class="tab" role="tab" type="button" id="tab-preorders" aria-controls="panel-preorders" data-tab="preorders">Pre-orders</button>
+      <button class="tab" role="tab" type="button" id="tab-shop" aria-controls="panel-shop" data-tab="shop">Parts shop</button>
       <button class="tab" role="tab" type="button" id="tab-beta" aria-controls="panel-beta" data-tab="beta">Beta sign-ups</button>
       <button class="tab" role="tab" type="button" id="tab-boxes" aria-controls="panel-boxes" data-tab="boxes">Boxes</button>
       <button class="tab" role="tab" type="button" id="tab-research" aria-controls="panel-research" data-tab="research">Research</button>
@@ -64,6 +65,21 @@
       <ul class="stat-grid" id="pre-products"></ul>
       <h2 class="section-title">Reservations</h2>
       <ul class="people" id="preorders"></ul>
+    </section>
+
+    <!-- Parts shop -->
+    <section class="tab-panel" role="tabpanel" id="panel-shop" aria-labelledby="tab-shop" hidden>
+      <header class="panel-head">
+        <div>
+          <h1 class="h-md">Parts shop</h1>
+          <p class="muted small">Spare parts at preorder.oceanlive.org/parts, paid by card through Stripe. A part sells only while its stock is above 0; stock is taken when a payment arrives. US shipping only, no sales tax collected.</p>
+        </div>
+        <button class="btn btn-ghost btn-small" type="button" id="shop-reload">Refresh</button>
+      </header>
+      <h2 class="section-title">Stock</h2>
+      <ul class="stat-grid" id="shop-stock"></ul>
+      <h2 class="section-title">Orders</h2>
+      <ul class="people" id="shop-orders"></ul>
     </section>
 
     <!-- Beta sign-ups -->
