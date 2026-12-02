@@ -106,13 +106,13 @@ reservation), then confirm by email. The link in that email (`/reservation#token
 status page: place, current price, payments, their batch's build progress, and cancelling. Anyone
 can get fresh links from "Check your order" on the page.
 
-* **Volume prices, deposits and goals** are in `PRODUCTS` in `src/preorders.ts`. Each product's price
-  steps down as its open batch grows (Light $179 → $149, SuperNova $599 → $499, Flare $470 → $399,
-  Quasar $500 → $429 at 25 / 50 / 100); everyone in a batch pays its lowest reached price, never more
-  than when they reserved. Deposit $100, goal 10 each.
-* **Flare and Quasar need a Nova Light.** Reserving one also reserves a Light at $50 off
-  (`LIGHT_BUNDLE_OFF`), confirmed and cancelled with it, unless they tick that they already have one.
-  At the first step that's $599 (Flare + Light) and $629 (Quasar + Light).
+* **Prices, deposits and goals** are in `PRODUCTS` in `src/preorders.ts`. The SuperNova is one flat
+  price, $799, everything included, with 3 years of hardware and support (it was $599 → $499; those
+  reservations keep the price they reserved at). The Light's price steps down as its open batch grows
+  ($179 → $149 at 25 / 50 / 100); everyone in a batch pays its lowest reached price, never more than when
+  they reserved. Deposit $100, goal 10 each.
+* **Flare and Quasar are retired** (`retired: true`): not offered and refused by the API, but existing
+  reservations still work. A Light reserved with one keeps its $50-off bundle price (`LIGHT_BUNDLE_OFF`).
 * **Nobody is charged by this site.** In /admin, Pre-orders:
   1. at 10 confirmed reservations (you get an email), paste a $100 deposit payment link from your
      payment provider (for example a Stripe payment link): everyone reserved gets it;

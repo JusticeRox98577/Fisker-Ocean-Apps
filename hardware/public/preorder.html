@@ -8,13 +8,13 @@
 <meta name="color-scheme" content="dark">
 <!-- EDIT: the title and description shown in search results and link previews. -->
 <title>Pre-order Nova · Ocean Live</title>
-<meta name="description" content="Reserve Nova hardware for your Fisker Ocean. Nothing is charged until 10 people have reserved, and the price drops for everyone as more people join.">
+<meta name="description" content="Reserve Nova hardware for your Fisker Ocean. Nothing is charged until 10 people have reserved. SuperNova: $799, everything included, with 3 years of hardware and support.">
 <link rel="canonical" href="https://preorder.oceanlive.org/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ocean Live">
 <meta property="og:url" content="https://preorder.oceanlive.org/">
 <meta property="og:title" content="Pre-order Nova · Ocean Live">
-<meta property="og:description" content="Reserve Nova hardware for your Fisker Ocean. Nothing is charged until 10 people have reserved, and the price drops for everyone as more people join.">
+<meta property="og:description" content="Reserve Nova hardware for your Fisker Ocean. Nothing is charged until 10 people have reserved. SuperNova: $799, everything included, with 3 years of hardware and support.">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -42,7 +42,7 @@
     <div class="eyebrow">Nova for the Fisker Ocean</div>
     <!-- EDIT: the headline and the line under it. -->
     <h1>Reserve your Nova</h1>
-    <p class="lede">Reserving is free. When 10 people have reserved a product, I build that batch. And the more people join a batch, the cheaper it gets for everyone in it: the prices below update live, and if your batch's price drops after you reserve, you pay the lower price.</p>
+    <p class="lede">Reserving is free. When 10 people have reserved a product, I build that batch. The SuperNova is one price, $799, with everything in the box and 3 years of hardware and support. The Nova Light gets cheaper as more people join its batch: if your batch's price drops after you reserve, you pay the lower price.</p>
   </div>
 </section>
 
@@ -55,7 +55,7 @@
     <ul class="value-list">
       <li><b>Nova Light first: February 2027</b>, if 10 people have reserved one.</li>
       <li><b>SuperNova second: late April 2027</b>, if its first boards pass their tests in January.</li>
-      <li><b>Where your money goes:</b> on a $599 SuperNova, about $570 is parts, assembly, shipping and fees; on a $179 Light, about $137.</li>
+      <li><b>Where your money goes:</b> on a $799 SuperNova, about $770 is parts, assembly, shipping, fees and the 3 years of hardware and support; on a $179 Light, about $137.</li>
       <li><b>Testing and certification</b> (about $12,000 to $26,000) I pay myself, never from deposits.</li>
     </ul>
     <p class="small">Dates are targets, not promises. <a href="https://oceanlive.org/plan">Read the full plan</a>: costs, timeline, and what could change it.</p>
@@ -66,15 +66,33 @@
     <ul class="products preorder-products">
       <li class="panel product" data-product="supernova">
         <h3>SuperNova</h3>
-        <p class="price"><b data-price>$599</b></p>
+        <p class="price"><b data-price>$799</b> <span class="price-note">one price, everything included</span></p>
+        <!-- EDIT: the warranty badge (also on index.html and reservation.html). Keep in step with the disclosure, section 10. -->
+        <div class="warranty" role="note">
+          <p class="warranty-head"><svg class="warranty-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 4 5.5v6c0 4.9 3.4 8.9 8 10 4.6-1.1 8-5.1 8-10v-6l-8-3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.5 12 2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>3 years of hardware and support included</p>
+          <p class="warranty-line">If a part fails in normal use, we repair or replace it. From delivery, or until Ocean Live LLC closes, if that's sooner.</p>
+        </div>
         <p>Everything in one box: Android on your center screen, live data and its own internet.</p>
         <ul class="plain-list">
           <li>Android apps on the center screen: maps, music, video while parked, a live dashboard</li>
-          <li>Built-in LTE for streaming (bring a data SIM)</li>
-          <li>Everything the Nova Light does, built in</li>
-          <li>Video card, antennas and harnesses included</li>
+          <li>Both video cards, including the driver display</li>
+          <li>The ICC connector board: plugs in between the car's own connectors, nothing cut or spliced</li>
+          <li>8 GB RAM and 64 GB storage</li>
+          <li>All cables in the box</li>
+          <li>Built-in LTE for streaming (bring a data SIM), and everything the Nova Light does, built in</li>
           <li>Remote lock and climate: planned, arriving in an update once tested</li>
         </ul>
+        <details class="fold why-price">
+          <summary>Why $799 (it was $599)</summary>
+          <p>The $599 price was for a SuperNova with one video card and a fuse-box tap. The SuperNova you'll get now has more in the box:</p>
+          <ul class="plain-list">
+            <li>A second video card for the driver display: our own design, with turn-by-turn directions, an efficiency meter and the reverse camera.</li>
+            <li>The ICC connector board: it plugs in between the car's own connectors. Nothing is cut or spliced, no wires run to the fuse box, and unplugging it puts the car back to stock.</li>
+            <li>8 GB RAM and 64 GB storage: room for the apps, maps and the driver display running together.</li>
+            <li>3 years of hardware and support included: if a part fails in normal use, we repair or replace it.</li>
+          </ul>
+          <p>That's about $200 more to build and back each unit, and the price went up by the same $200. We're not adding extra profit on top. <b>Already reserved?</b> Your reserved price doesn't change.</p>
+        </details>
         <div class="progress" hidden>
           <div class="bar"><span data-bar></span></div>
           <p class="small muted"><b data-reserved>0</b> of <span data-goal>10</span> reserved · <span data-next></span></p>
@@ -154,23 +172,25 @@
       <li><b>Safe by design.</b> Reverse always shows the factory camera. If anything goes wrong, the factory screen comes straight back. A switch on the board turns the takeover off completely, and unplugging puts the car back to stock.</li>
       <li><b>Kept up to date.</b> Every part updates over the air: the Android system, the Nova app and the small chips that talk to the car.</li>
       <li><b>Built to run all day.</b> Designed from the start for hours of streaming in a hot car, not just a short demo.</li>
-      <li><b>Everything to install it.</b> Harnesses and the video card in the box (and LTE antennas on the SuperNova), an install guide, and help from me directly when you need it.</li>
+      <li><b>Everything to install it.</b> On the SuperNova: both video cards, the ICC connector board, LTE antennas and all the cables in the box. An install guide, and help from me directly when you need it.</li>
+      <li><b>3 years of hardware and support on the SuperNova.</b> If a part fails in normal use, I repair or replace it: 3 years of hardware and support from delivery, or until Ocean Live LLC closes, if that's sooner.</li>
     </ul>
   </section>
 
   <section class="about value" aria-labelledby="cost-title">
     <h2 id="cost-title" class="section-title">Why it costs what it does</h2>
     <p>Nova is built by me, Ocean Live LLC, in small batches of 10. Most of the price is the parts and building them in small runs: an industrial-grade Android module made for cars, its own LTE, six-layer circuit boards assembled in small quantities, car-grade connectors and harnesses, and the enclosure. There's very little left over, and that's on purpose: I'd rather it be good than cheap.</p>
-    <p><b>The price drops as more people join.</b> Each batch gets cheaper for everyone in it as it grows, including the people who reserved first. A SuperNova is <b data-floor-of="supernova">$499</b> once a batch reaches 100. Telling another Ocean owner about it brings your price down too.</p>
+    <p><b>The SuperNova is one price: $799.</b> It includes both video cards, the ICC connector board, 8 GB RAM and 64 GB storage, all the cables, and 3 years of hardware and support. It doesn't change with the size of the batch.</p>
+    <p><b>The Nova Light's price drops as more people join.</b> Each Light batch gets cheaper for everyone in it as it grows, including the people who reserved first. A Light is <b data-floor-of="light">$149</b> once a batch reaches 100. Telling another Ocean owner about it brings the price down too.</p>
   </section>
 
   <section class="about" aria-labelledby="how-title">
     <h2 id="how-title" class="section-title">How it works</h2>
     <ol class="steps">
       <li><b>Reserve for free.</b> Sign the first-generation disclosure, then confirm from the email. No card, no payment.</li>
-      <li><b>The more people reserve, the lower the price.</b> Each product's price steps down as its batch grows, for everyone in the batch, including people who reserved earlier. You never pay more than the price when you reserved.</li>
+      <li><b>Your price is locked when you reserve.</b> The SuperNova is a flat $799. The Nova Light's price steps down as its batch grows, for everyone in the batch, including people who reserved earlier. You never pay more than the price when you reserved.</li>
       <li><b>At 10 reservations</b> for a product, I email everyone to pay a refundable <b>$100 deposit</b> from their reservation page, by bank account or card.</li>
-      <li><b>Right before I order the parts</b> and start building, I email everyone to pay the rest of the price the same way, at the batch's final (lowest) price. That closes the batch; later reservations start the next one.</li>
+      <li><b>Right before I order the parts</b> and start building, I email everyone to pay the rest of the price the same way, at the batch's final price. That closes the batch; later reservations start the next one.</li>
       <li><b>Until you've paid in full</b>, you can cancel and get your deposit back.</li>
     </ol>
   </section>
@@ -185,7 +205,7 @@
       <fieldset class="group">
         <legend>What would you like? <span class="req">required</span></legend>
         <div class="chips">
-          <label class="chip"><input type="radio" name="product" value="supernova"><span data-chip="supernova">SuperNova · $599</span></label>
+          <label class="chip"><input type="radio" name="product" value="supernova"><span data-chip="supernova">SuperNova · $799</span></label>
           <label class="chip"><input type="radio" name="product" value="light"><span data-chip="light">Nova Light · $179</span></label>
           <label class="chip"><input type="radio" name="product" value="assist"><span data-chip="assist">Drive Assist · interest list, free</span></label>
         </div>

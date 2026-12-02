@@ -84,10 +84,10 @@ describe("pre-orders", () => {
     expect(r.body.open).toBe(true);
     expect(r.body.products.map((p: any) => [p.id, p.price, p.deposit, p.goal, p.needsLight, p.interest])).toEqual([
       ["light", 17900, 10000, 10, false, false],
-      ["supernova", 59900, 10000, 10, false, false],
+      ["supernova", 79900, 10000, 10, false, false],
       ["assist", 0, 0, 0, false, true],
     ]);
-    expect(r.body.products.find((p: any) => p.id === "supernova").tiers).toEqual([[1, 59900], [25, 57900], [50, 54900], [100, 49900]]);
+    expect(r.body.products.find((p: any) => p.id === "supernova").tiers).toEqual([[1, 79900]]);
     expect(r.body.products.find((p: any) => p.id === "light").tiers).toEqual([[1, 17900], [25, 16900], [50, 15900], [100, 14900]]);
     expect(r.body.lightBundleOff).toBe(5000);
     expect((await call("/api/preorder", { product: "pulse", email: "a@b.co", ...signed })).status).toBe(400);
@@ -111,7 +111,7 @@ describe("pre-orders", () => {
     expect((await call("/api/preorder/info")).body.products[1].reserved).toBe(0);
     expect((await call("/api/reservation", { token })).body).toMatchObject({ status: "unconfirmed", position: 0 });
     const ok = await call("/api/reservation/confirm", { token });
-    expect(ok.body).toMatchObject({ status: "confirmed", position: 1, reserved: 1, goal: 10, price: 59900, deposit: 10000, batch: null });
+    expect(ok.body).toMatchObject({ status: "confirmed", position: 1, reserved: 1, goal: 10, price: 79900, deposit: 10000, batch: null });
     expect(ok.body.build[0]).toMatchObject({ id: "paid", doneAt: null });
   });
 
@@ -159,11 +159,46 @@ describe("pre-orders", () => {
     const cookie = await signIn();
     const list = (await call("/api/admin/preorders", undefined, cookie, ADMIN)).body;
     expect(list.products.find((p: any) => p.id === "quasar")).toMatchObject({ name: "Nova Quasar", retired: true, reserved: 1, price: 50000 });
-    expect(list.products.find((p: any) => p.id === "supernova")).toMatchObject({ retired: false, price: 59900, deposit: 10000, goal: 10 });
+    expect(list.products.find((p: any) => p.id === "supernova")).toMatchObject({ retired: false, price: 79900, deposit: 10000, goal: 10 });
     expect(list.preorders).toHaveLength(1);
     const build = (await call("/api/preorder/build")).body.products.map((b: any) => b.id);
     expect(build).toContain("quasar");
     expect((await call("/api/admin/preorders/step", { product: "quasar", batch: 1, step: "lte", done: true }, cookie, ADMIN)).body.ok).toBe(true);
+  });
+
+  it("sells the SuperNova at one flat $799, and says so in the email", async () => {
+    const token = await reserve("sam@example.com");
+    expect(sent[0].text).toContain("Your price is $799, one price with everything included");
+    expect(sent[0].text).not.toContain("cheaper");
+    expect(sent[0].text).toContain("3 years of hardware and support");
+    await call("/api/reservation/confirm", { token });
+    await fill("supernova", 99); // 100 in the batch: still $799
+    expect((await call("/api/preorder/info")).body.products.find((p: any) => p.id === "supernova").price).toBe(79900);
+    expect((await call("/api/reservation", { token })).body).toMatchObject({ price: 79900, reservedAt: 79900 });
+  });
+
+  it("keeps a SuperNova reserved at $599 at $599 through the deposit, the balance and the admin list", async () => {
+    // reserved before the price became $799: written straight to the database
+    const old = await existing("early@example.com", "supernova", "confirmed", "", 59900);
+    await fill("supernova", 9);
+    const view = (await call("/api/reservation", { token: old })).body;
+    expect(view).toMatchObject({ product: "supernova", price: 59900, reservedAt: 59900, reserved: 10 });
+    const cookie = await signIn();
+    const list = (await call("/api/admin/preorders", undefined, cookie, ADMIN)).body;
+    expect(list.preorders.find((r: any) => r.email === "early@example.com").price).toBe(59900);
+    sent = [];
+    const link = "https://pay.example/x";
+    expect((await call("/api/admin/preorders/request", { product: "supernova", kind: "deposit", link }, cookie, ADMIN)).body.sent).toBe(10);
+    const dep = sent.find((m) => m.to === "early@example.com")!;
+    expect(dep.text).toContain("Your price is $599, the price you reserved at.");
+    expect(dep.text).not.toContain("still drops");
+    for (const r of list.preorders) await call("/api/admin/preorders/mark", { id: r.id, status: "deposit_paid" }, cookie, ADMIN);
+    sent = [];
+    await call("/api/admin/preorders/request", { product: "supernova", kind: "balance", link }, cookie, ADMIN);
+    expect(sent.find((m) => m.to === "early@example.com")!.text).toContain("final price is $599");
+    expect(sent.find((m) => m.to === "p0@example.com")!.text).toContain("final price is $799");
+    const row = await env.DB.prepare("SELECT price_cents, status FROM preorders WHERE email = 'early@example.com'").first<any>();
+    expect(row).toMatchObject({ price_cents: 59900, status: "balance_requested" });
   });
 
   it("drops the price for everyone in the batch as it grows, never above what they reserved at", async () => {
@@ -237,8 +272,8 @@ describe("pre-orders", () => {
     sent = [];
     const rest = await ask("supernova", "balance");
     expect(rest.body).toMatchObject({ ok: true, sent: 10, batch: 1 });
-    expect(sent[0].text).toContain("final price is $599");
-    expect(sent[0].text).toContain("$499");
+    expect(sent[0].text).toContain("final price is $799");
+    expect(sent[0].text).toContain("$699");
     // the batch is closed: new reservations start the next one
     expect((await call("/api/preorder/info")).body.products[1].reserved).toBe(0);
 

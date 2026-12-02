@@ -319,6 +319,15 @@ textarea.input { resize: vertical; min-height: 110px; }
 /* the research add-on goes last, across the whole row, under the two products */
 .preorder-products .product-research { grid-column: 1 / -1; }
 .price-note { display: block; margin: 4px 0 0; }
+/* the SuperNova's warranty badge: right under the name and price */
+.warranty { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid rgba(126,224,181,.55); border-left: 4px solid var(--green); border-radius: var(--radius); background: rgba(126,224,181,.08); }
+.warranty-head { display: flex; align-items: center; gap: 8px; font: 600 1.0625rem/1.3 var(--font-head); color: var(--ink); }
+.warranty-icon { flex: none; width: 22px; height: 22px; color: var(--green); }
+.warranty-line { font-size: .875rem; line-height: 1.45; color: var(--ink-muted); }
+.why-price { padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--radius); font-size: .9375rem; }
+.why-price summary { color: var(--ink); }
+.why-price > p, .why-price > ul { margin-top: 10px; }
+.reservation-warranty { margin: 0 0 14px; }
 .disclosure.is-fallback { position: fixed; inset: 0; margin: auto; z-index: 50; }
 html.has-dialog { overflow: hidden; }
 #d-submit.is-waiting { opacity: .55; }

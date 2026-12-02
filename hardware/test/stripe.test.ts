@@ -265,16 +265,16 @@ describe("paying through Stripe", () => {
     await hook(evt("checkout.session.completed", session(id, "deposit", 10000, { payment_status: "paid" })));
     // the rest of the price, paid
     await call("/api/admin/preorders/request", { product: "supernova", kind: "balance" }, cookie, ADMIN);
-    await hook(evt("checkout.session.completed", session(id, "balance", 49900, { payment_status: "paid" })));
+    await hook(evt("checkout.session.completed", session(id, "balance", 69900, { payment_status: "paid" })));
     expect((await status(id)).status).toBe("paid");
     stripeCalls = [];
-    const r = await call("/api/admin/preorders/refund", { id, amount: 50000 }, cookie, ADMIN);
-    expect(r.body).toMatchObject({ ok: true, refunded: 50000, total: 50000 });
+    const r = await call("/api/admin/preorders/refund", { id, amount: 70000 }, cookie, ADMIN);
+    expect(r.body).toMatchObject({ ok: true, refunded: 70000, total: 70000 });
     expect(stripeCalls.map((c) => [c.body.get("payment_intent"), c.body.get("amount")])).toEqual([
-      [`pi_balance_${id}`, "49900"], [`pi_deposit_${id}`, "100"],
+      [`pi_balance_${id}`, "69900"], [`pi_deposit_${id}`, "100"],
     ]);
     expect((await call("/api/admin/preorders/refund", { id, amount: 10000 }, cookie, ADMIN)).status).toBe(400);
-    expect((await call("/api/admin/preorders/refund", { id }, cookie, ADMIN)).body).toMatchObject({ refunded: 9900, total: 59900 });
+    expect((await call("/api/admin/preorders/refund", { id }, cookie, ADMIN)).body).toMatchObject({ refunded: 9900, total: 79900 });
     expect((await call("/api/admin/preorders/refund", { id }, cookie, ADMIN)).status).toBe(409);
     expect((await call("/api/admin/preorders/refund", { id }, undefined, ADMIN)).status).toBe(401);
   });

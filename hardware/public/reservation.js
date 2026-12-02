@@ -88,7 +88,12 @@ function showInterest(r) {
   $("r-view").hidden = false;
 }
 
+// EDIT: the SuperNova reserved at the $799 price comes with 3 years of hardware and support. Reservations
+// made at the old $599 price don't show it: whether they get it isn't decided yet.
+const WARRANTY_FROM = { supernova: 79900 };
+
 function show(r) {
+  $("r-warranty").hidden = !(WARRANTY_FROM[r.product] && r.reservedAt >= WARRANTY_FROM[r.product]);
   if (r.interest) return showInterest(r);
   const cancelled = r.status === "cancelled";
   const left = Math.max(0, r.goal - r.reserved);

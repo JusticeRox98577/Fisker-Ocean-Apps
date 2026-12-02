@@ -85,11 +85,13 @@ export const PRODUCTS: Record<string, Product> = {
   },
   supernova: {
     name: "SuperNova",
-    tiers: [[1, 59900], [25, 57900], [50, 54900], [100, 49900]],
+    // One price, everything included (both video cards, the ICC connector board, 8 GB / 64 GB, all cables,
+    // 3 years of hardware and support). It was $599 → $499; those reservations keep their price.
+    tiers: [[1, 79900]],
     price: 0,
     deposit: 10000,
     goal: 10,
-    blurb: "everything in one box: Android on the center screen, live data, its own LTE, and remote lock and climate",
+    blurb: "everything in one box: Android on the center screen and the driver display, live data, its own LTE, and remote lock and climate, with 3 years of hardware and support",
   },
   flare: {
     name: "Nova Flare",
@@ -127,7 +129,7 @@ export const PRODUCTS: Record<string, Product> = {
 
 // EDIT: bump when the first-generation disclosure (public/preorder.html, #disclosure) changes, so each
 // signature records which text was signed.
-export const DISCLOSURE_VERSION = "2026-12-02.1";
+export const DISCLOSURE_VERSION = "2026-12-02.2";
 
 for (const p of Object.values(PRODUCTS)) p.price = p.tiers[0][1];
 
@@ -337,7 +339,9 @@ function confirmEmail(p: Product, price: number, lightPrice: number, name: strin
     text:
       `${name ? `Hi ${name},` : "Hi,"}\n\n` +
       `Thanks for reserving a ${p.name}, ${p.blurb}. Please confirm it here:\n\n${url}\n\n` + extra +
-      `Your price right now is ${dollars(price)}. The more people reserve, the cheaper it gets for everyone: if your batch's price drops after you reserve, you pay the lower price, and you never pay more than ${dollars(price)}.\n\n` +
+      (p.tiers.length > 1
+        ? `Your price right now is ${dollars(price)}. The more people reserve, the cheaper it gets for everyone: if your batch's price drops after you reserve, you pay the lower price, and you never pay more than ${dollars(price)}.\n\n`
+        : `Your price is ${dollars(price)}, one price with everything included, and it's yours to keep.\n\n`) +
       `Nothing is charged now. Once ${p.goal} people have confirmed a ${p.name} reservation, I'll email you a link to pay a refundable ${dollars(p.deposit)} deposit. ` +
       `The rest of the price is due right before I order the parts and start building your batch, and I'll email you for it then. ` +
       `You can cancel and get your deposit back at any time until you've paid in full.\n\n` +
@@ -640,6 +644,13 @@ export async function list(env: Env, url: URL, now: number): Promise<Response> {
   });
 }
 
+/** The deposit emails' line about the price: a volume-priced product can still drop, a flat one can't. */
+function priceLine(p: Product, r: Row): string {
+  return p.tiers.length > 1
+    ? `Your price is ${dollars(r.price_cents)} right now, and it still drops if more people reserve before I order the parts; you'll pay the batch's lowest price. `
+    : `Your price is ${dollars(r.price_cents)}, the price you reserved at. `;
+}
+
 // EDIT: the payment request emails. `pay` is a pasted payment link, or null: they pay from their
 // reservation page (`manage`) through Stripe.
 function payEmail(kind: "deposit" | "balance", p: Product, r: Row, pay: string | null, manage: string): { subject: string; text: string } {
@@ -653,7 +664,7 @@ function payEmail(kind: "deposit" | "balance", p: Product, r: Row, pay: string |
         subject: `Your ${p.name}: time for the deposit`,
         text:
           `${hi}\n\n${p.name} has reached ${p.goal} reservations. To keep your place, please pay the refundable ${dollars(amount)} deposit. ${how}` +
-          `Your price is ${dollars(r.price_cents)} right now, and it still drops if more people reserve before I order the parts; you'll pay the batch's lowest price. ` +
+          priceLine(p, r) +
           `The rest is due right before I order the parts and start building your batch; I'll email you for it then. ` +
           `Until you've paid in full you can cancel on the same page, and the deposit comes straight back.\n\n${sign}`,
       };
@@ -674,7 +685,7 @@ function payEmail(kind: "deposit" | "balance", p: Product, r: Row, pay: string |
         `${hi}\n\n` +
         `${p.name} has reached ${p.goal} reservations. To keep your place, please pay the refundable ${dollars(r.deposit_cents)} deposit here:\n\n${pay}\n\n` +
         `Use the same email address (${r.email}) when you pay, so I can match it to your reservation. ` +
-        `Your price is ${dollars(r.price_cents)} right now, and it still drops if more people reserve before I order the parts; you'll pay the batch's lowest price. ` +
+        priceLine(p, r) +
         `The rest is due right before I order the parts and start building your batch; I'll email you for it then. ` +
         `Until you've paid in full you can cancel and get the deposit back:\n\n${manage}\n\n${sign}`,
     };

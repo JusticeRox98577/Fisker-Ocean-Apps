@@ -56,9 +56,11 @@ function renderPrices() {
       card.querySelector("[data-reserved]").textContent = String(p.reserved);
       card.querySelector("[data-goal]").textContent = String(p.goal);
       card.querySelector("[data-bar]").style.width = `${Math.min(100, (100 * p.reserved) / p.goal)}%`;
+      // one tier (the SuperNova): a flat price, no steps to show
+      const flat = p.tiers.length < 2;
       const next = p.tiers.find(([from]) => from > p.reserved);
-      card.querySelector("[data-next]").textContent = next
-        ? `${next[0] - p.reserved} more and it drops to ${money(next[1])} for everyone`
+      card.querySelector("[data-next]").textContent = flat ? "one price for everyone"
+        : next ? `${next[0] - p.reserved} more and it drops to ${money(next[1])} for everyone`
         : "lowest price reached";
       const floor = p.tiers[p.tiers.length - 1];
       const floorLine = card.querySelector("[data-floor]");
@@ -66,6 +68,7 @@ function renderPrices() {
         floorLine.textContent = `${money(p.price)} today, ${money(floor[1])} for everyone if the batch reaches ${floor[0]}.`;
       }
       for (const el of document.querySelectorAll(`[data-floor-of="${p.id}"]`)) if (floor) el.textContent = money(floor[1]);
+      card.querySelector("[data-tiers]").hidden = flat;
       card.querySelector("[data-tiers]").replaceChildren(...p.tiers.map(([from, cents], i) => {
         const to = p.tiers[i + 1] ? p.tiers[i + 1][0] - 1 : null;
         const li = document.createElement("li");
