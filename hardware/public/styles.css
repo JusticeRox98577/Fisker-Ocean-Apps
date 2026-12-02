@@ -328,6 +328,8 @@ textarea.input { resize: vertical; min-height: 110px; }
 .why-price summary { color: var(--ink); }
 .why-price > p, .why-price > ul { margin-top: 10px; }
 .reservation-warranty { margin: 0 0 14px; }
+.warranty-hero { margin-top: 18px; max-width: 560px; }
+.warranty-for { font: 600 .75rem/1.2 var(--font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--green); }
 .disclosure.is-fallback { position: fixed; inset: 0; margin: auto; z-index: 50; }
 html.has-dialog { overflow: hidden; }
 #d-submit.is-waiting { opacity: .55; }
