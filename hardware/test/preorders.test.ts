@@ -196,6 +196,9 @@ describe("pre-orders", () => {
     sent = [];
     await call("/api/admin/preorders/request", { product: "supernova", kind: "balance", link }, cookie, ADMIN);
     expect(sent.find((m) => m.to === "early@example.com")!.text).toContain("final price is $599");
+    // a pasted link can't carry the 3-year add-on: the $599 reservation is told how to get it, the $799 one isn't
+    expect(sent.find((m) => m.to === "early@example.com")!.text).toContain("add 3 years of hardware and support for $79");
+    expect(sent.find((m) => m.to === "p0@example.com")!.text).not.toContain("for $79");
     expect(sent.find((m) => m.to === "p0@example.com")!.text).toContain("final price is $799");
     const row = await env.DB.prepare("SELECT price_cents, status FROM preorders WHERE email = 'early@example.com'").first<any>();
     expect(row).toMatchObject({ price_cents: 59900, status: "balance_requested" });

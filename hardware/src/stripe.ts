@@ -59,6 +59,8 @@ export interface Checkout {
   description: string;
   /** bank: ACH only (no card fee); card: cards (and Apple / Google Pay). */
   method: "bank" | "card";
+  /** More lines on the same page (an add-on), each US cents; `amount` is the first line only. */
+  extras?: { name: string; description: string; amount: number }[];
   metadata: Record<string, string>;
   successUrl: string;
   cancelUrl: string;
@@ -72,7 +74,8 @@ export async function checkout(env: Env, c: Checkout): Promise<StripeResult> {
     payment_method_types: c.method === "bank" ? ["us_bank_account"] : ["card"],
     // bank: the person links their account through Stripe (Financial Connections) and it's verified there
     ...(c.method === "bank" ? { payment_method_options: { us_bank_account: { verification_method: "automatic" } } } : {}),
-    line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: c.amount, product_data: { name: c.name, description: c.description } } }],
+    line_items: [{ name: c.name, description: c.description, amount: c.amount }, ...(c.extras ?? [])].map((l) => (
+      { quantity: 1, price_data: { currency: "usd", unit_amount: l.amount, product_data: { name: l.name, description: l.description } } })),
     payment_intent_data: { description: `${c.name}: ${c.description}`, metadata: c.metadata },
     metadata: c.metadata,
     success_url: c.successUrl,

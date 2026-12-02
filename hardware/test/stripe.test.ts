@@ -260,6 +260,100 @@ describe("paying through Stripe", () => {
     expect(await status(id)).toMatchObject({ status: "cancelled", refunded_cents: 10000 });
   });
 
+  /** A SuperNova whose balance is asked for, reserved at `price` (59900: before the $799 price), deposit paid. */
+  async function atBalance(email: string, price: number, status = "balance_requested", product = "supernova"): Promise<{ token: string; id: number }> {
+    const token = randomTokenFor(email);
+    const now = Date.now() - 86_400_000;
+    await env.DB.prepare(`INSERT INTO preorders (product, email, name, status, token_hash, price_cents, deposit_cents, created_at, confirmed_at,
+        paid_at, balance_requested_at, deposit_pi, batch, sig_name, sig_at, sig_version)
+      VALUES (?1, ?2, 'Sam', ?3, ?4, ?5, 10000, ?6, ?6, ?6, ?6, ?7, 1, 'Sam Jones', ?6, '2026-11-28.4')`)
+      .bind(product, email, status, await sha256(token), price, now, `pi_deposit_${email}`).run();
+    const id = (await env.DB.prepare("SELECT id FROM preorders WHERE email = ?1").bind(email).first<{ id: number }>())!.id;
+    return { token, id };
+  }
+  const randomTokenFor = (email: string) => (email.replace(/[^a-z0-9]/g, "") + "x".repeat(43)).slice(0, 43);
+  const balanceSession = (id: number, amount: number, warranty: boolean) => ({
+    object: "checkout.session", amount_total: amount, payment_intent: `pi_balance_${id}`, payment_status: "paid",
+    metadata: { reservation: String(id), kind: "balance", amount: String(amount), product: "supernova", ...(warranty ? { warranty: "1", warranty_cents: "7900" } : {}) },
+  });
+  const row = async (id: number) => env.DB.prepare("SELECT status, warranty_cents, refunded_cents FROM preorders WHERE id = ?1").bind(id).first<any>();
+
+  it("offers the 3-year add-on only at the balance of a SuperNova reserved below $799", async () => {
+    const old = await atBalance("old@example.com", 59900);
+    const now = await atBalance("new@example.com", 79900);
+    const early = await atBalance("early@example.com", 59900, "deposit_requested");
+    const light = await atBalance("light@example.com", 17900, "balance_requested", "light");
+    expect((await call("/api/reservation", { token: old.token })).body).toMatchObject({ warranty: false, warrantyOffer: 7900, owed: { kind: "balance", amount: 49900 } });
+    expect((await call("/api/reservation", { token: now.token })).body).toMatchObject({ warranty: true, warrantyOffer: 0 });
+    expect((await call("/api/reservation", { token: early.token })).body).toMatchObject({ warranty: false, warrantyOffer: 0 });
+    expect((await call("/api/reservation", { token: light.token })).body).toMatchObject({ warranty: false, warrantyOffer: 0 });
+    // asking for it where it isn't offered is refused, and makes no payment page
+    const refused = await call("/api/reservation/pay", { token: now.token, method: "card", warranty: true });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toContain("already included");
+    expect((await call("/api/reservation/pay", { token: early.token, method: "card", warranty: true })).status).toBe(400);
+    expect((await call("/api/reservation/pay", { token: light.token, method: "card", warranty: true })).status).toBe(400);
+    expect(stripeCalls).toHaveLength(0);
+  });
+
+  it("adds $79 to the balance as its own line when chosen, records it, mentions it, and refunds it", async () => {
+    const { token, id } = await atBalance("old@example.com", 59900);
+    // the page sends only a yes: an amount or price from it is ignored
+    const r = await call("/api/reservation/pay", { token, method: "card", warranty: true, amount: 100, warrantyCents: 1, price: 1 });
+    expect(r.body.url).toBeTruthy();
+    const b = stripeCalls[0].body;
+    expect(b.get("line_items[0][price_data][unit_amount]")).toBe("49900");
+    expect(b.get("line_items[1][price_data][unit_amount]")).toBe("7900");
+    expect(b.get("line_items[1][price_data][product_data][name]")).toBe("3 years of hardware and support");
+    expect(b.get("metadata[amount]")).toBe("57800");
+    expect(b.get("metadata[warranty]")).toBe("1");
+    sent = [];
+    await hook(evt("checkout.session.completed", balanceSession(id, 57800, true)));
+    expect(await row(id)).toMatchObject({ status: "paid", warranty_cents: 7900 });
+    expect(sent.some((m) => m.subject.includes("doesn't match"))).toBe(false);
+    const receipt = sent.find((m) => m.to === "old@example.com")!;
+    expect(receipt.text).toContain("$578 payment is in");
+    expect(receipt.text).toContain("$79 add-on for 3 years of hardware and support");
+    expect((await call("/api/reservation", { token })).body).toMatchObject({ status: "paid", warranty: true, warrantyOffer: 0 });
+    const cookie = await signIn();
+    const list = (await call("/api/admin/preorders", undefined, cookie, ADMIN)).body;
+    expect(list.preorders.find((x: any) => x.id === id)).toMatchObject({ warranty: 7900, canAddWarranty: false });
+    // refunds count the add-on: balance with it first, then the deposit
+    stripeCalls = [];
+    expect((await call("/api/admin/preorders/refund", { id }, cookie, ADMIN)).body).toMatchObject({ refunded: 67800, total: 67800 });
+    expect(stripeCalls.map((c) => [c.body.get("payment_intent"), c.body.get("amount")])).toEqual([
+      [`pi_balance_${id}`, "57800"], ["pi_deposit_old@example.com", "10000"],
+    ]);
+  });
+
+  it("leaves the balance as before when the add-on isn't chosen", async () => {
+    const { token, id } = await atBalance("old@example.com", 59900);
+    await call("/api/reservation/pay", { token, method: "bank" });
+    const b = stripeCalls[0].body;
+    expect(b.get("line_items[0][price_data][unit_amount]")).toBe("49900");
+    expect(b.has("line_items[1][price_data][unit_amount]")).toBe(false);
+    expect(b.get("metadata[amount]")).toBe("49900");
+    expect(b.has("metadata[warranty]")).toBe(false);
+    sent = [];
+    // metadata claiming the add-on without the money for it doesn't set it on a page that didn't have it
+    await hook(evt("checkout.session.completed", balanceSession(id, 49900, false)));
+    expect(await row(id)).toMatchObject({ status: "paid", warranty_cents: 0 });
+    expect(sent.find((m) => m.to === "old@example.com")!.text).not.toContain("3 years");
+    expect((await call("/api/reservation", { token })).body).toMatchObject({ warranty: false, warrantyOffer: 0 });
+    const cookie = await signIn();
+    expect((await call("/api/admin/preorders/refund", { id }, cookie, ADMIN)).body).toMatchObject({ refunded: 59900 });
+  });
+
+  it("lets the admin record the add-on by hand with a balance paid outside Stripe", async () => {
+    const { id } = await atBalance("old@example.com", 59900);
+    const now = await atBalance("new@example.com", 79900);
+    const cookie = await signIn();
+    expect((await call("/api/admin/preorders/mark", { id: now.id, status: "paid", warranty: true }, cookie, ADMIN)).status).toBe(400);
+    expect((await call("/api/admin/preorders/mark", { id, status: "deposit_paid", warranty: true }, cookie, ADMIN)).status).toBe(400);
+    expect((await call("/api/admin/preorders/mark", { id, status: "paid", warranty: true }, cookie, ADMIN)).body.ok).toBe(true);
+    expect(await row(id)).toMatchObject({ status: "paid", warranty_cents: 7900 });
+  });
+
   it("lets the admin refund part of a payment, balance first", async () => {
     const { id, cookie } = await depositAsked();
     await hook(evt("checkout.session.completed", session(id, "deposit", 10000, { payment_status: "paid" })));

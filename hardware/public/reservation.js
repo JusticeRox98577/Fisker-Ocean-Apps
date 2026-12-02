@@ -88,12 +88,9 @@ function showInterest(r) {
   $("r-view").hidden = false;
 }
 
-// EDIT: the SuperNova reserved at the $799 price comes with 3 years of hardware and support. Reservations
-// made at the old $599 price don't show it: whether they get it isn't decided yet.
-const WARRANTY_FROM = { supernova: 79900 };
-
 function show(r) {
-  $("r-warranty").hidden = !(WARRANTY_FROM[r.product] && r.reservedAt >= WARRANTY_FROM[r.product]);
+  // the 3 years of hardware and support: in the $799 price, or bought as the add-on (the server says which)
+  $("r-warranty").hidden = !r.warranty;
   if (r.interest) return showInterest(r);
   const cancelled = r.status === "cancelled";
   const left = Math.max(0, r.goal - r.reserved);
@@ -132,13 +129,34 @@ function show(r) {
   $("r-view").hidden = false;
 }
 
+let payView = null;
+
+/** The pay box's title and total, with the 3-year add-on when it's ticked. */
+function payTotal() {
+  const r = payView;
+  if (!r || !r.owed) return;
+  const add = r.warrantyOffer && $("r-add-warranty").checked ? r.warrantyOffer : 0;
+  $("r-pay-title").textContent = r.owed.kind === "deposit" ? `Pay the ${money(r.owed.amount)} deposit` : `Pay the rest: ${money(r.owed.amount + add)}`;
+  $("r-pay-total").hidden = !r.warrantyOffer;
+  $("r-pay-total").textContent = add
+    ? `Total: ${money(r.owed.amount + add)} (the rest of the price ${money(r.owed.amount)} + 3 years of hardware and support ${money(add)})`
+    : `Total: ${money(r.owed.amount)}`;
+}
+$("r-add-warranty").addEventListener("change", payTotal);
+
 function renderPay(r) {
   const box = $("r-pay");
   const clearing = r.payState === "processing";
   box.hidden = !r.owed && !clearing;
+  const offer = !clearing && !!r.owed && !!r.warrantyOffer;
+  if (!offer || !payView || payView.warrantyOffer !== r.warrantyOffer) $("r-add-warranty").checked = false;
+  $("r-warranty-opt").hidden = !offer;
+  if (offer) $("r-warranty-label").textContent = `Add 3 years of hardware and support: +${money(r.warrantyOffer)}`;
+  payView = r;
   if (box.hidden) return;
-  $("r-pay-title").textContent = clearing ? "Payment on its way"
-    : r.owed.kind === "deposit" ? `Pay the ${money(r.owed.amount)} deposit` : `Pay the rest: ${money(r.owed.amount)}`;
+  $("r-pay-title").textContent = "Payment on its way";
+  $("r-pay-total").hidden = true;
+  if (!clearing) payTotal();
   $("r-pay-line").textContent = clearing
     ? "Your bank payment is clearing. That takes a few business days; I'll email you when it's in. Nothing more to do."
     : r.payState === "failed"
@@ -155,7 +173,8 @@ async function payWith(method) {
   for (const b of buttons) b.disabled = true;
   status.textContent = "Opening the secure payment page…";
   status.classList.remove("is-error");
-  const r = await post("/api/reservation/pay", { method });
+  // only a yes or no for the add-on: the server works out what it costs
+  const r = await post("/api/reservation/pay", { method, warranty: !$("r-warranty-opt").hidden && $("r-add-warranty").checked });
   if (r.url) return location.assign(r.url);
   for (const b of buttons) b.disabled = false;
   fail(r.error || "Couldn't start the payment. Please try again.");

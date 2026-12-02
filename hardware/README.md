@@ -111,6 +111,10 @@ can get fresh links from "Check your order" on the page.
   reservations keep the price they reserved at). The Light's price steps down as its open batch grows
   ($179 → $149 at 25 / 50 / 100); everyone in a batch pays its lowest reached price, never more than when
   they reserved. Deposit $100, goal 10 each.
+* **The 3-year add-on.** SuperNovas reserved below the flat price ($599) don't get the 3 years of hardware
+  and support automatically: they can add it for $79 (`WARRANTY_ADDON_CENTS`) when they pay the balance on
+  their reservation page. It's its own line on Stripe's page, stored in `warranty_cents`, and refunds
+  include it. With a pasted payment link instead of Stripe, record it in /admin ("Paid in full + 3-yr warranty").
 * **Flare and Quasar are retired** (`retired: true`): not offered and refused by the API, but existing
   reservations still work. A Light reserved with one keeps its $50-off bundle price (`LIGHT_BUNDLE_OFF`).
 * **Nobody is charged by this site.** In /admin, Pre-orders:

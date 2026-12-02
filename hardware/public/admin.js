@@ -372,7 +372,10 @@ function preRow(r, names) {
     r.region, r.car, r.confirmedAt ? `confirmed ${when(r.confirmedAt)}` : `asked ${when(r.createdAt)}`,
     r.paidAt ? `deposit ${when(r.paidAt)}` : "", r.balancePaidAt ? `paid ${when(r.balancePaidAt)}` : "",
     r.payState === "processing" ? "bank payment clearing" : r.payState === "failed" ? "bank payment failed" : "",
-    r.refunded ? `${usd(r.refunded)} refunded` : ""].filter(Boolean).join(" · ")));
+    r.refunded ? `${usd(r.refunded)} refunded` : "",
+    r.warranty ? `3-yr warranty (+${usd(r.warranty)})` : r.warrantyIncluded ? "3-yr warranty (in the price)" : "",
+    // paid outside Stripe (a pasted link): the add-on can't be chosen on their page, so it's added here by hand
+    r.canAddWarranty && r.status === "balance_requested" && !stripeOn ? "can add the 3-yr warranty (+$79) by hand if they ask" : ""].filter(Boolean).join(" · ")));
   const pis = [["deposit", r.depositPi], ["balance", r.balancePi]].filter(([, pi]) => pi);
   if (pis.length) {
     const line = el("p", "facts", "Stripe: ");
@@ -397,13 +400,13 @@ function preRow(r, names) {
   }
   if (r.notes) li.append(el("p", "notes", r.notes));
   const actions = el("div", "actions");
-  const button = (label, status, question) => {
+  const button = (label, status, question, extra = {}) => {
     const b = el("button", "btn btn-small btn-ghost", label);
     b.type = "button";
     b.addEventListener("click", async () => {
       if (question && !window.confirm(question)) return;
       b.disabled = true;
-      const x = await call("/api/admin/preorders/mark", { id: r.id, status });
+      const x = await call("/api/admin/preorders/mark", { id: r.id, status, ...extra });
       b.disabled = false;
       if (x.error) return say($("dash-status"), x.error, "error");
       loadPreorders();
@@ -412,9 +415,12 @@ function preRow(r, names) {
   };
   if (r.status === "deposit_requested") button("Deposit paid", "deposit_paid");
   if (r.status === "balance_requested") button("Paid in full", "paid");
+  if (r.status === "balance_requested" && r.canAddWarranty) {
+    button("Paid in full + 3-yr warranty", "paid", "Record the balance as paid by hand, with the 3-year warranty add-on paid too?", { warranty: true });
+  }
   if (r.status !== "cancelled") button("Cancel", "cancelled", `Cancel ${r.email}'s reservation? Refund any payment with the Refund button (or in the payment provider).`);
   // refund through Stripe: what was paid there and isn't refunded yet
-  const paidIn = (r.depositPi ? r.deposit : 0) + (r.balancePi && r.status === "paid" ? r.price - r.deposit : 0);
+  const paidIn = (r.depositPi ? r.deposit : 0) + (r.balancePi && r.status === "paid" ? r.price - r.deposit + (r.warranty || 0) : 0);
   const left = paidIn - (r.refunded || 0);
   if (stripeOn && left > 0) {
     const b = el("button", "btn btn-small btn-ghost", "Refund…");

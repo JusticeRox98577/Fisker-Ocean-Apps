@@ -316,7 +316,7 @@ export default {
           if (reserving) return await preorders.reserve(env, body, now);
           const token = tokenFrom(body.token);
           if (url.pathname === "/api/reservation") return await preorders.show(env, ctx, token, body.session, now);
-          if (url.pathname === "/api/reservation/pay") return await preorders.pay(env, token, body.method);
+          if (url.pathname === "/api/reservation/pay") return await preorders.pay(env, token, body.method, body.warranty);
           return url.pathname.endsWith("/confirm") ? await preorders.confirm(env, ctx, token, now) : await preorders.cancel(env, ctx, token, now);
         }
         case "/api/shop":

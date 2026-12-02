@@ -127,6 +127,13 @@ export const PRODUCTS: Record<string, Product> = {
   },
 };
 
+// EDIT: the 3-year hardware and support add-on (US cents). It's included in the SuperNova's flat price;
+// SuperNovas reserved below that price (at $599) can add it when they pay the balance. The client only
+// says yes or no: the amount is always this.
+export const WARRANTY_ADDON_CENTS = 7900;
+/** Products whose flat price includes the 3-year hardware and support. */
+const WARRANTY_IN_PRICE = new Set(["supernova"]);
+
 // EDIT: bump when the first-generation disclosure (public/preorder.html, #disclosure) changes, so each
 // signature records which text was signed.
 export const DISCLOSURE_VERSION = "2026-12-02.2";
@@ -286,6 +293,8 @@ interface Row {
   deposit_pi: string | null;
   balance_pi: string | null;
   refunded_cents: number;
+  /** The 3-year add-on, bought at the balance: what was paid for it (0 when not bought). */
+  warranty_cents: number;
 }
 
 type Kind = "deposit" | "balance";
@@ -295,6 +304,17 @@ function owed(r: Row): { kind: Kind; amount: number } | null {
   if (r.status === "deposit_requested") return { kind: "deposit", amount: r.deposit_cents };
   if (r.status === "balance_requested" && r.price_cents > r.deposit_cents) return { kind: "balance", amount: r.price_cents - r.deposit_cents };
   return null;
+}
+
+/** The 3-year hardware and support comes with the reservation: in its price, or bought as the add-on. */
+function hasWarranty(r: Row): boolean {
+  const p = PRODUCTS[r.product];
+  return (r.warranty_cents ?? 0) > 0 || (!!p && WARRANTY_IN_PRICE.has(r.product) && r.price_cents >= p.price);
+}
+
+/** Can add the 3-year add-on: a SuperNova reserved below today's flat price, without it yet. */
+function canAddWarranty(r: Row): boolean {
+  return WARRANTY_IN_PRICE.has(r.product) && r.status !== "cancelled" && !hasWarranty(r);
 }
 
 async function counts(db: D1Database): Promise<Record<string, number>> {
@@ -504,6 +524,9 @@ async function view(db: D1Database, r: Row, online = false): Promise<Record<stri
     batch: r.batch, build: await stepsFor(db, r.product, r.batch),
     // paying from this page (Stripe): what's owed now, and a bank payment that's clearing or failed
     owed: online ? owed(r) : null, payState: r.pay_state ?? "", refunded: r.refunded_cents ?? 0,
+    // the 3-year hardware and support: included or bought; or offered (its price) at the balance on this page
+    warranty: hasWarranty(r),
+    warrantyOffer: online && owed(r)?.kind === "balance" && canAddWarranty(r) ? WARRANTY_ADDON_CENTS : 0,
   };
 }
 
@@ -594,7 +617,7 @@ export async function cancel(env: Env, ctx: ExecutionContext, token: string, now
         to: env.ADMIN_EMAIL,
         subject: `${p?.name ?? r.product}: ${who} cancelled${r.status === "paid" || (depositIn && !refunded.startsWith("The $")) ? " (refund due)" : ""}`,
         text: r.status === "paid"
-          ? `${who} cancelled their ${p?.name ?? r.product} after paying in full. Refund ${dollars(r.price_cents)}, less the cost of any parts already bought for their unit, from the Pre-orders section of ${env.SITE_URL}/admin (or in Stripe).`
+          ? `${who} cancelled their ${p?.name ?? r.product} after paying in full. Refund ${dollars(r.price_cents + (r.warranty_cents ?? 0))}${r.warranty_cents ? ` (including the ${dollars(r.warranty_cents)} 3-year add-on)` : ""}, less the cost of any parts already bought for their unit, from the Pre-orders section of ${env.SITE_URL}/admin (or in Stripe).`
           : depositIn
           ? `${who} cancelled their ${p?.name ?? r.product} reservation after paying the deposit. ${refunded || `Refund ${dollars(r.deposit_cents)} in the payment provider.`}`
           : r.pay_state === "processing"
@@ -639,6 +662,7 @@ export async function list(env: Env, url: URL, now: number): Promise<Response> {
       signedName: r.sig_name, signedAt: r.sig_at, signedVersion: r.sig_version,
       balanceRequestedAt: r.balance_requested_at, balancePaidAt: r.balance_paid_at, batch: r.batch,
       payState: r.pay_state, depositPi: r.deposit_pi, balancePi: r.balance_pi, refunded: r.refunded_cents,
+      warranty: r.warranty_cents ?? 0, warrantyIncluded: hasWarranty(r) && !(r.warranty_cents > 0), canAddWarranty: canAddWarranty(r),
     })),
     stripe: stripe.stripeOn(env),
   });
@@ -697,6 +721,9 @@ function payEmail(kind: "deposit" | "balance", p: Product, r: Row, pay: string |
       `I'm ready to order the parts and build the ${p.name} batch. Your batch's final price is ${dollars(r.price_cents)}. ` +
       `Please pay the rest, ${dollars(r.price_cents - r.deposit_cents)}, here:\n\n${pay}\n\n` +
       `Use the same email address (${r.email}) when you pay. Once everyone has paid, I order the parts, and I'll email you when your unit is built and again when it ships.\n\n` +
+      (canAddWarranty(r)
+        ? `You can add 3 years of hardware and support for ${dollars(WARRANTY_ADDON_CENTS)}: if a part fails in normal use, I repair or replace it, from delivery, or until Ocean Live LLC closes, if that's sooner. It isn't in the link above: reply to this email if you'd like it, and I'll add it.\n\n`
+        : "") +
       `As in the first-generation disclosure you signed: once you've paid in full and the parts are ordered, a cancellation is refunded less the cost of the parts already bought for your unit.\n\n` +
       `Your reservation: ${manage}\n\n${sign}`,
   };
@@ -763,16 +790,20 @@ export async function mark(env: Env, body: Record<string, unknown>, now: number)
   const id = Number(body.id);
   const set = MARKS[String(body.status ?? "")];
   if (!Number.isInteger(id) || !set) return json({ error: "Bad request." }, 400);
-  const r = await env.DB.prepare("SELECT id FROM preorders WHERE id = ?1").bind(id).first();
+  const r = await env.DB.prepare("SELECT * FROM preorders WHERE id = ?1").bind(id).first<Row>();
   if (!r) return json({ error: "No such reservation." }, 404);
-  await env.DB.prepare(`UPDATE preorders SET ${set} WHERE id = ?1`).bind(id, now).run();
+  // paid outside Stripe with the 3-year add-on (the pasted-link fallback): recorded by hand
+  const addon = body.warranty === true;
+  if (addon && (body.status !== "paid" || !canAddWarranty(r))) return json({ error: "The 3-year add-on can't be added to this reservation." }, 400);
+  await env.DB.prepare(`UPDATE preorders SET ${set}${addon ? ", warranty_cents = ?3" : ""} WHERE id = ?1`)
+    .bind(...[id, now, ...(addon ? [WARRANTY_ADDON_CENTS] : [])]).run();
   return json({ ok: true });
 }
 
 // ---- Stripe ----------------------------------------------------------------------------------------
 
 /** POST /api/reservation/pay { token, method }: a Stripe Checkout page for what this reservation owes. */
-export async function pay(env: Env, token: string, method: unknown): Promise<Response> {
+export async function pay(env: Env, token: string, method: unknown, addWarranty: unknown = false): Promise<Response> {
   const r = await byToken(env.DB, token);
   if (!r) return badLink();
   if (!stripe.stripeOn(env)) return json({ error: "Online payment isn't set up yet. Use the link in your email." }, 503);
@@ -781,6 +812,12 @@ export async function pay(env: Env, token: string, method: unknown): Promise<Res
   if (r.pay_state === "processing") {
     return json({ error: "Your bank payment is already on its way: bank payments take a few days to clear. Nothing more to do." }, 409);
   }
+  // the 3-year add-on: only a yes or no from the page, only at the balance, only when it can be added
+  const warranty = addWarranty === true;
+  if (warranty && (due.kind !== "balance" || !canAddWarranty(r))) {
+    return json({ error: hasWarranty(r) ? "3 years of hardware and support is already included." : "The 3-year add-on can only be added when you pay the rest." }, 400);
+  }
+  const extra = warranty ? WARRANTY_ADDON_CENTS : 0;
   const p = PRODUCTS[r.product];
   const site = env.PREORDER_URL || env.SITE_URL;
   // The token never goes to Stripe: the page keeps it in sessionStorage and picks it up again on return.
@@ -792,7 +829,10 @@ export async function pay(env: Env, token: string, method: unknown): Promise<Res
       ? "Refundable deposit for your pre-order"
       : `The rest of your batch's price${r.batch ? ` (batch ${r.batch})` : ""}`,
     method: method === "card" ? "card" : "bank",
-    metadata: { reservation: String(r.id), kind: due.kind, amount: String(due.amount), product: r.product },
+    extras: warranty ? [{ name: "3 years of hardware and support", description: "If a part fails in normal use, we repair or replace it. From delivery, or until Ocean Live LLC closes, if that's sooner.", amount: extra }] : [],
+    // amount: everything on the page (the webhook checks it); warranty: the add-on is on it
+    metadata: { reservation: String(r.id), kind: due.kind, amount: String(due.amount + extra), product: r.product,
+      ...(warranty ? { warranty: "1", warranty_cents: String(extra) } : {}) },
     successUrl: `${site}/reservation?paid=1&session={CHECKOUT_SESSION_ID}`,
     cancelUrl: `${site}/reservation?paid=0`,
   });
@@ -808,7 +848,7 @@ const PAID_SET: Record<Kind, string> = {
 const AWAITING: Record<Kind, string> = { deposit: "deposit_requested", balance: "balance_requested" };
 
 // EDIT: the email when a payment arrives, and when a bank payment fails.
-function receivedEmail(kind: Kind, p: Product | undefined, r: Row, amount: number): { subject: string; text: string } {
+function receivedEmail(kind: Kind, p: Product | undefined, r: Row, amount: number, warranty = 0): { subject: string; text: string } {
   const hi = r.name ? `Hi ${r.name},` : "Hi,";
   const name = p?.name ?? r.product;
   return kind === "deposit"
@@ -817,6 +857,7 @@ function receivedEmail(kind: Kind, p: Product | undefined, r: Row, amount: numbe
           `I'll email you for the rest right before I order the parts. Until then you can cancel from your reservation page and the deposit comes straight back.\n\nJustice\nOcean Live LLC` }
     : { subject: `Your ${name}: paid in full`,
         text: `${hi}\n\nThanks, your ${dollars(amount)} payment is in: your ${name} is paid in full. ` +
+          (warranty ? `It includes the ${dollars(warranty)} add-on for 3 years of hardware and support: if a part fails in normal use, I repair or replace it, from delivery, or until Ocean Live LLC closes, if that's sooner. ` : "") +
           `Once the batch is paid I order the parts, and you can follow each step of the build on your reservation page.\n\nJustice\nOcean Live LLC` };
 }
 
@@ -852,12 +893,14 @@ async function applySession(env: Env, ctx: ExecutionContext, type: string, s: Re
       if (amount !== Number(meta.amount)) {
         admin(`${p?.name ?? r.product}: payment amount doesn't match`, `Stripe says ${who} paid ${dollars(amount)} for the ${kind}, but ${dollars(Number(meta.amount))} was asked. Check it in Stripe (${pi}).`);
       }
-      const done = await env.DB.prepare(`UPDATE preorders SET ${PAID_SET[kind]}, ${PI_COL[kind]} = ?3, pay_state = '' WHERE id = ?1 AND status = ?4`)
-        .bind(r.id, now, pi, AWAITING[kind]).run();
+      // the 3-year add-on, when it was on the page (balance only, and only if it can still be added)
+      const warranty = kind === "balance" && meta.warranty === "1" && canAddWarranty(r) ? Math.max(0, Number(meta.warranty_cents) || 0) : 0;
+      const done = await env.DB.prepare(`UPDATE preorders SET ${PAID_SET[kind]}, ${PI_COL[kind]} = ?3, pay_state = ''${warranty ? ", warranty_cents = ?5" : ""} WHERE id = ?1 AND status = ?4`)
+        .bind(...[r.id, now, pi, AWAITING[kind], ...(warranty ? [warranty] : [])]).run();
       if ((done.meta?.changes ?? 0) > 0) {
-        ctx.waitUntil(sendEmail(env, { label: "Nova pre-order", to: r.email, ...receivedEmail(kind, p, r, amount) })
+        ctx.waitUntil(sendEmail(env, { label: "Nova pre-order", to: r.email, ...receivedEmail(kind, p, r, amount, warranty) })
           .then((x) => { if (!x.ok) console.error("receipt not sent", x.error); }));
-        admin(`${p?.name ?? r.product}: ${who} paid the ${kind}`, `${dollars(amount)} through Stripe (${pi}).`);
+        admin(`${p?.name ?? r.product}: ${who} paid the ${kind}`, `${dollars(amount)} through Stripe (${pi})${warranty ? `, including the ${dollars(warranty)} 3-year warranty add-on` : ""}.`);
       } else if (r.status === "cancelled" && pi) {
         // they cancelled while a bank payment was clearing: give it straight back
         const back = await stripe.refund(env, pi, null, `late-${r.id}-${pi}`);
@@ -916,7 +959,8 @@ export async function refundAdmin(env: Env, body: Record<string, unknown>): Prom
   const r = await env.DB.prepare("SELECT * FROM preorders WHERE id = ?1").bind(Number(body.id)).first<Row>();
   if (!r) return json({ error: "No such reservation." }, 404);
   const dep = r.deposit_pi ? r.deposit_cents : 0;
-  const bal = r.balance_pi && r.status === "paid" ? r.price_cents - r.deposit_cents : 0;
+  // the balance payment: the rest of the price, plus the 3-year add-on when it was bought with it
+  const bal = r.balance_pi && r.status === "paid" ? r.price_cents - r.deposit_cents + (r.warranty_cents ?? 0) : 0;
   const done = r.refunded_cents ?? 0;
   const left = dep + bal - done;
   if (left <= 0) return json({ error: "Nothing paid through Stripe is left to refund." }, 409);
