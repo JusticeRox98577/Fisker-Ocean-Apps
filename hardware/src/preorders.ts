@@ -85,7 +85,7 @@ export const PRODUCTS: Record<string, Product> = {
   },
   supernova: {
     name: "SuperNova",
-    // One price, everything included (both video cards, the ICC connector board, 8 GB / 64 GB, all cables,
+    // One price, everything included (both video cards, the ICC connector board, 8 GB / 32 GB, all cables,
     // 3 years of hardware and support). It was $599 → $499; those reservations keep their price.
     tiers: [[1, 79900]],
     price: 0,
