@@ -2,6 +2,7 @@ import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Env, MailService } from "../src/env";
 import worker from "../src/index";
+import { randomToken, sha256 } from "../src/util";
 
 const ORIGIN = "https://preorder.oceanlive.org";
 const ADMIN = "https://hardware.oceanlive.org";
@@ -58,22 +59,36 @@ async function fill(product: string, n: number, from = 0) {
   for (let i = from; i < from + n; i++) await call("/api/reservation/confirm", { token: await reserve(`p${i}@example.com`, product) });
 }
 
+/** A reservation made before its product was retired, written straight to the database (reserve() refuses
+ * retired products now). A bundle 'light' also writes the Light that came with it, at the bundle price. */
+async function existing(email: string, product: string, status: string, bundle = "", price = 50000): Promise<string> {
+  const token = randomToken();
+  const now = Date.now() - 86_400_000;
+  const confirmed = status === "unconfirmed" ? null : now;
+  const insert = `INSERT INTO preorders (product, email, name, status, token_hash, price_cents, deposit_cents, created_at, confirmed_at,
+      bundle, sig_name, sig_at, sig_version) VALUES (?1, ?2, 'Sam', ?3, ?4, ?5, 10000, ?6, ?7, ?8, 'Sam Jones', ?6, '2026-11-28.4')`;
+  const writes = [env.DB.prepare(insert).bind(product, email, status, await sha256(token), price, now, confirmed, bundle)];
+  if (bundle === "light") writes.push(env.DB.prepare(insert).bind("light", email, status, null, 12900, now, confirmed, product));
+  await env.DB.batch(writes);
+  return token;
+}
+
 beforeEach(async () => {
   sent = [];
   await env.DB.batch(["preorders", "build_steps", "counters", "login_links", "sessions"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
 describe("pre-orders", () => {
-  it("lists four products with volume prices and $100 deposits, and the Drive Assist interest list", async () => {
+  it("lists the Light and SuperNova with volume prices and $100 deposits, and the Drive Assist interest list", async () => {
     const r = await call("/api/preorder/info");
     expect(r.body.open).toBe(true);
     expect(r.body.products.map((p: any) => [p.id, p.price, p.deposit, p.goal, p.needsLight, p.interest])).toEqual([
       ["light", 17900, 10000, 10, false, false],
       ["supernova", 59900, 10000, 10, false, false],
-      ["flare", 47000, 10000, 10, true, false],
-      ["quasar", 50000, 10000, 10, true, false],
       ["assist", 0, 0, 0, false, true],
     ]);
+    expect(r.body.products.find((p: any) => p.id === "supernova").tiers).toEqual([[1, 59900], [25, 57900], [50, 54900], [100, 49900]]);
+    expect(r.body.products.find((p: any) => p.id === "light").tiers).toEqual([[1, 17900], [25, 16900], [50, 15900], [100, 14900]]);
     expect(r.body.lightBundleOff).toBe(5000);
     expect((await call("/api/preorder", { product: "pulse", email: "a@b.co", ...signed })).status).toBe(400);
   });
@@ -100,21 +115,55 @@ describe("pre-orders", () => {
     expect(ok.body.build[0]).toMatchObject({ id: "paid", doneAt: null });
   });
 
-  it("reserves a Light at $50 off with a Flare or Quasar, unless they have one", async () => {
-    const token = await reserve("sam@example.com", "flare");
-    expect(sent[0].text).toContain("a Nova Light is reserved with it at the bundle price of $129");
-    expect(sent[0].text).toContain("$599 for both");
-    await call("/api/reservation/confirm", { token });
-    const info = (await call("/api/preorder/info")).body.products;
-    expect(info.find((p: any) => p.id === "light").reserved).toBe(1);
-    // cancelling the Flare cancels its Light
-    await call("/api/reservation/cancel", { token });
-    expect((await call("/api/preorder/info")).body.products.find((p: any) => p.id === "light").reserved).toBe(0);
+  it("refuses new Flare and Quasar reservations: they're retired", async () => {
+    for (const [product, name] of [["flare", "Nova Flare"], ["quasar", "Nova Quasar"]]) {
+      const r = await call("/api/preorder", { product, email: "sam@example.com", name: "Sam", ...signed });
+      expect(r.status).toBe(400);
+      expect(r.body.error).toBe(`The ${name} isn't offered any more: the SuperNova does everything it did.`);
+    }
+    expect(sent).toHaveLength(0);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM preorders").first<{ n: number }>())!.n).toBe(0);
+    // someone who already has one gets refused too (no fresh link), but lookup still finds it
+    await existing("sam@example.com", "flare", "confirmed", "light", 47000);
+    expect((await call("/api/preorder", { product: "flare", email: "sam@example.com", ...signed })).status).toBe(400);
+    await call("/api/preorder/lookup", { email: "sam@example.com" });
+    expect(sent[0].text).toContain("Nova Flare:");
+    expect(sent[0].text).toContain("Nova Light:");
+  });
 
-    await reserve("ann@example.com", "quasar", { hasLight: true });
-    expect(sent[0].text).toContain("you already have a Nova Light");
-    const { results } = await env.DB.prepare("SELECT product FROM preorders WHERE email = 'ann@example.com'").all();
-    expect(results).toHaveLength(1);
+  it("keeps an existing Flare and its bundle Light: confirm, show, cancel, at the bundle price", async () => {
+    const token = await existing("sam@example.com", "flare", "unconfirmed", "light", 47000);
+    const view = (await call("/api/reservation/confirm", { token })).body;
+    expect(view).toMatchObject({ product: "flare", productName: "Nova Flare", status: "confirmed", position: 1, reserved: 1, price: 47000, bundle: "light" });
+    expect(view.build.length).toBeGreaterThan(0);
+    const light = await env.DB.prepare("SELECT status, price_cents, bundle FROM preorders WHERE email = 'sam@example.com' AND product = 'light'").first<any>();
+    expect(light).toMatchObject({ status: "confirmed", price_cents: 12900, bundle: "flare" });
+    // the Light that came with it still counts, and keeps its $50 off as the Light's batch price moves
+    expect((await call("/api/preorder/info")).body.products.find((p: any) => p.id === "light").reserved).toBe(1);
+    await fill("light", 24, 100); // 25 Lights in the batch: $169, so the bundle Light is $119
+    sent = [];
+    await call("/api/preorder/lookup", { email: "sam@example.com" });
+    const lightToken = tokenIn(sent[0].text.split("Nova Light:")[1]);
+    expect((await call("/api/reservation", { token: lightToken })).body).toMatchObject({ product: "light", price: 11900, reservedAt: 12900, bundleOff: 5000, bundle: "flare" });
+    // cancelling the Flare cancels its Light
+    const flareToken = tokenIn(sent[0].text.split("Nova Flare:")[1]);
+    expect((await call("/api/reservation/cancel", { token: flareToken })).body.status).toBe("cancelled");
+    expect((await env.DB.prepare("SELECT status FROM preorders WHERE email = 'sam@example.com' AND product = 'light'").first<any>()).status).toBe("cancelled");
+    // and it can be confirmed again, with its Light
+    expect((await call("/api/reservation/confirm", { token: flareToken })).body.status).toBe("confirmed");
+    expect((await env.DB.prepare("SELECT status FROM preorders WHERE email = 'sam@example.com' AND product = 'light'").first<any>()).status).toBe("confirmed");
+  });
+
+  it("still lets the admin see and run retired products", async () => {
+    await existing("ann@example.com", "quasar", "confirmed", "has-light");
+    const cookie = await signIn();
+    const list = (await call("/api/admin/preorders", undefined, cookie, ADMIN)).body;
+    expect(list.products.find((p: any) => p.id === "quasar")).toMatchObject({ name: "Nova Quasar", retired: true, reserved: 1, price: 50000 });
+    expect(list.products.find((p: any) => p.id === "supernova")).toMatchObject({ retired: false, price: 59900, deposit: 10000, goal: 10 });
+    expect(list.preorders).toHaveLength(1);
+    const build = (await call("/api/preorder/build")).body.products.map((b: any) => b.id);
+    expect(build).toContain("quasar");
+    expect((await call("/api/admin/preorders/step", { product: "quasar", batch: 1, step: "lte", done: true }, cookie, ADMIN)).body.ok).toBe(true);
   });
 
   it("drops the price for everyone in the batch as it grows, never above what they reserved at", async () => {

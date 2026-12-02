@@ -62,14 +62,18 @@ export interface Product {
   /** An interest list, not a pre-order: free, no price, no deposit and no disclosure to sign. It never asks
    * anyone for money, and it has no goal or batch. */
   interest?: boolean;
+  /** No longer offered: left out of /api/preorder/info and refused by reserve(). Its entry stays so existing
+   * reservations still show, confirm, cancel, pay and refund, and admin and the build tracker still know it. */
+  retired?: boolean;
 }
 
-// EDIT: how much less the Light costs when it's reserved together with a Flare or Quasar (US cents).
+// EDIT: how much less the Light costs when it's reserved together with a Flare or Quasar (US cents). Both are
+// retired, so no new bundle is made, but a Light already reserved with one keeps this bundle price.
 export const LIGHT_BUNDLE_OFF = 5000;
 
 // EDIT: what can be pre-ordered, the volume prices (US cents) and the goals. Lowering a step lowers it
-// for everyone in an open batch; raising one only affects new reservations. With the bundle Light
-// ($50 off): Flare $599 and Quasar $629 in all at the first step.
+// for everyone in an open batch; raising one only affects new reservations. `retired: true` takes a
+// product off the site without touching anyone who already reserved it.
 export const PRODUCTS: Record<string, Product> = {
   light: {
     name: "Nova Light",
@@ -95,6 +99,8 @@ export const PRODUCTS: Record<string, Product> = {
     goal: 10,
     blurb: "Android on the center screen, working with your Nova Light",
     needsLight: true,
+    // Retired 2026-12: the SuperNova does everything it did.
+    retired: true,
   },
   quasar: {
     name: "Nova Quasar",
@@ -104,6 +110,8 @@ export const PRODUCTS: Record<string, Product> = {
     goal: 10,
     blurb: "Android on the center screen with its own LTE for streaming, working with your Nova Light",
     needsLight: true,
+    // Retired 2026-12: the SuperNova does everything it did.
+    retired: true,
   },
   // EDIT: early research, so only an interest list to see how many people want it.
   assist: {
@@ -119,7 +127,7 @@ export const PRODUCTS: Record<string, Product> = {
 
 // EDIT: bump when the first-generation disclosure (public/preorder.html, #disclosure) changes, so each
 // signature records which text was signed.
-export const DISCLOSURE_VERSION = "2026-11-28.4";
+export const DISCLOSURE_VERSION = "2026-12-02.1";
 
 for (const p of Object.values(PRODUCTS)) p.price = p.tiers[0][1];
 
@@ -302,7 +310,7 @@ export async function info(env: Env): Promise<Response> {
   const n = await counts(env.DB);
   return json({
     open: open(env),
-    products: Object.entries(PRODUCTS).map(([id, p]) => ({
+    products: Object.entries(PRODUCTS).filter(([, p]) => !p.retired).map(([id, p]) => ({
       id, name: p.name, price: tierPrice(p, Math.max(1, n[id] ?? 0)), tiers: p.tiers, deposit: p.deposit, goal: p.goal,
       reserved: n[id] ?? 0, needsLight: !!p.needsLight, interest: !!p.interest,
     })),
@@ -386,6 +394,7 @@ export async function reserve(env: Env, body: Record<string, unknown>, now: numb
   const id = String(body.product ?? "");
   const p = PRODUCTS[id];
   if (!p) return json({ error: "Pick a product." }, 400);
+  if (p.retired) return json({ error: `The ${p.name} isn't offered any more: the SuperNova does everything it did.` }, 400);
   const email = line(body.email, 254).toLowerCase();
   if (!EMAIL.test(email)) return json({ error: "Enter a valid email address." }, 400);
   // An interest list has nothing to sign: it never asks for money.
@@ -618,7 +627,7 @@ export async function list(env: Env, url: URL, now: number): Promise<Response> {
     });
   }
   return json({
-    products: Object.entries(PRODUCTS).map(([id, p]) => ({ id, name: p.name, price: tierPrice(p, Math.max(1, n[id] ?? 0)), deposit: p.deposit, goal: p.goal, reserved: n[id] ?? 0, interest: !!p.interest })),
+    products: Object.entries(PRODUCTS).map(([id, p]) => ({ id, name: p.name, price: tierPrice(p, Math.max(1, n[id] ?? 0)), deposit: p.deposit, goal: p.goal, reserved: n[id] ?? 0, interest: !!p.interest, retired: !!p.retired })),
     preorders: results.map((r) => ({
       id: r.id, product: r.product, status: r.status, email: r.email, name: r.name, region: r.region, car: r.car, notes: r.notes,
       price: current(r, n), deposit: r.deposit_cents, createdAt: r.created_at, confirmedAt: r.confirmed_at,

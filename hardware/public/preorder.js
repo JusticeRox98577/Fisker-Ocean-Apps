@@ -37,10 +37,6 @@ async function postJson(url, data) {
 // ---- live prices -------------------------------------------------------------------------------
 
 const product = (id) => info && info.products.find((p) => p.id === id);
-const lightBundle = () => {
-  const l = product("light");
-  return l ? l.price - info.lightBundleOff : 12900;
-};
 
 function renderPrices() {
   if (!info) return;
@@ -57,8 +53,6 @@ function renderPrices() {
       card.querySelector(".interest-count").hidden = p.reserved < 1;
     } else if (card) {
       card.querySelector("[data-price]").textContent = money(p.price);
-      const bundle = card.querySelector("[data-bundle]");
-      if (bundle) bundle.textContent = `+ Nova Light ${money(lightBundle())} = ${money(p.price + lightBundle())}`;
       card.querySelector("[data-reserved]").textContent = String(p.reserved);
       card.querySelector("[data-goal]").textContent = String(p.goal);
       card.querySelector("[data-bar]").style.width = `${Math.min(100, (100 * p.reserved) / p.goal)}%`;
@@ -82,22 +76,15 @@ function renderPrices() {
       card.querySelector(".progress").hidden = false;
     }
   }
-  updateBundle();
+  updatePick();
 }
 
-/** The product choices: a Flare or Quasar shows its total with the Light it needs, unless they have one. */
+/** The product choices with their live prices (the page's own text until /api/preorder/info answers). */
 function renderChips() {
-  const own = $("p-has-light").checked;
   for (const el of document.querySelectorAll("[data-chip]")) {
-    const id = el.dataset.chip;
-    if (id === "assist") continue; // interest list: no price
-    const p = product(id);
-    const name = p ? p.name : el.textContent.split(" · ")[0].replace(" + Light", "");
-    const price = p ? p.price : { light: 17900, supernova: 59900, flare: 47000, quasar: 50000 }[id];
-    const needs = id === "flare" || id === "quasar";
-    el.textContent = needs && !own
-      ? `${name} + Light · ${money(price + lightBundle())}`
-      : `${name} · ${money(price)}`;
+    const p = product(el.dataset.chip);
+    if (!p || p.interest) continue; // interest list: no price
+    el.textContent = `${p.name} · ${money(p.price)}`;
   }
 }
 
@@ -119,27 +106,17 @@ function picked() {
   return form.querySelector('input[name="product"]:checked')?.value || "";
 }
 
-function updateBundle() {
+function updatePick() {
   renderChips();
-  const id = picked();
-  const p = product(id);
-  const needs = id === "flare" || id === "quasar";
-  form.querySelector('button[type="submit"]').textContent = isInterest(id) ? "Join the interest list (free)" : "Reserve (free)";
-  $("light-row").hidden = !needs;
-  if (!needs) return;
-  const own = $("p-has-light").checked;
-  const price = p ? p.price : id === "flare" ? 47000 : 50000;
-  $("bundle-total").textContent = own
-    ? `${money(price)} for the ${id === "flare" ? "Flare" : "Quasar"}, used with your own Nova Light.`
-    : `${money(price)} + Nova Light ${money(lightBundle())} = ${money(price + lightBundle())} right now. The ${id === "flare" ? "Flare" : "Quasar"} needs a Light, so one is reserved with it.`;
+  form.querySelector('button[type="submit"]').textContent = isInterest(picked()) ? "Join the interest list (free)" : "Reserve (free)";
 }
-form.addEventListener("change", updateBundle);
+form.addEventListener("change", updatePick);
 
 for (const b of document.querySelectorAll("[data-pick]")) {
   b.addEventListener("click", () => {
     const radio = form.querySelector(`input[name="product"][value="${b.dataset.pick}"]`);
     if (radio) radio.checked = true;
-    updateBundle();
+    updatePick();
     $("reserve").scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
     $("p-email").focus({ preventScroll: true });
   });
@@ -191,7 +168,7 @@ $("again").addEventListener("click", () => {
   form.reset();
   $("thanks").hidden = true;
   form.hidden = false;
-  updateBundle();
+  updatePick();
   $("p-email").focus();
 });
 
@@ -211,7 +188,6 @@ const disclosureReady = loadDisclosure({
       car: data.get("car"),
       notes: data.get("notes"),
       website: data.get("website"),
-      hasLight: $("p-has-light").checked,
       consent: true,
       signedName,
       signature,

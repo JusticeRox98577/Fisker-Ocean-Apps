@@ -50,7 +50,10 @@ async function loadLabels() {
   } catch { /* ids are shown instead */ }
 }
 // Features taken off the sign-up page: earlier answers still show a readable name.
-const RETIRED = { features: { carplay: "CarPlay / Android Auto (no longer offered)" } };
+const RETIRED = {
+  features: { carplay: "CarPlay / Android Auto (no longer offered)" },
+  products: { flare: "Nova Flare (no longer offered)", quasar: "Nova Quasar (no longer offered)" },
+};
 const label = (kind, id) => labels[kind][id] || RETIRED[kind]?.[id] || id;
 
 const el = (tag, cls, text) => {
@@ -350,7 +353,7 @@ function preProduct(p, rows, build) {
     li.append(el("span", "slot-n", p.name), el("b", "", `${p.reserved} interested`), el("span", "slot-state", "interest list, no payments"));
     return li;
   }
-  li.append(el("span", "slot-n", p.name), el("b", "", `${p.reserved} of ${p.goal} in the open batch`),
+  li.append(el("span", "slot-n", p.retired ? `${p.name} (no longer offered)` : p.name), el("b", "", `${p.reserved} of ${p.goal} in the open batch`),
     el("span", "slot-state", `now ${usd(p.price)}, deposit ${usd(p.deposit)}`));
   const reserved = rows.filter((r) => r.product === p.id && r.status === "confirmed").length;
   const deposits = rows.filter((r) => r.product === p.id && r.status === "deposit_paid").length;

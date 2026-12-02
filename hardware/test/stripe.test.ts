@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env, MailService } from "../src/env";
 import worker from "../src/index";
 import { form, signWebhook, verifyWebhook } from "../src/stripe";
+import { sha256 } from "../src/util";
 
 const ORIGIN = "https://preorder.oceanlive.org";
 const ADMIN = "https://hardware.oceanlive.org";
@@ -234,6 +235,29 @@ describe("paying through Stripe", () => {
     const notice = sent.find((m) => m.to === env.ADMIN_EMAIL)!;
     expect(notice.subject).toContain("(refund due)");
     expect(notice.text).toContain("refund $100 by hand");
+  });
+
+  it("lets an existing Quasar reservation pay its deposit and get it refunded, though the Quasar is retired", async () => {
+    // made before the Quasar was retired: reserve() refuses it now, so it's written straight to the database
+    const token = "q".repeat(43);
+    const now = Date.now() - 86_400_000;
+    await env.DB.prepare(`INSERT INTO preorders (product, email, name, status, token_hash, price_cents, deposit_cents, created_at, confirmed_at,
+        deposit_requested_at, bundle, sig_name, sig_at, sig_version)
+      VALUES ('quasar', 'ann@example.com', 'Ann', 'deposit_requested', ?1, 50000, 10000, ?2, ?2, ?2, 'light', 'Ann Lee', ?2, '2026-11-28.4')`)
+      .bind(await sha256(token), now).run();
+    const id = (await env.DB.prepare("SELECT id FROM preorders WHERE email = 'ann@example.com'").first<{ id: number }>())!.id;
+    const view = (await call("/api/reservation", { token })).body;
+    expect(view).toMatchObject({ product: "quasar", productName: "Nova Quasar", status: "deposit_requested", price: 50000, owed: { kind: "deposit", amount: 10000 } });
+    const r = await call("/api/reservation/pay", { token, method: "card" });
+    expect(r.body).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_1" });
+    expect(stripeCalls[0].body.get("line_items[0][price_data][unit_amount]")).toBe("10000");
+    expect(stripeCalls[0].body.get("metadata[reservation]")).toBe(String(id));
+    const paid = { ...session(id, "deposit", 10000, { payment_status: "paid" }), metadata: { reservation: String(id), kind: "deposit", amount: "10000", product: "quasar" } };
+    await hook(evt("checkout.session.completed", paid));
+    expect(await status(id)).toMatchObject({ status: "deposit_paid", deposit_pi: `pi_deposit_${id}` });
+    await call("/api/reservation/cancel", { token });
+    expect(stripeCalls.find((c) => c.path === "refunds")!.body.get("amount")).toBe("10000");
+    expect(await status(id)).toMatchObject({ status: "cancelled", refunded_cents: 10000 });
   });
 
   it("lets the admin refund part of a payment, balance first", async () => {

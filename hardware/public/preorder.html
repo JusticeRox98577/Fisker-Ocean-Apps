@@ -83,6 +83,24 @@
         </div>
         <button class="btn btn-ghost btn-small" type="button" data-pick="supernova">Reserve a SuperNova</button>
       </li>
+      <li class="panel product" data-product="light">
+        <h3>Nova Light</h3>
+        <p class="price"><b data-price>$179</b></p>
+        <p>A small box that reads your Ocean and sends its data to the Ocean Live app from anywhere.</p>
+        <ul class="plain-list">
+          <li>Charge, 12V battery, location and alerts in the app</li>
+          <li>Its own LTE-M connection, <b>10 years of data included</b></li>
+          <li>Harness for the spider port, plus a fuse-tap power lead</li>
+          <li>Listen-only: it reads the car and never sends to it</li>
+        </ul>
+        <div class="progress" hidden>
+          <div class="bar"><span data-bar></span></div>
+          <p class="small muted"><b data-reserved>0</b> of <span data-goal>10</span> reserved · <span data-next></span></p>
+          <ol class="tiers" data-tiers></ol>
+          <p class="small floor" data-floor></p>
+        </div>
+        <button class="btn btn-ghost btn-small" type="button" data-pick="light">Reserve a Nova Light</button>
+      </li>
       <li class="panel product product-research" data-product="assist" data-interest>
         <h3>Nova Drive Assist <span class="tag-research">Early research</span></h3>
         <p class="price"><b>Interest list</b> <span class="price-note">free, no price yet</span></p>
@@ -124,58 +142,6 @@
         <p class="small muted interest-count" hidden><b data-reserved>0</b> <span data-people>people are</span> interested so far</p>
         <button class="btn btn-ghost btn-small" type="button" data-pick="assist">Join the interest list</button>
       </li>
-      <li class="panel product" data-product="light">
-        <h3>Nova Light</h3>
-        <p class="price"><b data-price>$179</b></p>
-        <p>A small box that reads your Ocean and sends its data to the Ocean Live app from anywhere.</p>
-        <ul class="plain-list">
-          <li>Charge, 12V battery, location and alerts in the app</li>
-          <li>Its own LTE-M connection, <b>10 years of data included</b></li>
-          <li>Harness for the spider port, plus a fuse-tap power lead</li>
-          <li>Listen-only: it reads the car and never sends to it</li>
-        </ul>
-        <div class="progress" hidden>
-          <div class="bar"><span data-bar></span></div>
-          <p class="small muted"><b data-reserved>0</b> of <span data-goal>10</span> reserved · <span data-next></span></p>
-          <ol class="tiers" data-tiers></ol>
-          <p class="small floor" data-floor></p>
-        </div>
-        <button class="btn btn-ghost btn-small" type="button" data-pick="light">Reserve a Nova Light</button>
-      </li>
-      <li class="panel product" data-product="quasar">
-        <h3>Nova Quasar</h3>
-        <p class="price"><b data-price>$500</b> <span class="price-note" data-bundle>+ Nova Light $129 = $629</span></p>
-        <p>Android on your center screen with its own LTE, working together with a Nova Light.</p>
-        <ul class="plain-list">
-          <li>Android apps on the center screen and a live dashboard</li>
-          <li>Built-in LTE for streaming (bring a data SIM)</li>
-          <li><b>Needs a Nova Light</b>: one is reserved with it at $50 off, unless you already have one</li>
-        </ul>
-        <div class="progress" hidden>
-          <div class="bar"><span data-bar></span></div>
-          <p class="small muted"><b data-reserved>0</b> of <span data-goal>10</span> reserved · <span data-next></span></p>
-          <ol class="tiers" data-tiers></ol>
-          <p class="small floor" data-floor></p>
-        </div>
-        <button class="btn btn-ghost btn-small" type="button" data-pick="quasar">Reserve a Nova Quasar</button>
-      </li>
-      <li class="panel product" data-product="flare">
-        <h3>Nova Flare</h3>
-        <p class="price"><b data-price>$470</b> <span class="price-note" data-bundle>+ Nova Light $129 = $599</span></p>
-        <p>Android on your center screen, working together with a Nova Light. Uses your phone's hotspot or Wi-Fi for internet.</p>
-        <ul class="plain-list">
-          <li>Android apps on the center screen and a live dashboard</li>
-          <li>No built-in LTE: the Quasar adds that</li>
-          <li><b>Needs a Nova Light</b>: one is reserved with it at $50 off, unless you already have one</li>
-        </ul>
-        <div class="progress" hidden>
-          <div class="bar"><span data-bar></span></div>
-          <p class="small muted"><b data-reserved>0</b> of <span data-goal>10</span> reserved · <span data-next></span></p>
-          <ol class="tiers" data-tiers></ol>
-          <p class="small floor" data-floor></p>
-        </div>
-        <button class="btn btn-ghost btn-small" type="button" data-pick="flare">Reserve a Nova Flare</button>
-      </li>
     </ul>
   </section>
 
@@ -188,7 +154,7 @@
       <li><b>Safe by design.</b> Reverse always shows the factory camera. If anything goes wrong, the factory screen comes straight back. A switch on the board turns the takeover off completely, and unplugging puts the car back to stock.</li>
       <li><b>Kept up to date.</b> Every part updates over the air: the Android system, the Nova app and the small chips that talk to the car.</li>
       <li><b>Built to run all day.</b> Designed from the start for hours of streaming in a hot car, not just a short demo.</li>
-      <li><b>Everything to install it.</b> Harnesses and the video card in the box (and LTE antennas on the SuperNova and Quasar), an install guide, and help from me directly when you need it.</li>
+      <li><b>Everything to install it.</b> Harnesses and the video card in the box (and LTE antennas on the SuperNova), an install guide, and help from me directly when you need it.</li>
     </ul>
   </section>
 
@@ -221,16 +187,7 @@
         <div class="chips">
           <label class="chip"><input type="radio" name="product" value="supernova"><span data-chip="supernova">SuperNova · $599</span></label>
           <label class="chip"><input type="radio" name="product" value="light"><span data-chip="light">Nova Light · $179</span></label>
-          <label class="chip"><input type="radio" name="product" value="quasar"><span data-chip="quasar">Nova Quasar + Light · $629</span></label>
-          <label class="chip"><input type="radio" name="product" value="flare"><span data-chip="flare">Nova Flare + Light · $599</span></label>
           <label class="chip"><input type="radio" name="product" value="assist"><span data-chip="assist">Drive Assist · interest list, free</span></label>
-        </div>
-        <div class="light-row" id="light-row" hidden>
-          <label class="consent">
-            <input type="checkbox" name="hasLight" id="p-has-light">
-            <span>I already have a Nova Light (or have reserved one), so don't add another.</span>
-          </label>
-          <p class="help" id="bundle-total" aria-live="polite"></p>
         </div>
         <p class="help">To reserve more than one product, send the form again.</p>
       </fieldset>
