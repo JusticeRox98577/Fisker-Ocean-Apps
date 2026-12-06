@@ -42,6 +42,7 @@ import * as box from "./box";
 import * as research from "./research";
 import * as probe from "./probe";
 import * as apps from "./apps";
+import * as appstore from "./appstore";
 import * as preorders from "./preorders";
 import * as shop from "./shop";
 import { inviteAnswer, inviteInfo, pick, unpick } from "./testers";
@@ -131,6 +132,10 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
   if (path === "/api/admin/apps" && req.method === "POST" && req.headers.has("Authorization")) {
     if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
     return apps.upload(env, req, new URL(req.url));
+  }
+  if (path === "/api/admin/store" && req.method === "POST") {
+    if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
+    return appstore.upload(env, req);
   }
   if (path === "/api/admin/releases" && req.method === "POST" && req.headers.has("Authorization")) {
     if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
@@ -304,6 +309,9 @@ export default {
             "/api/box/pair/finish": box.pairFinish, "/api/box/claim": box.claim, "/api/box/command": box.command }[url.pathname]!;
           return await fn(env, body, now);
         }
+        case "/api/store/catalog":
+          if (req.method !== "GET") return wrongMethod("GET");
+          return await appstore.catalog(env);
         case "/api/apps":
           if (req.method !== "GET") return wrongMethod("GET");
           return await apps.list(env, url);
