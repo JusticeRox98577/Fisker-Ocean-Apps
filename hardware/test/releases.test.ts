@@ -116,6 +116,16 @@ describe("releases", () => {
     expect(((await (await call("/api/updates?target=app&have=1")).json()) as any).update).toBeNull();
   });
 
+  it("keeps the ICC build of the Nova app apart from the SuperNova one", async () => {
+    const cookie = await signIn();
+    const apk = Uint8Array.from({ length: 3000 }, (_, i) => (i === 0 ? 0x50 : i === 1 ? 0x4b : i & 255));
+    expect((await call("/api/admin/releases?target=app-icc&version=12&label=0.1.0-icc", { method: "POST", body: apk, cookie })).status).toBe(200);
+    const icc = ((await (await call("/api/updates?target=app-icc&have=1")).json()) as any).update;
+    expect([icc.target, icc.version]).toEqual(["app-icc", 12]);
+    expect(((await (await call("/api/updates?target=app-icc&have=12")).json()) as any).update).toBeNull();
+    expect((await call("/api/admin/releases?target=app-icc&version=13", { method: "POST", body: new Uint8Array([1, 2, 3]), cookie })).status).toBe(400);
+  });
+
   it("registers an Android OTA from R2 and finds its payload", async () => {
     const cookie = await signIn();
     const payload = Uint8Array.from({ length: 3000 }, (_, i) => i & 255);
