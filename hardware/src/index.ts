@@ -107,10 +107,30 @@ async function invite(req: Request, env: Env, ctx: ExecutionContext, now: number
   return answer ? inviteAnswer(env, ctx, body, token, now) : inviteInfo(env, token);
 }
 
+/** Whether the request's bearer key hashes to RELEASE_KEY_SHA256 (constant-time compare). */
+async function releaseKeyOk(req: Request, env: Env): Promise<boolean> {
+  const want = (env.RELEASE_KEY_SHA256 ?? "").toLowerCase();
+  const key = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (want.length !== 64 || key.length < 32) return false;
+  const got = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))]
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+  let diff = 0;
+  for (let i = 0; i < 64; i++) diff |= got.charCodeAt(i) ^ want.charCodeAt(i);
+  return diff === 0;
+}
+
 async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string, now: number): Promise<Response> {
   if (path === "/api/admin/login") return req.method === "POST" ? requestLink(req, env, now) : wrongMethod("POST");
   if (path === "/api/admin/session") return req.method === "POST" ? startSession(req, env, now) : wrongMethod("POST");
   if (path === "/api/admin/logout") return req.method === "POST" ? endSession(req, env) : wrongMethod("POST");
+
+  // Release uploads from a build machine: "Authorization: Bearer <key>", checked against the SHA-256 in the
+  // RELEASE_KEY_SHA256 secret. Only the ICC build of the Nova app (target app-icc), nothing else.
+  if (path === "/api/admin/releases" && req.method === "POST" && req.headers.has("Authorization")) {
+    if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
+    if (new URL(req.url).searchParams.get("target") !== "app-icc") return json({ error: "The upload key is only for app-icc." }, 403);
+    return releases.upload(env, req, now);
+  }
 
   if (!(await isSignedIn(req, env, now))) return json({ error: "Sign in first." }, 401);
 

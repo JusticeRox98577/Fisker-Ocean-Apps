@@ -34,6 +34,8 @@ export interface Env {
   STRIPE_SECRET_KEY?: string;
   /** Secret: the signing secret (whsec_…) of the Stripe webhook endpoint /api/stripe/webhook. */
   STRIPE_WEBHOOK_SECRET?: string;
+  /** Secret: SHA-256 (hex) of the key a build machine uses to upload app-icc releases (index.ts releaseKeyOk). */
+  RELEASE_KEY_SHA256?: string;
   /** Seconds the public counters are reused (0: never). */
   STATS_CACHE_SECONDS?: string;
 }

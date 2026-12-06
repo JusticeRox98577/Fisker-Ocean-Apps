@@ -126,6 +126,17 @@ describe("releases", () => {
     expect((await call("/api/admin/releases?target=app-icc&version=13", { method: "POST", body: new Uint8Array([1, 2, 3]), cookie })).status).toBe(400);
   });
 
+  it("takes app-icc uploads with the release key, and nothing else", async () => {
+    const key = "k".repeat(40);
+    const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const withKey = (target: string, k = key) => { const ctx = createExecutionContext();
+      return worker.fetch(new Request(`${ORIGIN}/api/admin/releases?target=${target}&version=21&label=t&channel=beta`,
+        { method: "POST", body: Uint8Array.from([0x50, 0x4b, 3, 4]), headers: { Authorization: `Bearer ${k}` } }), { ...testEnv(), RELEASE_KEY_SHA256: sha }, ctx); };
+    expect((await withKey("app-icc")).status).toBe(200);
+    expect((await withKey("app")).status).toBe(403);
+    expect((await withKey("app-icc", "x".repeat(40))).status).toBe(401);
+  });
+
   it("registers an Android OTA from R2 and finds its payload", async () => {
     const cookie = await signIn();
     const payload = Uint8Array.from({ length: 3000 }, (_, i) => i & 255);
