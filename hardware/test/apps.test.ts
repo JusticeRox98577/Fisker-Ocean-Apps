@@ -28,6 +28,15 @@ describe("app library", () => {
     expect((await call(`/api/apps/file?id=${"f".repeat(32)}&package=org.mozilla.firefox`)).status).toBe(403);
   });
 
+  it("keeps link entries that point to the maker's download", async () => {
+    await env.RELEASES!.put(`apps-allow/${ID}`, "1");
+    const up = await call("/api/admin/apps?package=org.mozilla.firefox&label=Firefox&version=7&url=https%3A%2F%2Farchive.mozilla.org%2Ff.apk", { method: "POST", headers: { Authorization: `Bearer ${KEY}` } });
+    expect(up.status).toBe(200);
+    const list = (await (await call(`/api/apps?id=${ID}`)).json()) as any;
+    expect(list.apps[0].url).toBe("https://archive.mozilla.org/f.apk");
+    expect((await call("/api/admin/apps?package=a.b&version=1&url=http%3A%2F%2Fx", { method: "POST", headers: { Authorization: `Bearer ${KEY}` } })).status).toBe(400);
+  });
+
   it("refuses uploads without the key and files that aren't APKs", async () => {
     expect((await call("/api/admin/apps?package=a.b&version=1", { method: "POST", body: "x", headers: { Authorization: "Bearer " + "x".repeat(40) } })).status).toBe(401);
     expect((await call("/api/admin/apps?package=a.b&version=1", { method: "POST", body: "nope", headers: { Authorization: `Bearer ${KEY}` } })).status).toBe(400);

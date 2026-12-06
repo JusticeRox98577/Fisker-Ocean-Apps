@@ -7,6 +7,7 @@
  *   GET  /api/apps?id=<library id>                      -> { apps: [{ package, label, version, size, sha256, url }] }
  *   GET  /api/apps/file?id=<library id>&package=<pkg>   the APK
  *   POST /api/admin/apps?package=&label=&version=       body: the APK (admin session or the release key)
+ *   POST /api/admin/apps?package=&label=&version=&url=  no body: a link to the maker's own download
  *   POST /api/admin/apps/allow { id }                   approve a head unit's library ID (admin session)
  */
 import type { Env } from "./env";
@@ -31,7 +32,7 @@ export async function list(env: Env, url: URL): Promise<Response> {
     version: Number(o.customMetadata?.version ?? 0),
     size: o.size,
     sha256: o.customMetadata?.sha256 ?? "",
-    url: `/api/apps/file?id=${id}&package=${encodeURIComponent(o.customMetadata?.package ?? "")}`,
+    url: o.customMetadata?.link || `/api/apps/file?id=${id}&package=${encodeURIComponent(o.customMetadata?.package ?? "")}`,
   })).filter((a) => a.package).sort((a, b) => a.label.localeCompare(b.label));
   return json({ apps });
 }
@@ -52,6 +53,13 @@ export async function upload(env: Env, req: Request, url: URL): Promise<Response
   const version = Number(url.searchParams.get("version"));
   if (!PKG.test(pkg) || !Number.isInteger(version) || version <= 0) return json({ error: "package and version (versionCode), please." }, 400);
   if (Number(req.headers.get("Content-Length") ?? "0") > MAX) return json({ error: "Too big." }, 413);
+  // A link entry: the app comes from its maker's own download (https only), nothing is stored but the link.
+  const link = url.searchParams.get("url");
+  if (link) {
+    if (!/^https:\/\/[^\s]+$/.test(link)) return json({ error: "The link must be https." }, 400);
+    await env.RELEASES.put(`apps/${pkg}.apk`, "", { customMetadata: { package: pkg, label, version: String(version), sha256: "", link } });
+    return json({ ok: true, package: pkg, version, link });
+  }
   const data = new Uint8Array(await req.arrayBuffer());
   if (data.length < 4 || data[0] !== 0x50 || data[1] !== 0x4b) return json({ error: "That isn't an APK." }, 400);
   const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].map((b) => b.toString(16).padStart(2, "0")).join("");
