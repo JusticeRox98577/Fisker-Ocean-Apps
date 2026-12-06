@@ -20,6 +20,7 @@
  * SuperNova boxes (box.ts): /api/box/* for cars, car screens and phones; /api/admin/boxes.
  * The research build on the owner's own Nova Light (research.ts): POST /api/box/research; /api/admin/research*.
  * Car probe reports from the Nova app (probe.ts): POST /api/box/probe; /api/admin/probe*.
+ * The app library for the owner's head unit (apps.ts): GET /api/apps*; /api/admin/apps*.
  * Nova releases (releases.ts): GET /api/updates, /api/updates/file/<id>; /api/admin/releases*.
  * Developer access to Nova boxes (dev.ts): POST /api/dev/checkin from boxes, /api/admin/dev* for the owner.
  *
@@ -40,6 +41,7 @@ import * as releases from "./releases";
 import * as box from "./box";
 import * as research from "./research";
 import * as probe from "./probe";
+import * as apps from "./apps";
 import * as preorders from "./preorders";
 import * as shop from "./shop";
 import { inviteAnswer, inviteInfo, pick, unpick } from "./testers";
@@ -126,6 +128,10 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
 
   // Release uploads from a build machine: "Authorization: Bearer <key>", checked against the SHA-256 in the
   // RELEASE_KEY_SHA256 secret. Only the ICC build of the Nova app (target app-icc), nothing else.
+  if (path === "/api/admin/apps" && req.method === "POST" && req.headers.has("Authorization")) {
+    if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
+    return apps.upload(env, req, new URL(req.url));
+  }
   if (path === "/api/admin/releases" && req.method === "POST" && req.headers.has("Authorization")) {
     if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
     if (new URL(req.url).searchParams.get("target") !== "app-icc") return json({ error: "The upload key is only for app-icc." }, 403);
@@ -169,6 +175,18 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
     const body = await readJson(req);
     if (!body || body === "too-big") return badBody();
     return box.makeBoxCode(env, body, now);
+  }
+  if (path === "/api/admin/apps") {
+    if (req.method !== "POST") return wrongMethod("POST");
+    if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
+    return apps.upload(env, req, new URL(req.url));
+  }
+  if (path === "/api/admin/apps/allow") {
+    if (req.method !== "POST") return wrongMethod("POST");
+    if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
+    const body = await readJson(req);
+    if (!body || body === "too-big") return badBody();
+    return apps.allow(env, body);
   }
   if (path === "/api/admin/probe") return req.method === "GET" ? probe.list(env) : wrongMethod("GET");
   if (path === "/api/admin/probe/download") return req.method === "GET" ? probe.download(env, new URL(req.url)) : wrongMethod("GET");
@@ -286,6 +304,12 @@ export default {
             "/api/box/pair/finish": box.pairFinish, "/api/box/claim": box.claim, "/api/box/command": box.command }[url.pathname]!;
           return await fn(env, body, now);
         }
+        case "/api/apps":
+          if (req.method !== "GET") return wrongMethod("GET");
+          return await apps.list(env, url);
+        case "/api/apps/file":
+          if (req.method !== "GET") return wrongMethod("GET");
+          return await apps.file(env, url);
         case "/api/box/probe":
           // a Nova app's car probe report (probe.ts): plain text, counted per network
           if (req.method !== "POST") return wrongMethod("POST");
