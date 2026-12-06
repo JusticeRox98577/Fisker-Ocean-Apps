@@ -7,7 +7,7 @@
  *   GET  /api/apps?id=<library id>                      -> { apps: [{ package, label, version, size, sha256, url }] }
  *   GET  /api/apps/file?id=<library id>&package=<pkg>   the APK
  *   POST /api/admin/apps?package=&label=&version=       body: the APK (admin session or the release key)
- *   POST /api/admin/apps?package=&label=&version=&url=  no body: a link to the maker's own download
+ *   POST /api/admin/apps?package=&label=&version=&url=&size=  no body: a link to the maker's own download
  *   POST /api/admin/apps/allow { id }                   approve a head unit's library ID (admin session)
  */
 import type { Env } from "./env";
@@ -30,7 +30,7 @@ export async function list(env: Env, url: URL): Promise<Response> {
     package: o.customMetadata?.package ?? "",
     label: o.customMetadata?.label ?? "",
     version: Number(o.customMetadata?.version ?? 0),
-    size: o.size,
+    size: Number(o.customMetadata?.size) || o.size,
     sha256: o.customMetadata?.sha256 ?? "",
     url: o.customMetadata?.link || `/api/apps/file?id=${id}&package=${encodeURIComponent(o.customMetadata?.package ?? "")}`,
   })).filter((a) => a.package).sort((a, b) => a.label.localeCompare(b.label));
@@ -57,7 +57,8 @@ export async function upload(env: Env, req: Request, url: URL): Promise<Response
   const link = url.searchParams.get("url");
   if (link) {
     if (!/^https:\/\/[^\s]+$/.test(link)) return json({ error: "The link must be https." }, 400);
-    await env.RELEASES.put(`apps/${pkg}.apk`, "", { customMetadata: { package: pkg, label, version: String(version), sha256: "", link } });
+    const size = String(Math.max(0, Math.floor(Number(url.searchParams.get("size")) || 0)));   // the download's size, for the list
+    await env.RELEASES.put(`apps/${pkg}.apk`, "", { customMetadata: { package: pkg, label, version: String(version), sha256: "", link, size } });
     return json({ ok: true, package: pkg, version, link });
   }
   const data = new Uint8Array(await req.arrayBuffer());
