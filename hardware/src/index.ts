@@ -19,6 +19,7 @@
  *
  * SuperNova boxes (box.ts): /api/box/* for cars, car screens and phones; /api/admin/boxes.
  * The research build on the owner's own Nova Light (research.ts): POST /api/box/research; /api/admin/research*.
+ * Car probe reports from the Nova app (probe.ts): POST /api/box/probe; /api/admin/probe*.
  * Nova releases (releases.ts): GET /api/updates, /api/updates/file/<id>; /api/admin/releases*.
  * Developer access to Nova boxes (dev.ts): POST /api/dev/checkin from boxes, /api/admin/dev* for the owner.
  *
@@ -38,6 +39,7 @@ import { checkin, checkins, listCerts, register, revoke } from "./dev";
 import * as releases from "./releases";
 import * as box from "./box";
 import * as research from "./research";
+import * as probe from "./probe";
 import * as preorders from "./preorders";
 import * as shop from "./shop";
 import { inviteAnswer, inviteInfo, pick, unpick } from "./testers";
@@ -148,6 +150,8 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
     if (!body || body === "too-big") return badBody();
     return box.makeBoxCode(env, body, now);
   }
+  if (path === "/api/admin/probe") return req.method === "GET" ? probe.list(env) : wrongMethod("GET");
+  if (path === "/api/admin/probe/download") return req.method === "GET" ? probe.download(env, new URL(req.url)) : wrongMethod("GET");
   if (path === "/api/admin/research") return req.method === "GET" ? research.list(env) : wrongMethod("GET");
   if (path === "/api/admin/research/stats") return req.method === "GET" ? research.statsFile(env, new URL(req.url)) : wrongMethod("GET");
   if (path === "/api/admin/research/download") return req.method === "GET" ? research.download(env, new URL(req.url)) : wrongMethod("GET");
@@ -262,6 +266,10 @@ export default {
             "/api/box/pair/finish": box.pairFinish, "/api/box/claim": box.claim, "/api/box/command": box.command }[url.pathname]!;
           return await fn(env, body, now);
         }
+        case "/api/box/probe":
+          // a Nova app's car probe report (probe.ts): plain text, counted per network
+          if (req.method !== "POST") return wrongMethod("POST");
+          return await probe.upload(env, req, now);
         case "/api/box/research":
           // from a research board: a binary body, counted per board (research.ts)
           if (req.method !== "POST") return wrongMethod("POST");
