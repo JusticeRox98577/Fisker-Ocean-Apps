@@ -31,7 +31,7 @@ export async function upload(env: Env, req: Request, now: number): Promise<Respo
   const length = Number(req.headers.get("Content-Length") ?? "0");
   if (length > MAX_BYTES) return json({ error: "Too big." }, 413);
   const ip = req.headers.get("CF-Connecting-IP") ?? "unknown";
-  if ((await bump(env.DB, `probe:${await sha256(`hardware:${ip}`)}`, HOUR, now)) > 10) {
+  if ((await bump(env.DB, `probe:${await sha256(`hardware:${ip}`)}`, HOUR, now)) > 40) {
     return json({ error: "Too many reports. Try again later." }, 429);
   }
   if ((await bump(env.DB, "probe:all", DAY, now)) > 200) return json({ error: "Too many reports today." }, 429);
