@@ -54,8 +54,8 @@ describe("car probe reports", () => {
     expect((await call("/api/box/probe")).status).toBe(405);
   });
 
-  it("limits each network to 10 an hour", async () => {
-    for (let i = 0; i < 10; i++) expect((await post("Nova Car Probe report x", "9.9.9.9")).status).toBe(200);
+  it("limits each network to 40 an hour", async () => {
+    for (let i = 0; i < 40; i++) expect((await post("Nova Car Probe report x", "9.9.9.9")).status).toBe(200);
     expect((await post("Nova Car Probe report x", "9.9.9.9")).status).toBe(429);
     expect((await post("Nova Car Probe report x", "8.8.8.8")).status).toBe(200);
   });
