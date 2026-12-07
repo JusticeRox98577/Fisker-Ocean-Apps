@@ -83,6 +83,25 @@ export async function check(env: Env, url: URL): Promise<Response> {
   return json({ update: r ? update(r) : null }, 200, { "Cache-Control": "public, max-age=300" });
 }
 
+const APP_TARGETS = new Set(["app", "app-icc", "app-icc-public"]);
+
+/**
+ * Pure: the file's name, so a browser saves "nova-1.0.0-build12.apk" rather than "81". Nova's apps are sent as
+ * Android apps; everything else stays plain bytes (update_engine and the firmware flashers don't care).
+ */
+export function fileName(target: string, version: number, label: string): string {
+  const m = /^(\d+\.\d+\.\d+) \(build (\d+)\)/.exec(label ?? "");
+  if (APP_TARGETS.has(target)) return m ? `nova-${m[1]}-build${m[2]}.apk` : `nova-${version}.apk`;
+  return `${target}-${version}.bin`;
+}
+
+function fileHeaders(r: { target: string; version: number; label: string }): Record<string, string> {
+  return {
+    "Content-Type": APP_TARGETS.has(r.target) ? "application/vnd.android.package-archive" : "application/octet-stream",
+    "Content-Disposition": `attachment; filename="${fileName(r.target, r.version, r.label)}"`,
+  };
+}
+
 /** GET /api/updates/file/<id>, with Range. */
 export async function file(env: Env, req: Request, id: number): Promise<Response> {
   const r = await env.DB.prepare("SELECT * FROM releases WHERE id = ?1").bind(id).first<ReleaseRow>();
@@ -97,14 +116,14 @@ export async function file(env: Env, req: Request, id: number): Promise<Response
     return new Response(obj.body, {
       status: 206,
       headers: { "Content-Range": `bytes ${start}-${end}/${r.size}`, "Content-Length": String(end - start + 1),
-        "Accept-Ranges": "bytes", "Content-Type": "application/octet-stream", "Cache-Control": "public, max-age=31536000, immutable" },
+        "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=31536000, immutable", ...fileHeaders(r) },
     });
   }
   const obj = await env.RELEASES.get(r.r2_key);
   if (!obj) return json({ error: "Not found." }, 404);
   return new Response(obj.body, {
-    headers: { "Content-Length": String(r.size), "Accept-Ranges": "bytes", "Content-Type": "application/octet-stream",
-      "Cache-Control": "public, max-age=31536000, immutable" },
+    headers: { "Content-Length": String(r.size), "Accept-Ranges": "bytes",
+      "Cache-Control": "public, max-age=31536000, immutable", ...fileHeaders(r) },
   });
 }
 
