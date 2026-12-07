@@ -44,6 +44,7 @@ import * as probe from "./probe";
 import * as apps from "./apps";
 import * as appstore from "./appstore";
 import * as remote from "./remote";
+import * as backup from "./backup";
 import * as preorders from "./preorders";
 import * as shop from "./shop";
 import { inviteAnswer, inviteInfo, pick, unpick } from "./testers";
@@ -319,6 +320,12 @@ export default {
             "/api/box/pair/finish": box.pairFinish, "/api/box/claim": box.claim, "/api/box/command": box.command }[url.pathname]!;
           return await fn(env, body, now);
         }
+        case "/api/backup/start":
+        case "/api/backup/part":
+        case "/api/backup/finish":
+        case "/api/backup/list":
+        case "/api/backup/file":
+          return await backup.handle(env, req, url);
         case "/api/remote/next":
           if (req.method !== "GET") return wrongMethod("GET");
           return await remote.next(env, url);
