@@ -130,7 +130,7 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
   if (path === "/api/admin/logout") return req.method === "POST" ? endSession(req, env) : wrongMethod("POST");
 
   // Release uploads from a build machine: "Authorization: Bearer <key>", checked against the SHA-256 in the
-  // RELEASE_KEY_SHA256 secret. Only the ICC build of the Nova app (target app-icc), nothing else.
+  // RELEASE_KEY_SHA256 secret. Only the ICC builds of the Nova app (app-icc, app-icc-public), nothing else.
   if (path === "/api/admin/apps" && req.method === "POST" && req.headers.has("Authorization")) {
     if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
     return apps.upload(env, req, new URL(req.url));
@@ -150,7 +150,8 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
   }
   if (path === "/api/admin/releases" && req.method === "POST" && req.headers.has("Authorization")) {
     if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
-    if (new URL(req.url).searchParams.get("target") !== "app-icc") return json({ error: "The upload key is only for app-icc." }, 403);
+    const t = new URL(req.url).searchParams.get("target");
+    if (t !== "app-icc" && t !== "app-icc-public") return json({ error: "The upload key is only for the ICC builds." }, 403);
     return releases.upload(env, req, now);
   }
 

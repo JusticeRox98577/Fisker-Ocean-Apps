@@ -2,7 +2,8 @@
  * Nova releases: the files boxes update to (Oceanlive-nova docs/updates.md).
  *
  *   GET  /api/updates?target=supervisor|card|app|app-icc|android|nrf-light|nrf-nova&have=<version>&channel=stable|beta
- *        app-icc: the Nova app built for Android 8 (the Fisker Ocean's own screen computer, the ICC)
+ *        app-icc: the Nova app built for Android 8 (the Fisker Ocean's own screen computer, the ICC), the owner's
+ *        own car (test key); app-icc-public: the same for everyone else's car (Ocean Live's release key)
  *        -> { update: null } or { update: { id, target, version, label, size, sha256, url, payload? } }
  *   GET  /api/updates/file/<id>         the file, with HTTP Range support (Android's update_engine streams)
  * Admin:
@@ -24,7 +25,7 @@ import type { Env } from "./env";
 import { json } from "./util";
 
 const eddsa = twistedEdwards({ ...ed25519.CURVE, hash: (m: Uint8Array | string) => blake2b(m, { dkLen: 64 }) });
-export const TARGETS = ["supervisor", "card", "app", "app-icc", "android", "nrf-light", "nrf-nova"] as const;
+export const TARGETS = ["supervisor", "card", "app", "app-icc", "app-icc-public", "android", "nrf-light", "nrf-nova"] as const;
 type Target = (typeof TARGETS)[number];
 // .nova chip numbers (fw/lib/novaboot enum nb_target). The nRF9151 (SuperNova) has two firmware lines:
 // nrf-light and nrf-nova: the Nova firmware's Light build (Nova Light boards) and SuperNova build.
@@ -124,7 +125,7 @@ export async function upload(env: Env, req: Request, now: number): Promise<Respo
   if (!env.RELEASES) return json({ error: "The RELEASES bucket isn't set up." }, 500);
   const url = new URL(req.url);
   const target = url.searchParams.get("target") as Target;
-  if (!["supervisor", "card", "app", "app-icc", "nrf-light", "nrf-nova"].includes(target)) {
+  if (!["supervisor", "card", "app", "app-icc", "app-icc-public", "nrf-light", "nrf-nova"].includes(target)) {
     return json({ error: "Upload firmware or app files here; Android OTAs go through R2 (register)." }, 400);
   }
   const len = Number(req.headers.get("Content-Length") ?? "0");
@@ -134,7 +135,7 @@ export async function upload(env: Env, req: Request, now: number): Promise<Respo
   const bytes = new Uint8Array(data);
   const m = meta((k) => url.searchParams.get(k));
   let version: number;
-  if (target === "app" || target === "app-icc") {
+  if (target === "app" || target === "app-icc" || target === "app-icc-public") {
     version = Number(url.searchParams.get("version"));
     if (!Number.isInteger(version) || version <= 0) return json({ error: "Give the app's versionCode." }, 400);
     if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) return json({ error: "That isn't an APK." }, 400);
