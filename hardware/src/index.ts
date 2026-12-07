@@ -45,6 +45,7 @@ import * as apps from "./apps";
 import * as appstore from "./appstore";
 import * as remote from "./remote";
 import * as backup from "./backup";
+import * as signing from "./signing";
 import * as preorders from "./preorders";
 import * as shop from "./shop";
 import { inviteAnswer, inviteInfo, pick, unpick } from "./testers";
@@ -134,6 +135,11 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
   if (path === "/api/admin/apps" && req.method === "POST" && req.headers.has("Authorization")) {
     if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
     return apps.upload(env, req, new URL(req.url));
+  }
+  // App signing keys (signing.ts): the release key only, both ways.
+  if (path === "/api/admin/signing") {
+    if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
+    return signing.handle(env, req, new URL(req.url));
   }
   // Remote diagnostics for the owner's car (remote.ts): the release key only.
   if (path === "/api/admin/remote/allow" || path === "/api/admin/remote") {
