@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0B2545">
+<meta name="color-scheme" content="dark">
+
+<title>Send files · Ocean Live</title>
+<meta name="description" content="Send large files (logs, videos, recordings) to Ocean Live, up to 50 GB each.">
+<link rel="canonical" href="https://hardware.oceanlive.org/send">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ocean Live">
+<meta property="og:url" content="https://hardware.oceanlive.org/send">
+<meta property="og:title" content="Send files · Ocean Live">
+<meta property="og:description" content="Send large files (logs, videos, recordings) to Ocean Live, up to 50 GB each.">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/send.js"></script>
+</head>
+<meta name="robots" content="noindex">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="https://oceanlive.org/">
+      <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+      Ocean Live
+    </a>
+    <span class="top-label">Send files</span>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<section class="doc-hero">
+  <div class="wrap">
+    <div class="lightbar" aria-hidden="true"></div>
+    <div class="eyebrow">For Ocean Live</div>
+    <h1>Send us files</h1>
+    <p class="lede">Car logs, screen recordings, videos, dumps: up to 50 GB per file. Only Ocean Live can see what you send.</p>
+  </div>
+</section>
+
+<div class="wrap">
+  <section class="sheet send" aria-labelledby="send-title">
+    <h2 id="send-title" class="section-title">Your files</h2>
+    <form id="send-form" novalidate>
+      <div class="field">
+        <label for="from">Your name or Discord name</label>
+        <input class="input" id="from" name="from" maxlength="100" autocomplete="nickname" required>
+      </div>
+      <div class="field field-wide">
+        <label for="note">What is it? <span class="muted small">(optional)</span></label>
+        <textarea class="input" id="note" name="note" maxlength="1000" rows="3" placeholder="e.g. Car log from my 2.2 Ocean, the screen froze at 14:05"></textarea>
+      </div>
+      <div class="field field-wide">
+        <label for="files">Files</label>
+        <label class="drop" id="drop" for="files">
+          <input type="file" id="files" multiple>
+          <span><strong>Choose files</strong> or drop them here</span>
+          <span class="small muted">Up to 50 GB each. Keep this page open until every file says Sent.</span>
+        </label>
+      </div>
+      <ul class="send-list" id="list" aria-live="polite"></ul>
+      <div class="submit-row">
+        <button class="btn btn-primary" type="submit" id="go" disabled>Send</button>
+        <p class="status" id="status" role="status" aria-live="polite" tabindex="-1"></p>
+      </div>
+    </form>
+    <p class="nojs">Sending needs JavaScript.</p>
+  </section>
+
+  <section class="about" aria-labelledby="about-title">
+    <h2 id="about-title" class="section-title">Good to know</h2>
+    <p>Large files go up in 64 MB pieces, so a dropped connection only repeats one piece. If a file fails, choose it again and press Send.</p>
+    <p>Files are kept privately for Ocean Live and deleted once we're done with them. Please don't send anything that isn't yours to share.</p>
+  </section>
+</div>
+</main>
+
+<footer class="foot wrap">
+  <a href="https://oceanlive.org/">oceanlive.org</a>
+  <a href="mailto:support@oceanlive.org">Contact</a>
+</footer>
+</body>
+</html>

@@ -446,3 +446,17 @@ html.has-dialog { overflow: hidden; }
 .cart .submit-row { margin-top: 16px; }
 .admin-page .stock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .admin-page .stock-row .input { width: 110px; }
+
+/* Send files (send.html) */
+.drop { display: grid; gap: 6px; place-items: center; text-align: center; padding: 28px 16px; border: 2px dashed var(--line); border-radius: var(--radius); cursor: pointer; transition: border-color .15s, background .15s; }
+.drop:hover, .drop.is-over { border-color: var(--cyan); background: rgba(92,225,230,.06); }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.drop:focus-within { box-shadow: 0 0 0 3px rgba(92,225,230,.28); }
+.send-list { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; }
+.send-list li { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.send-row { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
+.send-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.send-bar { height: 6px; border-radius: 999px; background: rgba(234,244,255,.12); overflow: hidden; }
+.send-bar i { display: block; height: 100%; width: 0; background: var(--cyan); transition: width .3s; }
+.send-list li.is-done .send-bar i { background: var(--green); }
+.send-list li.is-error .send-bar i { background: var(--red); }

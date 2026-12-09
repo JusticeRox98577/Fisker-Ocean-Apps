@@ -1083,6 +1083,41 @@ $("dev-register").addEventListener("click", async () => {
   loadDev();
 });
 
+
+// ---- inbox: files sent from /send ---------------------------------------------------------------
+const bytes = (n) => { const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return `${n.toFixed(i < 2 ? 0 : 1)} ${u[i]}`; };
+async function loadInbox() {
+  const out = await call("/api/admin/inbox");
+  if (out.signedOut || out.error) return;
+  $("inbox-n").textContent = String(out.files.length);
+  $("inbox-total").textContent = out.files.length ? `${bytes(out.files.reduce((a, f) => a + f.size, 0))} in all.` : "";
+  $("inbox").replaceChildren(...(out.files.length ? out.files.map((f) => {
+    const li = el("li", "person panel");
+    const head = el("div", "person-head");
+    const who = el("div");
+    who.append(el("h3", "", f.name), el("span", "small muted", `${bytes(f.size)} · from ${f.from || "unknown"} · ${new Date(f.uploaded).toLocaleString()}`));
+    head.append(who);
+    li.append(head);
+    if (f.note) li.append(el("p", "notes", f.note));
+    const actions = el("div", "actions");
+    const dl = el("a", "btn btn-small btn-primary", "Download");
+    dl.href = `/api/admin/inbox/file?key=${encodeURIComponent(f.key)}`;
+    const del = el("button", "btn btn-small btn-ghost btn-danger", "Delete");
+    del.type = "button";
+    del.addEventListener("click", async () => {
+      if (!confirm(`Delete ${f.name} (${bytes(f.size)})? This can't be undone.`)) return;
+      const r = await call("/api/admin/inbox/delete", { key: f.key });
+      if (r.error) return say($("dash-status"), r.error, "error");
+      say($("dash-status"), `Deleted ${f.name}.`, "ok");
+      loadInbox();
+    });
+    actions.append(dl, del);
+    li.append(actions);
+    return li;
+  }) : [el("li", "muted", "Nothing sent yet.")]));
+}
+$("inbox-refresh").addEventListener("click", loadInbox);
+
 async function load() {
   const out = await call("/api/admin/responses?format=json");
   if (out.signedOut) return showSignIn();
@@ -1093,6 +1128,7 @@ async function load() {
   $("sign-out").hidden = false;
   render();
   loadDev();
+  loadInbox();
   loadReleases();
   loadBoxes();
   loadResearch();

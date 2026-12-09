@@ -50,6 +50,7 @@
       <button class="tab" role="tab" type="button" id="tab-research" aria-controls="panel-research" data-tab="research">Research</button>
       <button class="tab" role="tab" type="button" id="tab-releases" aria-controls="panel-releases" data-tab="releases">Releases</button>
       <button class="tab" role="tab" type="button" id="tab-dev" aria-controls="panel-dev" data-tab="dev">Developers</button>
+      <button class="tab" role="tab" type="button" id="tab-inbox" aria-controls="panel-inbox" data-tab="inbox">Inbox</button>
     </nav>
     <p class="status toast" id="dash-status" role="status" aria-live="polite" tabindex="-1"></p>
 
@@ -212,6 +213,18 @@
         <button class="btn btn-small btn-primary" type="button" id="dev-register">Register</button>
       </details>
       <ul class="people" id="dev-certs"></ul>
+    </section>
+
+    <!-- Inbox: files people sent from /send (src/send.ts) -->
+    <section class="tab-panel" role="tabpanel" id="panel-inbox" aria-labelledby="tab-inbox" hidden>
+      <header class="panel-head">
+        <div>
+          <h1 class="h-md">Files sent to you (<span id="inbox-n">0</span>)</h1>
+          <p class="muted small">From <a href="/send">hardware.oceanlive.org/send</a>. Private: only you can see them. <span id="inbox-total"></span></p>
+        </div>
+        <button class="btn btn-small btn-ghost" type="button" id="inbox-refresh">Refresh</button>
+      </header>
+      <ul class="people" id="inbox"></ul>
     </section>
   </div>
 </div>

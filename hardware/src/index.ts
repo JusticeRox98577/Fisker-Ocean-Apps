@@ -28,6 +28,7 @@
  * (payments, stripe.ts). On preorder.oceanlive.org
  * the home page is public/preorder.html.
  * The parts shop (shop.ts, public/parts.html): /api/shop*; /api/admin/shop*.
+ * Files sent to the owner (send.ts, public/send.html): /api/send/*; /api/admin/inbox*.
  *
  * Everything else is the static pages in public/. No cookies for visitors; the only thing kept about
  * someone who doesn't sign up is a hashed network address in a counter that expires after an hour.
@@ -47,6 +48,7 @@ import * as remote from "./remote";
 import * as backup from "./backup";
 import * as signing from "./signing";
 import * as preorders from "./preorders";
+import * as send from "./send";
 import * as shop from "./shop";
 import { inviteAnswer, inviteInfo, pick, unpick } from "./testers";
 import { bump, cleanup, json, plainHeaders, readJson, sameOrigin, sha256, tokenFrom } from "./util";
@@ -162,6 +164,8 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
   }
 
   if (!(await isSignedIn(req, env, now))) return json({ error: "Sign in first." }, 401);
+
+  if (path.startsWith("/api/admin/inbox")) return send.admin(env, req, new URL(req.url), path);
 
   if (path === "/api/admin/responses") {
     if (req.method !== "GET") return wrongMethod("GET");
@@ -327,6 +331,11 @@ export default {
             "/api/box/pair/finish": box.pairFinish, "/api/box/claim": box.claim, "/api/box/command": box.command }[url.pathname]!;
           return await fn(env, body, now);
         }
+        case "/api/send/start":
+        case "/api/send/part":
+        case "/api/send/finish":
+        case "/api/send/abort":
+          return await send.handle(env, req, url, now);
         case "/api/backup/start":
         case "/api/backup/part":
         case "/api/backup/finish":
