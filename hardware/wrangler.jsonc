@@ -4,7 +4,8 @@
   "name": "ocean-live-hardware",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
-  "workers_dev": false,
+  // On: GitHub Actions reach the server on its workers.dev address (Bot Fight Mode blocks them on the custom domains).
+  "workers_dev": true,
   "preview_urls": false,
   "routes": [
     { "pattern": "hardware.oceanlive.org", "custom_domain": true },
