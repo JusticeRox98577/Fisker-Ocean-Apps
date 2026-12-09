@@ -152,6 +152,11 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
     if (req.method === "GET") return remote.output(env, u);
     return wrongMethod("GET or POST");
   }
+  // The Inbox (send.ts) for build tools and agents: the release key may read and list it (GET only).
+  if (path.startsWith("/api/admin/inbox") && req.method === "GET" && req.headers.has("Authorization")) {
+    if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
+    return send.admin(env, req, new URL(req.url), path);
+  }
   if (path === "/api/admin/store" && req.method === "POST") {
     if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
     return appstore.upload(env, req);
