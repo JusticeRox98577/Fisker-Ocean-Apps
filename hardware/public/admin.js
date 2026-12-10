@@ -978,6 +978,9 @@ $("rel-send").addEventListener("click", async () => {
   say($("dash-status"), "Publishing…");
   if (target === "android") {
     out = await call("/api/admin/releases/register", { target, key: $("rel-key").value.trim(), ...common });
+  } else if (target.startsWith("coastplay-") && $("rel-url").value.trim() && $("rel-file").files[0]) {
+    b.disabled = false;
+    return say($("dash-status"), "Choose a file or a link, not both.", "error");
   } else if (target.startsWith("coastplay-") && $("rel-follow").checked) {
     out = await call("/api/admin/releases/register", { target, follow: true, url: $("rel-url").value.trim(),
       signer: $("rel-signer").value.trim(), label: common.label, channel: common.channel, notes: common.notes });
@@ -1002,6 +1005,7 @@ $("rel-send").addEventListener("click", async () => {
   if (out.error) return say($("dash-status"), out.error, "error");
   say($("dash-status"), `Published ${TARGET_NAME[target]} ${out.label || ""}.`, "ok");
   $("rel-file").value = "";
+  for (const id of ["rel-url", "rel-size", "rel-sha", "rel-signer"]) $(id).value = "";
   loadReleases();
 });
 
