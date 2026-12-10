@@ -967,7 +967,10 @@ async function readNova() {
   say($("dash-status"), "");
 }
 $("rel-file").addEventListener("change", readNova);
-$("rel-follow").addEventListener("change", () => $("rel-target").dispatchEvent(new Event("change")));
+$("rel-follow").addEventListener("change", () => {
+  if ($("rel-follow").checked) $("rel-file").value = "";   // a hidden file must not block a followed link
+  $("rel-target").dispatchEvent(new Event("change"));
+});
 
 $("rel-send").addEventListener("click", async () => {
   const target = $("rel-target").value;
