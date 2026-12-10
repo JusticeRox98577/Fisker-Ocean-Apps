@@ -1,0 +1,9 @@
+Ocean Live LLC - proof of existence
+
+On 2026-12-10, Ocean Live LLC recorded a private manifest of its software, hardware and research files.
+SHA-256 of that manifest:
+
+dad466c3b024d924cbfe07b4205a8647a2296adc1de62da96c331042d68f8980
+
+The manifest and the files stay private. This hash proves they existed on this date without revealing them.
+The manifest is also timestamped with OpenTimestamps.
