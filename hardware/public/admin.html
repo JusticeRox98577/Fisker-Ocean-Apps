@@ -183,11 +183,16 @@
           <option value="app-icc">Nova app for the Ocean's ICC, Android 8 (.apk), owner's car</option>
           <option value="app-icc-public">Nova app for the Ocean's ICC, Android 8 (.apk), public</option>
           <option value="android">Android OTA (already in R2)</option>
+          <option value="coastplay-icc">CoastPlay for the Ocean's ICC (.apk, or a link)</option>
+          <option value="coastplay-box">CoastPlay for the Nova Box (.apk, or a link)</option>
           <option value="nrf-light">nRF9151: Nova firmware, Light build, for Nova Light boards (.nova)</option>
           <option value="nrf-nova">nRF9151: Nova firmware, SuperNova build (.nova)</option>
         </select>
         <input class="input" type="file" id="rel-file" aria-label="File">
         <input class="input" id="rel-key" placeholder="R2 key, e.g. ota/nova-os-20261127.zip" aria-label="R2 key" hidden>
+        <input class="input" id="rel-url" placeholder="Or a link to the APK on CoastPlay's own site (https), instead of a file" aria-label="External link" hidden>
+        <input class="input" id="rel-size" placeholder="With a link: the APK's size in bytes" aria-label="Size in bytes" hidden>
+        <input class="input" id="rel-sha" placeholder="With a link: the APK's SHA-256" aria-label="SHA-256" hidden>
         <input class="input" id="rel-version" placeholder="Version: app versionCode, or Android ro.build.date.utc (firmware: read from the file)" aria-label="Version">
         <input class="input" id="rel-label" maxlength="40" placeholder="Label shown to people (optional)" aria-label="Label">
         <select class="input" id="rel-channel" aria-label="Channel"><option value="stable">Stable: every box</option><option value="beta">Beta: boxes set to beta</option></select>

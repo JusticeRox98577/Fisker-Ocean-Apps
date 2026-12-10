@@ -4,6 +4,9 @@
  *   GET  /api/updates?target=supervisor|card|app|app-icc|android|nrf-light|nrf-nova&have=<version>&channel=stable|beta
  *        app-icc: the Nova app built for Android 8 (the Fisker Ocean's own screen computer, the ICC), the owner's
  *        own car (test key); app-icc-public: the same for everyone else's car (Ocean Live's release key)
+ *        coastplay-icc, coastplay-box: CoastPlay, a separate app Nova installs and updates next to itself, for the
+ *        ICC and for the Nova Box. Signed by CoastPlay's maintainer; uploaded here, or registered as an external
+ *        https link to the maintainer's own download (then Nova fetches it from there and checks size and SHA-256).
  *        -> { update: null } or { update: { id, target, version, label, size, sha256, url, payload? } }
  *   GET  /api/updates/file/<id>         the file, with HTTP Range support (Android's update_engine streams)
  * Admin:
@@ -11,6 +14,8 @@
  *   POST /api/admin/releases?target=&version=&label=&channel=&notes=   body: the file (up to 90 MB)
  *   POST /api/admin/releases/register { target: "android", key, version, label, channel, notes }
  *        an Android OTA zip already put in R2 with wrangler (they are too big to upload here)
+ *   POST /api/admin/releases/register { target: "coastplay-icc"|"coastplay-box", url, size, sha256, version, label, channel, notes }
+ *        a companion app hosted elsewhere (https), offered by link
  *   POST /api/admin/releases/retire { id }
  *
  * Supervisor and card images must be owner-signed .nova files: checked here against OWNER_PUB before they
@@ -25,7 +30,12 @@ import type { Env } from "./env";
 import { json } from "./util";
 
 const eddsa = twistedEdwards({ ...ed25519.CURVE, hash: (m: Uint8Array | string) => blake2b(m, { dkLen: 64 }) });
-export const TARGETS = ["supervisor", "card", "app", "app-icc", "app-icc-public", "android", "nrf-light", "nrf-nova"] as const;
+export const TARGETS = ["supervisor", "card", "app", "app-icc", "app-icc-public", "android", "nrf-light", "nrf-nova",
+  "coastplay-icc", "coastplay-box"] as const;
+/** Companion apps Nova installs next to itself (not the Nova app). */
+export const COMPANION_TARGETS = new Set(["coastplay-icc", "coastplay-box"]);
+/** An external file: the release row's r2_key starts with this, followed by the https link. */
+const EXT = "ext:";
 type Target = (typeof TARGETS)[number];
 // .nova chip numbers (fw/lib/novaboot enum nb_target). The nRF9151 (SuperNova) has two firmware lines:
 // nrf-light and nrf-nova: the Nova firmware's Light build (Nova Light boards) and SuperNova build.
@@ -63,7 +73,7 @@ async function sha256(data: ArrayBuffer): Promise<string> {
 function update(r: ReleaseRow) {
   return {
     id: r.id, target: r.target, version: r.version, label: r.label, size: r.size, sha256: r.sha256,
-    url: `/api/updates/file/${r.id}`,
+    url: r.r2_key.startsWith(EXT) ? r.r2_key.slice(EXT.length) : `/api/updates/file/${r.id}`,
     ...(r.payload_offset != null
       ? { payload: { offset: r.payload_offset, size: r.payload_size, headers: (r.payload_props ?? "").split("\n").filter(Boolean) } }
       : {}),
@@ -83,7 +93,7 @@ export async function check(env: Env, url: URL): Promise<Response> {
   return json({ update: r ? update(r) : null }, 200, { "Cache-Control": "public, max-age=300" });
 }
 
-const APP_TARGETS = new Set(["app", "app-icc", "app-icc-public"]);
+const APP_TARGETS = new Set(["app", "app-icc", "app-icc-public", ...COMPANION_TARGETS]);
 
 /**
  * Pure: the file's name, so a browser saves "nova-1.0.0-build12.apk" rather than "81". Nova's apps are sent as
@@ -91,6 +101,7 @@ const APP_TARGETS = new Set(["app", "app-icc", "app-icc-public"]);
  */
 export function fileName(target: string, version: number, label: string): string {
   const m = /^(\d+\.\d+\.\d+) \(build (\d+)\)/.exec(label ?? "");
+  if (COMPANION_TARGETS.has(target)) return `${target.split("-")[0]}-${version}.apk`;
   if (APP_TARGETS.has(target)) return m ? `nova-${m[1]}-build${m[2]}.apk` : `nova-${version}.apk`;
   return `${target}-${version}.bin`;
 }
@@ -105,7 +116,9 @@ function fileHeaders(r: { target: string; version: number; label: string }): Rec
 /** GET /api/updates/file/<id>, with Range. */
 export async function file(env: Env, req: Request, id: number): Promise<Response> {
   const r = await env.DB.prepare("SELECT * FROM releases WHERE id = ?1").bind(id).first<ReleaseRow>();
-  if (!r || !env.RELEASES) return json({ error: "Not found." }, 404);
+  if (!r) return json({ error: "Not found." }, 404);
+  if (r.r2_key.startsWith(EXT)) return Response.redirect(r.r2_key.slice(EXT.length), 302);
+  if (!env.RELEASES) return json({ error: "Not found." }, 404);
   const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get("Range") ?? "");
   if (m) {
     const start = Number(m[1]);
@@ -144,7 +157,7 @@ export async function upload(env: Env, req: Request, now: number): Promise<Respo
   if (!env.RELEASES) return json({ error: "The RELEASES bucket isn't set up." }, 500);
   const url = new URL(req.url);
   const target = url.searchParams.get("target") as Target;
-  if (!["supervisor", "card", "app", "app-icc", "app-icc-public", "nrf-light", "nrf-nova"].includes(target)) {
+  if (!["supervisor", "card", "app", "app-icc", "app-icc-public", "nrf-light", "nrf-nova", ...COMPANION_TARGETS].includes(target)) {
     return json({ error: "Upload firmware or app files here; Android OTAs go through R2 (register)." }, 400);
   }
   const len = Number(req.headers.get("Content-Length") ?? "0");
@@ -154,7 +167,7 @@ export async function upload(env: Env, req: Request, now: number): Promise<Respo
   const bytes = new Uint8Array(data);
   const m = meta((k) => url.searchParams.get(k));
   let version: number;
-  if (target === "app" || target === "app-icc" || target === "app-icc-public") {
+  if (APP_TARGETS.has(target)) {
     version = Number(url.searchParams.get("version"));
     if (!Number.isInteger(version) || version <= 0) return json({ error: "Give the app's versionCode." }, 400);
     if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) return json({ error: "That isn't an APK." }, 400);
@@ -244,6 +257,7 @@ export async function readOtaZip(bucket: R2Bucket, key: string): Promise<{ size:
 
 /** POST /api/admin/releases/register */
 export async function register(env: Env, body: Record<string, unknown>, now: number): Promise<Response> {
+  if (COMPANION_TARGETS.has(String(body.target))) return registerExternal(env, body, now);
   if (!env.RELEASES) return json({ error: "The RELEASES bucket isn't set up." }, 500);
   if (body.target !== "android") return json({ error: "Only Android OTAs are registered from R2." }, 400);
   const key = String(body.key ?? "");
@@ -257,6 +271,31 @@ export async function register(env: Env, body: Record<string, unknown>, now: num
      VALUES ('android', ?1, ?2, ?3, ?4, ?5, '', ?6, ?7, ?8, ?9, ?10) RETURNING id`,
   ).bind(version, m.label || String(version), m.channel, key, z.size, z.offset, z.length, z.props, m.notes, now).first<{ id: number }>();
   return json({ ok: true, id: r?.id, payload: { offset: z.offset, size: z.length } });
+}
+
+/** Pure: checks an external companion release; returns an error, or null when it is fine. */
+export function externalError(body: Record<string, unknown>): string | null {
+  let u: URL;
+  try { u = new URL(String(body.url ?? "")); } catch { return "Give the https link to the APK."; }
+  if (u.protocol !== "https:" || u.username || u.password) return "The link must be plain https.";
+  const size = Number(body.size), version = Number(body.version);
+  if (!Number.isInteger(version) || version <= 0) return "Give the app's versionCode.";
+  if (!Number.isInteger(size) || size <= 0 || size > 2_000_000_000) return "Give the APK's size in bytes.";
+  if (!/^[0-9a-f]{64}$/.test(String(body.sha256 ?? "").toLowerCase())) return "Give the APK's SHA-256 (64 hex digits): Nova checks it.";
+  return null;
+}
+
+async function registerExternal(env: Env, body: Record<string, unknown>, now: number): Promise<Response> {
+  const err = externalError(body);
+  if (err) return json({ error: err }, 400);
+  const m = meta((k) => body[k]);
+  const version = Number(body.version);
+  const r = await env.DB.prepare(
+    `INSERT INTO releases (target, version, label, channel, r2_key, size, sha256, notes, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id`,
+  ).bind(String(body.target), version, m.label || String(version), m.channel, EXT + new URL(String(body.url)).toString(),
+    Number(body.size), String(body.sha256).toLowerCase(), m.notes, now).first<{ id: number }>();
+  return json({ ok: true, id: r?.id, version, label: m.label || String(version) });
 }
 
 export async function retire(env: Env, body: Record<string, unknown>): Promise<Response> {

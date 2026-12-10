@@ -875,7 +875,9 @@ $("res-mark").addEventListener("click", async () => {
 // ---- releases -----------------------------------------------------------------------------------
 
 const TARGET_NAME = { supervisor: "Supervisor firmware", card: "Video card firmware", app: "Nova app", android: "Android",
-  "nrf-light": "nRF9151 · Nova Light (Light build)", "nrf-nova": "nRF9151 · SuperNova build" };
+  "nrf-light": "nRF9151 · Nova Light (Light build)", "nrf-nova": "nRF9151 · SuperNova build",
+  "app-icc": "Nova app (ICC, owner's car)", "app-icc-public": "Nova app (ICC, public)",
+  "coastplay-icc": "CoastPlay (ICC)", "coastplay-box": "CoastPlay (Nova Box)" };
 const mb = (n) => `${(n / 1048576).toFixed(n > 10485760 ? 0 : 1)} MB`;
 
 async function loadReleases() {
@@ -918,8 +920,10 @@ for (const [id, target] of [["rel-nrf-light", "nrf-light"], ["rel-nrf-nova", "nr
 
 $("rel-target").addEventListener("change", () => {
   const android = $("rel-target").value === "android";
+  const companion = $("rel-target").value.startsWith("coastplay-");
   $("rel-file").hidden = android;
   $("rel-key").hidden = !android;
+  for (const id of ["rel-url", "rel-size", "rel-sha"]) $(id).hidden = !companion;
   readNova();
 });
 
@@ -968,6 +972,9 @@ $("rel-send").addEventListener("click", async () => {
   say($("dash-status"), "Publishing…");
   if (target === "android") {
     out = await call("/api/admin/releases/register", { target, key: $("rel-key").value.trim(), ...common });
+  } else if (target.startsWith("coastplay-") && $("rel-url").value.trim()) {
+    out = await call("/api/admin/releases/register", { target, url: $("rel-url").value.trim(),
+      size: Number($("rel-size").value.trim()), sha256: $("rel-sha").value.trim(), ...common });
   } else {
     const file = $("rel-file").files[0];
     if (!file) { b.disabled = false; return say($("dash-status"), "Choose the file.", "error"); }

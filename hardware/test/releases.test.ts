@@ -126,6 +126,27 @@ describe("releases", () => {
     expect((await call("/api/admin/releases?target=app-icc&version=13", { method: "POST", body: new Uint8Array([1, 2, 3]), cookie })).status).toBe(400);
   });
 
+  it("offers CoastPlay uploads and external links apart from Nova", async () => {
+    const cookie = await signIn();
+    const apk = new Uint8Array([0x50, 0x4b, 3, 4, 9, 9]);
+    expect((await call("/api/admin/releases?target=coastplay-icc&version=40", { method: "POST", body: apk, cookie })).status).toBe(200);
+    const up = ((await (await call("/api/updates?target=coastplay-icc&have=0")).json()) as any).update;
+    expect([up.target, up.version, up.url]).toEqual(["coastplay-icc", 40, `/api/updates/file/${up.id}`]);
+    expect(((await (await call("/api/updates?target=app-icc&have=0")).json()) as any).update).toBeNull();
+    const reg = (b: Record<string, unknown>) => call("/api/admin/releases/register", { method: "POST", cookie,
+      body: JSON.stringify(b), headers: { "Content-Type": "application/json" } });
+    const ok = { target: "coastplay-icc", url: "https://example.org/coastplay-41.apk", size: 1234, sha256: "ab".repeat(32), version: 41 };
+    expect((await reg({ ...ok, url: "http://example.org/x.apk" })).status).toBe(400);
+    expect((await reg({ ...ok, sha256: "" })).status).toBe(400);
+    expect((await reg({ ...ok, size: 0 })).status).toBe(400);
+    expect((await reg(ok)).status).toBe(200);
+    const ext = ((await (await call("/api/updates?target=coastplay-icc&have=40")).json()) as any).update;
+    expect([ext.version, ext.url, ext.size, ext.sha256]).toEqual([41, ok.url, 1234, ok.sha256]);
+    const file = await call(`/api/updates/file/${ext.id}`, { redirect: "manual" });
+    expect([file.status, file.headers.get("Location")]).toEqual([302, ok.url]);
+    expect(((await (await call("/api/updates?target=coastplay-box&have=0")).json()) as any).update).toBeNull();
+  });
+
   it("takes app-icc uploads with the release key, and nothing else", async () => {
     const key = "k".repeat(40);
     const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map((b) => b.toString(16).padStart(2, "0")).join("");
