@@ -923,7 +923,12 @@ $("rel-target").addEventListener("change", () => {
   const companion = $("rel-target").value.startsWith("coastplay-");
   $("rel-file").hidden = android;
   $("rel-key").hidden = !android;
-  for (const id of ["rel-url", "rel-size", "rel-sha"]) $(id).hidden = !companion;
+  const follow = companion && $("rel-follow").checked;
+  $("rel-follow-row").hidden = !companion;
+  $("rel-url").hidden = !companion;
+  for (const id of ["rel-size", "rel-sha"]) $(id).hidden = !companion || follow;
+  $("rel-signer").hidden = !follow;
+  $("rel-file").hidden = android || follow;
   readNova();
 });
 
@@ -962,6 +967,7 @@ async function readNova() {
   say($("dash-status"), "");
 }
 $("rel-file").addEventListener("change", readNova);
+$("rel-follow").addEventListener("change", () => $("rel-target").dispatchEvent(new Event("change")));
 
 $("rel-send").addEventListener("click", async () => {
   const target = $("rel-target").value;
@@ -972,6 +978,9 @@ $("rel-send").addEventListener("click", async () => {
   say($("dash-status"), "Publishing…");
   if (target === "android") {
     out = await call("/api/admin/releases/register", { target, key: $("rel-key").value.trim(), ...common });
+  } else if (target.startsWith("coastplay-") && $("rel-follow").checked) {
+    out = await call("/api/admin/releases/register", { target, follow: true, url: $("rel-url").value.trim(),
+      signer: $("rel-signer").value.trim(), label: common.label, channel: common.channel, notes: common.notes });
   } else if (target.startsWith("coastplay-") && $("rel-url").value.trim()) {
     out = await call("/api/admin/releases/register", { target, url: $("rel-url").value.trim(),
       size: Number($("rel-size").value.trim()), sha256: $("rel-sha").value.trim(), ...common });

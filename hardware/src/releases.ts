@@ -16,6 +16,10 @@
  *        an Android OTA zip already put in R2 with wrangler (they are too big to upload here)
  *   POST /api/admin/releases/register { target: "coastplay-icc"|"coastplay-box", url, size, sha256, version, label, channel, notes }
  *        a companion app hosted elsewhere (https), offered by link
+ *   POST /api/admin/releases/register { target: "coastplay-…", follow: true, url, signer, label, channel, notes }
+ *        a link that always serves the maintainer's newest build: Nova checks it for changes itself and installs a
+ *        download only when it is signed with the certificate whose SHA-256 is [signer] and newer than the one installed.
+ *        Offered whatever version the box has ({ update: { follow: true, url, signer, … } }).
  *   POST /api/admin/releases/retire { id }
  *
  * Supervisor and card images must be owner-signed .nova files: checked here against OWNER_PUB before they
@@ -36,6 +40,8 @@ export const TARGETS = ["supervisor", "card", "app", "app-icc", "app-icc-public"
 export const COMPANION_TARGETS = new Set(["coastplay-icc", "coastplay-box"]);
 /** An external file: the release row's r2_key starts with this, followed by the https link. */
 const EXT = "ext:";
+/** A followed link (r2_key "follow:<url>"; the sha256 column holds the signing certificate's SHA-256). */
+const FOLLOW = "follow:";
 type Target = (typeof TARGETS)[number];
 // .nova chip numbers (fw/lib/novaboot enum nb_target). The nRF9151 (SuperNova) has two firmware lines:
 // nrf-light and nrf-nova: the Nova firmware's Light build (Nova Light boards) and SuperNova build.
@@ -71,6 +77,10 @@ async function sha256(data: ArrayBuffer): Promise<string> {
 }
 
 function update(r: ReleaseRow) {
+  if (r.r2_key.startsWith(FOLLOW)) {
+    return { id: r.id, target: r.target, version: 0, label: r.label, size: 0, sha256: "", follow: true,
+      url: r.r2_key.slice(FOLLOW.length), signer: r.sha256 };
+  }
   return {
     id: r.id, target: r.target, version: r.version, label: r.label, size: r.size, sha256: r.sha256,
     url: r.r2_key.startsWith(EXT) ? r.r2_key.slice(EXT.length) : `/api/updates/file/${r.id}`,
@@ -87,8 +97,8 @@ export async function check(env: Env, url: URL): Promise<Response> {
   const beta = url.searchParams.get("channel") === "beta";
   if (!(TARGETS as readonly string[]).includes(target) || !Number.isFinite(have)) return json({ error: "target and have, please." }, 400);
   const r = await env.DB.prepare(
-    `SELECT * FROM releases WHERE target = ?1 AND retired = 0 AND version > ?2 AND (channel = 'stable' OR ?3)
-     ORDER BY version DESC LIMIT 1`,
+    `SELECT * FROM releases WHERE target = ?1 AND retired = 0 AND (version > ?2 OR r2_key LIKE 'follow:%')
+     AND (channel = 'stable' OR ?3) ORDER BY (r2_key LIKE 'follow:%') DESC, version DESC LIMIT 1`,
   ).bind(target, have, beta ? 1 : 0).first<ReleaseRow>();
   return json({ update: r ? update(r) : null }, 200, { "Cache-Control": "public, max-age=300" });
 }
@@ -118,6 +128,7 @@ export async function file(env: Env, req: Request, id: number): Promise<Response
   const r = await env.DB.prepare("SELECT * FROM releases WHERE id = ?1").bind(id).first<ReleaseRow>();
   if (!r) return json({ error: "Not found." }, 404);
   if (r.r2_key.startsWith(EXT)) return Response.redirect(r.r2_key.slice(EXT.length), 302);
+  if (r.r2_key.startsWith(FOLLOW)) return Response.redirect(r.r2_key.slice(FOLLOW.length), 302);
   if (!env.RELEASES) return json({ error: "Not found." }, 404);
   const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get("Range") ?? "");
   if (m) {
@@ -278,6 +289,10 @@ export function externalError(body: Record<string, unknown>): string | null {
   let u: URL;
   try { u = new URL(String(body.url ?? "")); } catch { return "Give the https link to the APK."; }
   if (u.protocol !== "https:" || u.username || u.password) return "The link must be plain https.";
+  if (body.follow === true) {
+    return /^[0-9a-f]{64}$/.test(String(body.signer ?? "").toLowerCase().replace(/:/g, ""))
+      ? null : "Give the SHA-256 of the maintainer's signing certificate (apksigner verify --print-certs).";
+  }
   const size = Number(body.size), version = Number(body.version);
   if (!Number.isInteger(version) || version <= 0) return "Give the app's versionCode.";
   if (!Number.isInteger(size) || size <= 0 || size > 2_000_000_000) return "Give the APK's size in bytes.";
@@ -289,6 +304,16 @@ async function registerExternal(env: Env, body: Record<string, unknown>, now: nu
   const err = externalError(body);
   if (err) return json({ error: err }, 400);
   const m = meta((k) => body[k]);
+  if (body.follow === true) {
+    // one followed link per target: it replaces the earlier ones
+    await env.DB.prepare("UPDATE releases SET retired = 1 WHERE target = ?1 AND r2_key LIKE 'follow:%'").bind(String(body.target)).run();
+    const r = await env.DB.prepare(
+      `INSERT INTO releases (target, version, label, channel, r2_key, size, sha256, notes, created_at)
+       VALUES (?1, 0, ?2, ?3, ?4, 0, ?5, ?6, ?7) RETURNING id`,
+    ).bind(String(body.target), m.label || "newest", m.channel, FOLLOW + new URL(String(body.url)).toString(),
+      String(body.signer).toLowerCase().replace(/:/g, ""), m.notes, now).first<{ id: number }>();
+    return json({ ok: true, id: r?.id, follow: true });
+  }
   const version = Number(body.version);
   const r = await env.DB.prepare(
     `INSERT INTO releases (target, version, label, channel, r2_key, size, sha256, notes, created_at)

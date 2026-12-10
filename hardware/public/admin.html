@@ -193,6 +193,8 @@
         <input class="input" id="rel-url" placeholder="Or a link to the APK on CoastPlay's own site (https), instead of a file" aria-label="External link" hidden>
         <input class="input" id="rel-size" placeholder="With a link: the APK's size in bytes" aria-label="Size in bytes" hidden>
         <input class="input" id="rel-sha" placeholder="With a link: the APK's SHA-256" aria-label="SHA-256" hidden>
+        <label class="small" id="rel-follow-row" hidden><input type="checkbox" id="rel-follow"> Follow this link: it always serves the newest build (no size or SHA-256; Nova checks the signing certificate instead)</label>
+        <input class="input" id="rel-signer" placeholder="Following: SHA-256 of the signing certificate (apksigner verify --print-certs)" aria-label="Signing certificate SHA-256" hidden>
         <input class="input" id="rel-version" placeholder="Version: app versionCode, or Android ro.build.date.utc (firmware: read from the file)" aria-label="Version">
         <input class="input" id="rel-label" maxlength="40" placeholder="Label shown to people (optional)" aria-label="Label">
         <select class="input" id="rel-channel" aria-label="Channel"><option value="stable">Stable: every box</option><option value="beta">Beta: boxes set to beta</option></select>

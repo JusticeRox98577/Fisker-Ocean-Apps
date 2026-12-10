@@ -147,6 +147,18 @@ describe("releases", () => {
     expect(((await (await call("/api/updates?target=coastplay-box&have=0")).json()) as any).update).toBeNull();
   });
 
+  it("follows a maintainer's link with a pinned signing certificate", async () => {
+    const cookie = await signIn();
+    const reg = (b: Record<string, unknown>) => call("/api/admin/releases/register", { method: "POST", cookie,
+      body: JSON.stringify(b), headers: { "Content-Type": "application/json" } });
+    const signer = "50ecacecef050e26cc036e31086bca5e9180c5495a2a95c803dc68b8ca6159c7";
+    expect((await reg({ target: "coastplay-box", follow: true, url: "https://example.org/CoastPlay.apk", signer: "no" })).status).toBe(400);
+    expect((await reg({ target: "coastplay-box", follow: true, url: "https://example.org/old.apk", signer })).status).toBe(200);
+    expect((await reg({ target: "coastplay-box", follow: true, url: "https://example.org/CoastPlay.apk", signer: signer.toUpperCase() })).status).toBe(200);
+    const u = ((await (await call("/api/updates?target=coastplay-box&have=999999999")).json()) as any).update;
+    expect([u.follow, u.url, u.signer, u.version]).toEqual([true, "https://example.org/CoastPlay.apk", signer, 0]);
+  });
+
   it("takes app-icc uploads with the release key, and nothing else", async () => {
     const key = "k".repeat(40);
     const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map((b) => b.toString(16).padStart(2, "0")).join("");
