@@ -1006,7 +1006,7 @@ $("rel-send").addEventListener("click", async () => {
   b.disabled = false;
   if (out.signedOut) return showSignIn();
   if (out.error) return say($("dash-status"), out.error, "error");
-  say($("dash-status"), `Published ${TARGET_NAME[target]} ${out.label || ""}.`, "ok");
+  say($("dash-status"), `Published ${TARGET_NAME[target]} ${out.label || ""}.${out.note ? " " + out.note : ""}`, out.note ? "error" : "ok");
   $("rel-file").value = "";
   for (const id of ["rel-url", "rel-size", "rel-sha", "rel-signer"]) $(id).value = "";
   loadReleases();

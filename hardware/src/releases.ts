@@ -200,7 +200,7 @@ export async function upload(env: Env, req: Request, now: number): Promise<Respo
     `INSERT INTO releases (target, version, label, channel, r2_key, size, sha256, notes, created_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id`,
   ).bind(target, version, m.label || String(version), m.channel, key, data.byteLength, sum, m.notes, now).first<{ id: number }>();
-  return json({ ok: true, id: r?.id, version, label: m.label || String(version) });
+  return json({ ok: true, id: r?.id, version, label: m.label || String(version), ...(await followNote(env, target)) });
 }
 
 /** Finds payload.bin and payload_properties.txt in an Android OTA zip in R2, with ranged reads. */
@@ -295,7 +295,7 @@ export function externalError(body: Record<string, unknown>): string | null {
   }
   const size = Number(body.size), version = Number(body.version);
   if (!Number.isInteger(version) || version <= 0) return "Give the app's versionCode.";
-  if (!Number.isInteger(size) || size <= 0 || size > 2_000_000_000) return "Give the APK's size in bytes.";
+  if (!Number.isInteger(size) || size <= 0 || size > 300 * 1024 * 1024) return "Give the APK's size in bytes (300 MB at most).";
   if (!/^[0-9a-f]{64}$/.test(String(body.sha256 ?? "").toLowerCase())) return "Give the APK's SHA-256 (64 hex digits): Nova checks it.";
   return null;
 }
@@ -320,7 +320,15 @@ async function registerExternal(env: Env, body: Record<string, unknown>, now: nu
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id`,
   ).bind(String(body.target), version, m.label || String(version), m.channel, EXT + new URL(String(body.url)).toString(),
     Number(body.size), String(body.sha256).toLowerCase(), m.notes, now).first<{ id: number }>();
-  return json({ ok: true, id: r?.id, version, label: m.label || String(version) });
+  return json({ ok: true, id: r?.id, version, label: m.label || String(version), ...(await followNote(env, String(body.target))) });
+}
+
+/** A live followed link is what boxes get for this target: say so when another release is published next to it. */
+async function followNote(env: Env, target: string): Promise<{ note?: string }> {
+  if (!COMPANION_TARGETS.has(target)) return {};
+  const f = await env.DB.prepare("SELECT id FROM releases WHERE target = ?1 AND retired = 0 AND r2_key LIKE 'follow:%' LIMIT 1")
+    .bind(target).first();
+  return f ? { note: "A followed link is live for this target, so boxes keep getting that one. Retire it to offer this release." } : {};
 }
 
 export async function retire(env: Env, body: Record<string, unknown>): Promise<Response> {
