@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { hex } from "../src/dev";
 import type { Env, MailService } from "../src/env";
 import worker from "../src/index";
-import { readOtaZip } from "../src/releases";
+import { novaManifest, readOtaZip } from "../src/releases";
 
 const ORIGIN = "https://hardware.oceanlive.org";
 const eddsa = twistedEdwards({ ...ed25519.CURVE, hash: (m: Uint8Array | string) => blake2b(m, { dkLen: 64 }) });
@@ -123,6 +123,12 @@ describe("releases", () => {
     const icc = ((await (await call("/api/updates?target=app-icc&have=1")).json()) as any).update;
     expect([icc.target, icc.version]).toEqual(["app-icc", 12]);
     expect(((await (await call("/api/updates?target=app-icc&have=12")).json()) as any).update).toBeNull();
+    // the manifest phone apps poll to carry Nova updates to cars without internet
+    const man = (await (await call("/api/updates/manifest?target=app-icc&channel=stable")).json()) as any;
+    expect([man.package, man.target, man.channel, man.versionCode, man.minSdk]).toEqual(["org.oceanlive.nova", "app-icc", "stable", 12, 26]);
+    expect(man.url).toMatch(/^https:\/\/hardware\.oceanlive\.org\/api\/updates\/file\/\d+$/);
+    expect(man.signer).toMatch(/^bdbb0240/);
+    expect((await call("/api/updates/manifest?target=coastplay-icc")).status).toBe(400);
     expect((await call("/api/admin/releases?target=app-icc&version=13", { method: "POST", body: new Uint8Array([1, 2, 3]), cookie })).status).toBe(400);
   });
 
@@ -186,5 +192,15 @@ describe("releases", () => {
     expect(res.status).toBe(200);
     const u = ((await (await call("/api/updates?target=android&have=1700000000")).json()) as any).update;
     expect(u.payload).toEqual({ offset: found.offset, size: 3000, headers: ["FILE_HASH=abc", "FILE_SIZE=3000", "METADATA_HASH=def", "METADATA_SIZE=10"] });
+  });
+});
+
+describe("novaManifest", () => {
+  const row = { id: 130, target: "app-icc-public", version: 10000036, label: "1.0.0 (build 36) Readable settings text", channel: "stable",
+    r2_key: "k", size: 8204966, sha256: "ab", payload_offset: null, payload_size: null, payload_props: null, notes: "", created_at: 5, retired: 0 };
+  it("splits the label and names the signer", () => {
+    const m = novaManifest(row, "beta", "https://hardware.oceanlive.org");
+    expect([m.versionName, m.build, m.notes, m.channel, m.url]).toEqual(["1.0.0", 36, "Readable settings text", "beta", "https://hardware.oceanlive.org/api/updates/file/130"]);
+    expect(m.signer).toBe("b291a3d8389cf9b05338a49ce4774bf80caf3141aa91cea52ec63038569c2cdd");
   });
 });

@@ -21,7 +21,7 @@
  * The research build on the owner's own Nova Light (research.ts): POST /api/box/research; /api/admin/research*.
  * Car probe reports from the Nova app (probe.ts): POST /api/box/probe; /api/admin/probe*.
  * The app library for the owner's head unit (apps.ts): GET /api/apps*; /api/admin/apps*.
- * Nova releases (releases.ts): GET /api/updates, /api/updates/file/<id>; /api/admin/releases*.
+ * Nova releases (releases.ts): GET /api/updates, /api/updates/manifest, /api/updates/file/<id>; /api/admin/releases*.
  * Developer access to Nova boxes (dev.ts): POST /api/dev/checkin from boxes, /api/admin/dev* for the owner.
  *
  * Pre-orders (preorders.ts): /api/preorder*, /api/reservation*; /api/admin/preorders*; /api/stripe/webhook
@@ -382,6 +382,9 @@ export default {
         case "/api/updates":
           if (req.method !== "GET" && req.method !== "HEAD") return wrongMethod("GET, HEAD");
           return await releases.check(env, url);
+        case "/api/updates/manifest":
+          if (req.method !== "GET" && req.method !== "HEAD") return wrongMethod("GET, HEAD");
+          return await releases.manifest(env, url);
         case "/api/dev/checkin": {
           // From the Nova app on a box with a developer certificate (no browser, no cookies).
           if (req.method !== "POST") return wrongMethod("POST");

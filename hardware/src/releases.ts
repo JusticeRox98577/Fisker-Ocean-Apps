@@ -103,6 +103,52 @@ export async function check(env: Env, url: URL): Promise<Response> {
   return json({ update: r ? update(r) : null }, 200, { "Cache-Control": "public, max-age=300" });
 }
 
+/**
+ * Nova's ICC builds, for phone apps that carry Nova updates to cars without internet (CoastPilot, CoastPlay).
+ * Each build is signed with its own key; Android only updates an app with the key it was installed with.
+ */
+export const NOVA_MANIFEST_TARGETS: Record<string, { signer: string; minSdk: number }> = {
+  // the owner's car (0.1.x, the owner test key, docs/keys.md in Oceanlive-nova)
+  "app-icc": { signer: "bdbb0240218880c56bf70897e4f9ffe1baf00bfd7d54ee373773d3a4224107e1", minSdk: 26 },
+  // everyone else (1.0.0, Ocean Live's release key)
+  "app-icc-public": { signer: "b291a3d8389cf9b05338a49ce4774bf80caf3141aa91cea52ec63038569c2cdd", minSdk: 26 },
+};
+
+/** Pure: the manifest for a Nova release row: "1.0.0 (build 36) What changed" -> versionName 1.0.0, build 36. */
+export function novaManifest(r: ReleaseRow, channel: string, origin: string) {
+  const t = NOVA_MANIFEST_TARGETS[r.target];
+  const m = /^(\d+\.\d+\.\d+)(?: \(build (\d+)\))?\s*(.*)$/s.exec(r.label ?? "");
+  return {
+    format: 1,
+    package: "org.oceanlive.nova",
+    target: r.target,
+    channel,
+    versionCode: r.version,
+    versionName: m ? m[1] : r.label,
+    build: m && m[2] ? Number(m[2]) : null,
+    url: `${origin}/api/updates/file/${r.id}`,
+    sha256: r.sha256,
+    size: r.size,
+    minSdk: t.minSdk,
+    signer: t.signer,
+    notes: (m ? m[3] : "") || r.notes || "",
+    published: r.created_at,
+  };
+}
+
+/** GET /api/updates/manifest?target=app-icc|app-icc-public&channel=stable|beta: the newest Nova build. */
+export async function manifest(env: Env, url: URL): Promise<Response> {
+  const target = url.searchParams.get("target") ?? "";
+  const channel = url.searchParams.get("channel") === "beta" ? "beta" : "stable";
+  if (!(target in NOVA_MANIFEST_TARGETS)) return json({ error: "target is app-icc or app-icc-public." }, 400);
+  const r = await env.DB.prepare(
+    `SELECT * FROM releases WHERE target = ?1 AND retired = 0 AND r2_key NOT LIKE 'follow:%'
+     AND (channel = 'stable' OR ?2) ORDER BY version DESC LIMIT 1`,
+  ).bind(target, channel === "beta" ? 1 : 0).first<ReleaseRow>();
+  if (!r) return json({ error: "No release yet." }, 404);
+  return json(novaManifest(r, channel, url.origin), 200, { "Cache-Control": "public, max-age=300" });
+}
+
 const APP_TARGETS = new Set(["app", "app-icc", "app-icc-public", ...COMPANION_TARGETS]);
 
 /**
