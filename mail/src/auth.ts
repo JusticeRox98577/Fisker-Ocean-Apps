@@ -5,12 +5,15 @@
  */
 import { type Env, type Session, num } from "./env";
 import { bump, clear, current } from "./limits";
+import { ipNetwork } from "./list";
 import { canonicalAddress, fail, getCookie, json, randomToken, sha256, sha256hex } from "./util";
 
 export const COOKIE = "__Host-olmail";
 const SESSION_MS = 30 * 24 * 3600 * 1000;
 const IP_WINDOW_MS = 15 * 60 * 1000;
 const DAY_MS = 24 * 3600 * 1000;
+/** A network that signed in successfully is trusted this long: the daily pause does not apply to it. */
+const TRUSTED_MS = 30 * DAY_MS;
 
 export async function pinMatches(env: Env, pin: unknown): Promise<boolean> {
   const expected = env.MAIL_PIN;
@@ -65,15 +68,19 @@ export async function login(req: Request, env: Env, now = Date.now()): Promise<R
   } catch {
     return fail(400, "Send the address and PIN.");
   }
-  const ip = req.headers.get("CF-Connecting-IP") ?? "unknown";
-  const ipKey = `loginfail:ip:${ip}`;
+  // IPv6 counted per /64, so rotating addresses inside one network share the limit
+  const net = ipNetwork(req.headers.get("CF-Connecting-IP") ?? "unknown");
+  const ipKey = `loginfail:ip:${net}`;
+  const okKey = `loginok:net:${net}`;
   const dayKey = "loginfail:all";
   const perIp = num(env.LOGIN_FAILS_PER_IP, 5);
   const perDay = num(env.LOGIN_FAILS_PER_DAY, 50);
   if ((await current(env.DB, ipKey, now)) >= perIp) {
     return fail(429, "Too many wrong tries from this network. Wait 15 minutes and try again.");
   }
-  if ((await current(env.DB, dayKey, now)) >= perDay) {
+  // The daily pause stops guessing from everywhere, but never locks out a network that has signed in before
+  // (the owner's own), so strangers can't keep the owner out by spending the day's wrong tries.
+  if ((await current(env.DB, dayKey, now)) >= perDay && (await current(env.DB, okKey, now)) === 0) {
     return fail(429, "Sign-in is paused for today after too many wrong tries. Try again tomorrow (UTC).");
   }
 
@@ -90,6 +97,8 @@ export async function login(req: Request, env: Env, now = Date.now()): Promise<R
     return fail(401, "That address and PIN don't match. Check both and try again.");
   }
   await clear(env.DB, ipKey);
+  await clear(env.DB, okKey);
+  await bump(env.DB, okKey, TRUSTED_MS, now);
 
   const token = randomToken(32);
   const csrf = randomToken(24);

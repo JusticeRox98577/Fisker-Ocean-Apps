@@ -60,6 +60,20 @@ describe("sign-in", () => {
     expect((await login("justice@oceanlive.org", PIN, "192.0.2.78")).status).toBe(200);
   });
 
+  it("counts IPv6 per /64, so rotating addresses share one limit", async () => {
+    for (let i = 0; i < 5; i++) expect((await login("justice@oceanlive.org", `bad${i}`, `2001:db8:7:1::${i + 1}`)).status).toBe(401);
+    expect((await login("justice@oceanlive.org", PIN, "2001:db8:7:1::99")).status).toBe(429);
+  });
+
+  it("the daily pause stops strangers but not a network that signed in before", async () => {
+    expect((await login("justice@oceanlive.org", PIN, "198.51.100.200")).status).toBe(200);   // the owner's network
+    await env.DB.prepare("INSERT OR REPLACE INTO counters (key, count, reset_at) VALUES ('loginfail:all', 999, ?1)")
+      .bind(Date.now() + 3_600_000).run();
+    expect((await login("justice@oceanlive.org", PIN, "198.51.100.201")).status).toBe(429);   // a new network: paused
+    expect((await login("justice@oceanlive.org", PIN, "198.51.100.200")).status).toBe(200);   // the owner: still signs in
+    await env.DB.prepare("DELETE FROM counters WHERE key = 'loginfail:all'").run();
+  });
+
   it("stores only a hash of the session token", async () => {
     const { cookie } = await signedIn();
     const token = cookie.split("=")[1];
