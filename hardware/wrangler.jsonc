@@ -73,11 +73,11 @@
     // Off until the self-hosted Valhalla (hardware/valhalla) is up: then set "true" here AND the secret
     // MAPS_ACCOUNTS (wrangler secret put MAPS_ACCOUNTS: the cars' Ocean Live account ids, comma-separated).
     // It only answers on SITE_URL's host, never on workers.dev. Needs Workers Paid (subrequests, D1 writes).
-    "MAPS": "false",
+    "MAPS": "true",
     // Valhalla. Change it HERE (a plain var: every deploy sets it from this file, so don't make it a secret) to our
     // own server, e.g. "https://routing.oceanlive.org", and set the secret ROUTING_KEY (sent as X-Routing-Key;
     // never to the public FOSSGIS host below). The public FOSSGIS server allows 1 request/s (the gateway keeps to it).
-    "ROUTING_URL": "https://valhalla1.openstreetmap.de",
+    "ROUTING_URL": "https://routing.oceanlive.org",
     // Nominatim search: 1 request/s on the public server (kept), results cached for 7 days.
     "GEOCODE_URL": "https://nominatim.openstreetmap.org",
     // Overpass servers for chargers along a route, tried in order.

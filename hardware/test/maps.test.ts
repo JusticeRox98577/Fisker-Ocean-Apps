@@ -42,6 +42,8 @@ const testEnv = (extra: Partial<Env> = {}): Env => ({
   MAPS: "true",
   MAPS_ACCOUNTS: "*",
   ACCOUNTS: accounts,
+  // the tests mock the public server; production points ROUTING_URL at our own (wrangler.jsonc)
+  ROUTING_URL: "https://valhalla1.openstreetmap.de",
   ROUTING_MIN_INTERVAL_MS: "0",
   GEOCODE_MIN_INTERVAL_MS: "0",
   OVERPASS_MIN_INTERVAL_MS: "0",
@@ -288,10 +290,12 @@ describe("car auth", () => {
     expect((await call("/api/maps/weather?lat=11.1&lon=11.1", { token })).status).toBe(200);
   });
 
-  it("is off unless MAPS is \"true\" (the shipped default is off)", async () => {
+  it("is off unless MAPS is \"true\"", async () => {
     expect((await call("/api/maps/weather?lat=1&lon=1", { env: { MAPS: "false" } })).status).toBe(404);
     expect((await call("/api/maps/weather?lat=1&lon=1", { env: { MAPS: undefined } })).status).toBe(404);
-    expect((env as unknown as Env).MAPS).toBe("false");
+    // the shipped config turns maps on (our own routing server is live), with routing on our own host
+    expect((env as unknown as Env).MAPS).toBe("true");
+    expect((env as unknown as Env).ROUTING_URL).toBe("https://routing.oceanlive.org");
   });
 
   it("answers only on SITE_URL's host (not workers.dev, where the edge cache stores nothing)", async () => {
