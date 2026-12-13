@@ -44,6 +44,12 @@ database_name = "ocean-live-ask-log"
 database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 migrations_dir = "migrations"
 
+# Workers AI: speech-to-text for Nova's copilot (POST /copilot/stt, src/stt.ts, Whisper large v3 turbo).
+# Workers AI has no local simulator: `wrangler dev` always uses the real one (and is billed); tests mock it.
+[ai]
+binding = "AI"
+remote = true
+
 # Every day at 03:17 UTC: delete log entries older than LOG_RETENTION_DAYS.
 [triggers]
 crons = ["17 3 * * *"]
@@ -131,6 +137,17 @@ COPILOT_DAILY_CENTS = "50"
 COPILOT_QUESTION_MAX_CENTS = "15"
 # Tool rounds per question (1 to 10); the last one answers without tools.
 COPILOT_MAX_ROUNDS = "6"
+# Nova's speech-to-text (POST /copilot/stt, src/stt.ts): the car sends a WAV of what the driver said (16 kHz mono
+# PCM16, at most 30 s) and gets the text back, transcribed by Workers AI (the [ai] binding above, Whisper large v3
+# turbo). "true" turns it on; COPILOT must be on too. Same accounts as the copilot (COPILOT_ACCOUNTS applies). The
+# audio and the text are never stored or logged. Limits are counted in D1 (copilot_counters).
+COPILOT_STT = "true"
+# Speech-to-text requests per account per day (UTC).
+COPILOT_STT_DAILY = "100"
+# Speech-to-text requests per network per day, across accounts.
+COPILOT_STT_IP_DAILY = "400"
+# Minutes of audio per calendar month (UTC), across accounts. Then 503 stt_unavailable until the next month.
+COPILOT_STT_MONTHLY_MINUTES = "600"
 
 # Secrets, set with `npx wrangler secret put <NAME>`, never written here:
 #   ANTHROPIC_API_KEY  your Anthropic API key

@@ -15,6 +15,9 @@ export default defineConfig(async () => {
       },
       cloudflareTest({
         wrangler: { configPath: "./wrangler.toml" },
+        // The Workers AI binding (speech-to-text, stt.ts) has no local simulator and would need a Cloudflare login;
+        // the tests replace env.AI with a mock instead.
+        remoteBindings: false,
         miniflare: {
           bindings: { TEST_MIGRATIONS: migrations, EMAIL_FROM: "Ocean Live <login@oceanlive.org>" },
         },

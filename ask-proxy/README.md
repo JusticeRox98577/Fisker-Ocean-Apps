@@ -111,6 +111,38 @@ can't act with it. The page has a strict Content Security Policy: same-origin on
 what Google's sign-in button needs when Google is on. Bearer tokens are not accepted on this host,
 and the cookie is not accepted on the API host.
 
+## Nova's speech-to-text
+
+Nova's voice copilot can have the server turn the driver's words into text: `POST /copilot/stt`
+([`src/stt.ts`](src/stt.ts)). Nova records the question, trims the silence before and after it and
+sends the recording; the text comes back and goes to `POST /copilot` as the question.
+
+* **Request:** `Authorization: Bearer <session token>` (the same Ocean Live session as `/copilot`),
+  `Content-Type: audio/wav`, `X-Nova-Version`, `Accept-Language` (e.g. `en-US`). The body is a WAV
+  file: 16 kHz, mono, 16-bit PCM, at most 30 s (about 1 MB). Query: `?lang=en` (2 letters, optional;
+  without it the first `Accept-Language` tag is used, else Whisper detects the language; `iw`, `in`
+  and `ji` are read as `he`, `id` and `yi`, and a code Whisper doesn't support is ignored) and
+  `&device=<AppLibrary id>` (accepted, not used or logged).
+* **Answer:** `200 {"text": "...", "ms": <server time in ms>}`; `text` is `""` when nothing was said.
+  Errors: `400 bad_audio` (not a WAV of that kind), `401 signin_required`, `404` while off,
+  `413 too_long` (over 30 s or about 1 MB), `429 rate_limited {reason}` (`daily_limit`, `network`,
+  `not_enabled`, `blocked`), `502`/`503 stt_unavailable {reason}` (`upstream`, `timeout`, `budget`,
+  `not_configured`).
+* **Transcription:** Cloudflare Workers AI, `@cf/openai/whisper-large-v3-turbo`, through the `[ai]`
+  binding `AI` in `wrangler.toml`, with voice activity detection on. The WAV header and size are
+  checked first, so the model is only called for real 16 kHz mono speech.
+* **Who and how much:** the copilot's rules (signed-in accounts, the `COPILOT_ACCOUNTS` allow-list,
+  an admin limit of 0 blocks it, `COPILOT` must be on too), plus its own limits counted in D1
+  (`copilot_counters`): `COPILOT_STT_DAILY` requests per account per day (100),
+  `COPILOT_STT_IP_DAILY` per network per day (400) and `COPILOT_STT_MONTHLY_MINUTES` of audio per
+  month across accounts (600, a hard cap). A refused request, or one whose model call failed outright,
+  gives its seconds back; after a timeout or a malformed reply they stay counted (the model ran and is billed).
+* **Privacy:** the audio and the text are never stored or logged. Each request writes one log line
+  (Workers Logs) with the account ID, the audio's length, the server's time and the status.
+* **Off by default:** `COPILOT_STT = "false"` in `wrangler.toml`. Set it to `"true"` and deploy to
+  turn it on. Tests mock Workers AI (`remoteBindings: false` in `vitest.config.ts`), so they need no
+  Cloudflare login; `wrangler dev` always uses the real Workers AI and is billed for it.
+
 ## Endpoints
 
 | Method and path | What it does |
@@ -118,6 +150,7 @@ and the cookie is not accepted on the API host.
 | `POST /ask` | Ask a question (apps) |
 | `POST /ask/report` | Report an answer: `{questionId, reason, note?}` (apps) |
 | `POST /copilot` | Nova's voice copilot: one call to Claude per request, tools run on the car, signed conversation state. Signed-in accounts only; off unless `COPILOT = "true"` and the secret `COPILOT_STATE_KEY` is set |
+| `POST /copilot/stt` | Nova's speech-to-text: a 16 kHz mono PCM16 WAV (at most 30 s) in, `{text, ms}` out (Workers AI Whisper). Signed-in accounts only; off unless `COPILOT_STT = "true"` (and `COPILOT`) |
 | `GET /health` | `{"ok":true,"service":"api","time":...}`, no auth, never cached. Used by the status page |
 | `GET /auth/config` | Which sign-in methods are set up |
 | `POST /auth/email/start`, `POST /auth/email/verify` | Email a 6-digit code, then sign in with it |
@@ -132,6 +165,7 @@ and the cookie is not accepted on the API host.
 
 * [`src/index.ts`](src/index.ts): routing by host, `/ask`, `/health`, the daily cleanup.
 * [`src/copilot.ts`](src/copilot.ts): `POST /copilot` (Nova's "Hey Nova" copilot): tools, system prompt, state, limits, log (`copilot_log`).
+* [`src/stt.ts`](src/stt.ts): `POST /copilot/stt` (Nova's speech-to-text): WAV check, limits, Workers AI Whisper.
 * [`src/auth.ts`](src/auth.ts): sign-in, sessions (bearer and cookie) and the account endpoints.
 * [`src/email.ts`](src/email.ts): the sign-in code email.
 * [`src/reports.ts`](src/reports.ts): reporting an answer.

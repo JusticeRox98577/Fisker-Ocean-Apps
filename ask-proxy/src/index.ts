@@ -37,8 +37,9 @@ import { commitSuggestions, isPublicKnowledgePath, notesBlock, publicKnowledge, 
 import { handleReport, type ReportsEnv } from "./reports";
 import { accountRoadmap, isAccountRoadmapPath, isPublicRoadmapPath, publicRoadmap } from "./roadmap";
 import { handleRewards, type RewardsEnv } from "./rewards";
+import { handleStt, type SttEnv } from "./stt";
 
-export interface Env extends RewardsEnv, ReportsEnv, AdminEnv, GithubEnv, CopilotEnv {
+export interface Env extends RewardsEnv, ReportsEnv, AdminEnv, GithubEnv, CopilotEnv, SttEnv {
   ANTHROPIC_API_KEY: string;
   /** "false" turns the web search and web fetch tools off. Default on (for signed-in accounts only). */
   WEB_TOOLS?: string;
@@ -237,6 +238,8 @@ export default {
     if (url.pathname === "/ask/report") return handleReport(request, env);
     // Nova's voice copilot (copilot.ts): accounts only, off unless COPILOT is "true".
     if (url.pathname === "/copilot") return handleCopilot(request, env, ctx);
+    // Its speech-to-text (stt.ts): accounts only, off unless COPILOT_STT and COPILOT are "true".
+    if (url.pathname === "/copilot/stt") return handleStt(request, env, ctx);
     if (url.pathname !== "/ask") return json({ error: "not_found" }, 404);
     if (request.method !== "POST") return json({ error: "method" }, 405);
     // For the question's time limits (TOOLS_DEADLINE_MS, LAST_CALL_DEADLINE_MS), from when it arrived.
