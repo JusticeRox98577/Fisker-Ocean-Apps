@@ -143,6 +143,39 @@ sends the recording; the text comes back and goes to `POST /copilot` as the ques
   turn it on. Tests mock Workers AI (`remoteBindings: false` in `vitest.config.ts`), so they need no
   Cloudflare login; `wrangler dev` always uses the real Workers AI and is billed for it.
 
+## Nova's natural voice
+
+Nova can speak its replies with a natural voice made on the server: `POST /copilot/tts`
+([`src/tts.ts`](src/tts.ts)). Nova sends the short reply it is about to say (a command
+confirmation, a copilot answer, a navigation prompt) and plays the MP3 that comes back. Offline,
+or when the server says no, Nova speaks with its offline voice instead.
+
+* **Request:** `Authorization: Bearer <session token>` (the same Ocean Live session as `/copilot`),
+  `Content-Type: application/json`, body `{"text": "...", "voice": "luna"}`. `text` is at most 600
+  characters; `voice` is optional, one of `luna` (default), `asteria`, `athena`, `hera`, `orion`,
+  `apollo`, `arcas`, `zeus`; `cache` is optional (see Cache).
+* **Answer:** `200 audio/mpeg` (an MP3; Android 8.1's MediaPlayer plays it), header
+  `X-Tts-Cache: hit|miss`. Errors: `400 bad_request|bad_text|bad_voice`, `401 signin_required`,
+  `404` while off, `413 too_long`, `429 rate_limited {reason}` (`daily_limit`, `network`,
+  `not_enabled`, `blocked`), `502`/`503 tts_unavailable {reason}` (`upstream`, `timeout`, `budget`,
+  `counters`, `not_configured`).
+* **Speech:** Cloudflare Workers AI, `@cf/deepgram/aura-2-en` (MP3), through the `[ai]` binding.
+* **Cache:** the same voice and text give the same audio, so a short reply's clip (80 characters
+  or fewer) is kept in the Workers Cache API for 30 days under the SHA-256 of model, voice and
+  text. Common replies ("Okay.", "Opening Media.") are made once. Longer texts (copilot answers)
+  are not kept, unless the request sends `"cache": true`; `"cache": false` keeps nothing.
+* **Who and how much:** the copilot's rules (signed-in accounts, `COPILOT_ACCOUNTS`, an admin limit
+  of 0 blocks it, `COPILOT` must be on too), plus its own limits in D1 (`copilot_counters`):
+  `COPILOT_TTS_DAILY` requests per account per day (500, cache hits included),
+  `COPILOT_TTS_IP_DAILY` per network per day (2000) and `COPILOT_TTS_MONTHLY_CHARS` characters sent
+  to the model per month across accounts (300000, a hard cap; cache hits don't count). A refused
+  request or a failed call gives its characters back; after a timeout they stay counted.
+* **Privacy:** the text is never stored or logged; only the audio of short replies sits in the
+  cache, under a hash.
+  Each request writes one log line with the account ID, the text's length, cache hit or miss, the
+  server's time and the status.
+* **On:** `COPILOT_TTS = "true"` in `wrangler.toml`. Tests mock Workers AI.
+
 ## Endpoints
 
 | Method and path | What it does |
@@ -151,6 +184,7 @@ sends the recording; the text comes back and goes to `POST /copilot` as the ques
 | `POST /ask/report` | Report an answer: `{questionId, reason, note?}` (apps) |
 | `POST /copilot` | Nova's voice copilot: one call to Claude per request, tools run on the car, signed conversation state. Signed-in accounts only; off unless `COPILOT = "true"` and the secret `COPILOT_STATE_KEY` is set |
 | `POST /copilot/stt` | Nova's speech-to-text: a 16 kHz mono PCM16 WAV (at most 30 s) in, `{text, ms}` out (Workers AI Whisper). Signed-in accounts only; off unless `COPILOT_STT = "true"` (and `COPILOT`) |
+| `POST /copilot/tts` | Nova's natural voice: `{text, voice?}` (at most 600 characters) in, an MP3 out (Workers AI Deepgram Aura 2; short replies cached 30 days). Signed-in accounts only; off unless `COPILOT_TTS = "true"` (and `COPILOT`) |
 | `GET /health` | `{"ok":true,"service":"api","time":...}`, no auth, never cached. Used by the status page |
 | `GET /auth/config` | Which sign-in methods are set up |
 | `POST /auth/email/start`, `POST /auth/email/verify` | Email a 6-digit code, then sign in with it |
@@ -166,6 +200,7 @@ sends the recording; the text comes back and goes to `POST /copilot` as the ques
 * [`src/index.ts`](src/index.ts): routing by host, `/ask`, `/health`, the daily cleanup.
 * [`src/copilot.ts`](src/copilot.ts): `POST /copilot` (Nova's "Hey Nova" copilot): tools, system prompt, state, limits, log (`copilot_log`).
 * [`src/stt.ts`](src/stt.ts): `POST /copilot/stt` (Nova's speech-to-text): WAV check, limits, Workers AI Whisper.
+* [`src/tts.ts`](src/tts.ts): `POST /copilot/tts` (Nova's natural voice): limits, cache, Workers AI Aura 2.
 * [`src/auth.ts`](src/auth.ts): sign-in, sessions (bearer and cookie) and the account endpoints.
 * [`src/email.ts`](src/email.ts): the sign-in code email.
 * [`src/reports.ts`](src/reports.ts): reporting an answer.

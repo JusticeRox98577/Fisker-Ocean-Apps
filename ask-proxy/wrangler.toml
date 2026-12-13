@@ -44,7 +44,8 @@ database_name = "ocean-live-ask-log"
 database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 migrations_dir = "migrations"
 
-# Workers AI: speech-to-text for Nova's copilot (POST /copilot/stt, src/stt.ts, Whisper large v3 turbo).
+# Workers AI: speech-to-text for Nova's copilot (POST /copilot/stt, src/stt.ts, Whisper large v3 turbo) and Nova's
+# natural voice (POST /copilot/tts, src/tts.ts, Deepgram Aura 2).
 # Workers AI has no local simulator: `wrangler dev` always uses the real one (and is billed); tests mock it.
 [ai]
 binding = "AI"
@@ -148,6 +149,18 @@ COPILOT_STT_DAILY = "100"
 COPILOT_STT_IP_DAILY = "400"
 # Minutes of audio per calendar month (UTC), across accounts. Then 503 stt_unavailable until the next month.
 COPILOT_STT_MONTHLY_MINUTES = "600"
+# Nova's natural voice (POST /copilot/tts, src/tts.ts): the car sends the short reply it is about to say (at most 600
+# characters) and gets an MP3 back, spoken by Workers AI (the [ai] binding above, Deepgram Aura 2, a few English
+# voices). "true" turns it on; COPILOT must be on too. Same accounts as the copilot. The text is never stored or
+# logged; the audio is cached for 30 days under a hash of voice and text, so common replies cost nothing again.
+COPILOT_TTS = "true"
+# Speech requests per account per day (UTC), cache hits included.
+COPILOT_TTS_DAILY = "500"
+# Speech requests per network per day, across accounts.
+COPILOT_TTS_IP_DAILY = "2000"
+# Characters sent to the model per calendar month (UTC), across accounts (cache hits don't count). Then 503
+# tts_unavailable until the next month and Nova uses its offline voice.
+COPILOT_TTS_MONTHLY_CHARS = "300000"
 
 # Secrets, set with `npx wrangler secret put <NAME>`, never written here:
 #   ANTHROPIC_API_KEY  your Anthropic API key
