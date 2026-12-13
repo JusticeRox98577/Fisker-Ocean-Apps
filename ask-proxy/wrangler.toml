@@ -113,7 +113,7 @@ ADMIN_WRITE_LIMIT = "100"
 # Nova's voice copilot (POST /copilot, src/copilot.ts). "true" turns it on; it also needs the secret
 # COPILOT_STATE_KEY. Signed-in accounts only; free for the owner. Its cost counts toward COPILOT_MONTHLY_CAP_USD,
 # not MONTHLY_CAP_USD, so the copilot can't use up "Any questions?". Limits are counted in D1 (copilot_counters).
-COPILOT = "false"
+COPILOT = "true"
 # Copilot cost per calendar month (UTC), in US dollars, across all accounts. Then 503 until the next month.
 COPILOT_MONTHLY_CAP_USD = "5"
 # COPILOT_ACCOUNTS (optional, set as a secret, not here): only these account IDs (comma-separated) may use the
