@@ -631,7 +631,7 @@ ${docHero("Help", "Using Ocean Live", "Getting connected, what each tab does, th
     </ul>
 
     <div class="callout">
-      <p>More on the site: <a href="/glossary">Glossary of readings</a> · <a href="/codes">Fault codes</a> and <a href="/modules">the modules the app scans</a> · <a href="/community">Community notes from owners</a> · <a href="/calculators">Charging and 12V calculators</a> · <a href="/releases">Releases</a> · <a href="/site-index">All pages</a>.</p>
+      <p>More on the site: <a href="/glossary">Glossary of readings</a> · <a href="/codes">Fault codes</a> and <a href="/modules">the modules the app scans</a> · <a href="/community">Community notes from owners</a> · <a href="/calculators">Charging and 12V calculators</a> · <a href="/releases">Releases</a> · <a href="/nova-guide">Nova user guide</a> · <a href="/site-index">All pages</a>.</p>
     </div>
 
     <h2 id="need">What you need</h2>

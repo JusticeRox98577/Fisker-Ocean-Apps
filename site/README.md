@@ -32,6 +32,8 @@ downloads from Cloudflare R2, so the pages only ever talk to oceanlive.org.
 | `/about`, `/press` | Who makes Ocean Live, and the press kit |
 | `/inside` | Inside SuperNova: the Nova boards in 3D with their real parts (`js/inside.js`, `inside.css`, `models/nova-core.glb`, `models/video-card.glb`, `img/inside/`; built by `docs/inside` in the Oceanlive-nova repo) |
 | `/launcher` | SuperNova launcher demo: the home screen prototype with sample data, upright or sideways. A page of its own that does not load `styles.css` (`launcher.css`, `js/launcher.js`) |
+| `/nova-launcher` | The Nova launcher download for AI boxes and Pulse units (`js/nova-launcher.js`) |
+| `/nova-guide` | The Nova user guide: install, every tab, voice commands, settings and troubleshooting |
 | `/site-index` | Every page, grouped |
 
 The fault code, module and glossary pages are made only from the public owner guide
