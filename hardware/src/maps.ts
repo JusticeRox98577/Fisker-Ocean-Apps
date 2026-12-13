@@ -12,7 +12,9 @@
  *   GET  /api/maps/reverse         ?lat=&lon=&lang=                      address of a point (Nominatim)
  *   POST /api/maps/chargers-along  { polyline (precision 6), corridor_km?:0.5..25 (5), min_kw? }   (Overpass)
  *   GET  /api/maps/weather         ?lat=&lon=&units=metric|imperial      now + next 12 hours (Open-Meteo)
- *   GET  /api/maps/tiles           the vector style for the map (public, no sign-in; see "Tiles" below)
+ *   GET  /api/maps/tiles           the map style list, Ocean Live's own style first (public, no sign-in; "Tiles" below)
+ *   GET  /api/maps/tiles/v1/{z}/{x}/{y}.mvt, /api/maps/tiles/v1.json, /api/maps/styles/oceanlive-dark.json
+ *                                  our own vector tiles, TileJSON and map style (public; maptiles.ts, mapstyle.ts)
  *
  * Only on SITE_URL's host: the same paths on workers.dev (where the edge cache stores nothing) or preorder.* are 404.
  * Off unless MAPS is "true" (404 like any unknown path).
@@ -61,7 +63,10 @@
  *             secret OPEN_METEO_KEY (the paid API, customer-api.open-meteo.com, is then the default).
  *   Elevation MAPS_ELEVATION: "open-meteo" (default; 100 points per call, a route samples about every km, at most
  *             400 points), "valhalla" (our own server's /height, needs BUILD_ELEVATION in the kit) or "false".
- *   Tiles     TILES_URL (default OpenFreeMap). Its terms forbid collecting data in automated ways, so this server does
+ *   Own tiles {ROUTING_URL}/tiles/na.pmtiles on our routing server (hardware/valhalla/tiles.sh): North America from
+ *             Protomaps' OpenStreetMap build, read with Range requests and cached at the edge (maptiles.ts). The style
+ *             list puts the Ocean Live style first while it answers (OWN_TILES "auto"; "true" / "false" to force).
+ *   Tiles     TILES_URL (default OpenFreeMap), the fallback. Its terms forbid collecting data in automated ways, so this server does
  *             not proxy tiles: /api/maps/tiles returns the style URLs, which the car loads straight from OpenFreeMap's
  *             CDN (no key, no limit for normal map use). Offline downloads: at most 3000 tiles / 50 MB each, at most 4
  *             parallel requests, started by the user, with Nova's own User-Agent. Only for a self-hosted TILES_URL can
@@ -86,6 +91,8 @@
  * Map data © OpenStreetMap contributors (ODbL); every answer carries the attribution for Nova to show.
  */
 import { bump, bumpCapped, json, sha256 } from "./util";
+import { ARCHIVE_PATH, ArchiveError, TILE_CLIENT_TTL, archiveHeader, parseTilePath, readTile, tileJson, type ArchiveDeps } from "./maptiles";
+import { STYLE_NAMES, TILES_ATTRIBUTION, oceanLiveStyle, type StyleName } from "./mapstyle";
 
 export interface MapsEnv {
   /** "true" turns /api/maps/* on. Anything else: 404. */
@@ -112,6 +119,8 @@ export interface MapsEnv {
   /** "open-meteo" (default), "valhalla" (ROUTING_URL's /height) or "false". */
   MAPS_ELEVATION?: string;
   TILES_URL?: string;
+  /** Our own tiles from ROUTING_URL's /tiles/na.pmtiles: "auto" (default: first while they answer), "true", "false". */
+  OWN_TILES?: string;
   /** "true": proxy /api/maps/tiles/<path> to TILES_URL. Only for a self-hosted tile server (see above). */
   TILES_PROXY?: string;
   /** "false": no speed limits in routes (saves the /trace_attributes calls). */
@@ -1431,16 +1440,127 @@ async function weather(env: Env, ctx: ExecutionContext, p: LatLon, units: "metri
 
 // ── Tiles ────────────────────────────────────────────────────────
 
-function tilesInfo(env: Env) {
-  const root = base(env.TILES_URL, DEFAULTS.TILES_URL);
+const OFM_ATTRIBUTION = `<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>`;
+
+/** Where our own tile archive is, or null (OWN_TILES "false", or routing on the public FOSSGIS host). */
+function ownArchive(env: Env, ctx: ExecutionContext): ArchiveDeps | null {
+  if ((env.OWN_TILES ?? "auto") === "false") return null;
+  const root = base(env.ROUTING_URL, DEFAULTS.ROUTING_URL);
+  if (!hostOf(root) || hostOf(root) === PUBLIC_ROUTING_HOST) return null;
+  const { "Content-Type": _drop, ...key } = routingHeaders(env, root);
   return {
-    style_url: `${root}/styles/liberty`,
-    styles: { liberty: `${root}/styles/liberty`, bright: `${root}/styles/bright`, positron: `${root}/styles/positron` },
-    // OpenFreeMap's terms don't allow re-serving its data, so the car loads tiles straight from its CDN.
-    direct: true,
-    attribution: `<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>`,
-    offline: { max_tiles: 3000, max_mb: 50, max_parallel: 4, user_started: true, user_agent: USER_AGENT },
+    url: `${root}${ARCHIVE_PATH}`,
+    headers: { "User-Agent": USER_AGENT, ...key },
+    cacheKey: (k) => cacheUrl(env, k),
+    ctx,
   };
+}
+
+/** "auto": our style goes first only while the archive answers (checked at most once a minute while it doesn't). */
+async function ownTilesUp(env: Env, d: ArchiveDeps | null): Promise<boolean> {
+  if (!d) return false;
+  if (env.OWN_TILES === "true") return true;
+  return (await archiveHeader({ ...d, timeoutMs: 3000 })) !== null;
+}
+
+const siteRoot = (env: Env) => base(env.SITE_URL, "https://hardware.oceanlive.org");
+const styleUrl = (env: Env, name: StyleName) => `${siteRoot(env)}/api/maps/styles/${name}.json`;
+
+/**
+ * Where our archive has tiles (tiles-region.geojson): Canada, the USA (with Alaska and Hawaii), Puerto Rico, Mexico.
+ * Elsewhere our map would be empty above the lowest zooms (tiles are 204), so cars there keep OpenFreeMap's worldwide
+ * map. Unknown country (no cf, e.g. local tests) counts as inside.
+ */
+const OWN_TILES_COUNTRIES = new Set(["CA", "US", "MX", "PR"]);
+const inOwnRegion = (req: Request) => {
+  const c = (req as Request & { cf?: { country?: unknown } }).cf?.country;
+  return typeof c !== "string" || OWN_TILES_COUNTRIES.has(c.toUpperCase());
+};
+
+async function tilesInfo(req: Request, env: Env, ctx: ExecutionContext): Promise<{ data: Record<string, unknown>; ttl: number }> {
+  const root = base(env.TILES_URL, DEFAULTS.TILES_URL);
+  const ofm = { liberty: `${root}/styles/liberty`, bright: `${root}/styles/bright`, positron: `${root}/styles/positron` };
+  const offline = { max_tiles: 3000, max_mb: 50, max_parallel: 4, user_started: true, user_agent: USER_AGENT };
+  const d = ownArchive(env, ctx);
+  const here = inOwnRegion(req);
+  if (here && (await ownTilesUp(env, d))) {
+    const dark = styleUrl(env, "oceanlive-dark");
+    return {
+      ttl: 3600,
+      data: {
+        // Ocean Live's own style and tiles, named by their own keys: Nova from this version on picks
+        // "oceanlive-dark" first. style_url and the OpenFreeMap keys stay as they were, so Nova builds from before
+        // (OpenFreeMap credit line, no fallback) keep loading OpenFreeMap.
+        style_url: ofm.liberty,
+        styles: { "oceanlive-dark": dark, "oceanlive-light": styleUrl(env, "oceanlive-light"), ...ofm },
+        // OpenFreeMap stays as the fallback (loaded straight from its CDN, never through this server).
+        fallback_style_url: ofm.liberty,
+        own_tiles: { tilejson: `${siteRoot(env)}/api/maps/tiles/v1.json`, tiles: `${siteRoot(env)}/api/maps/tiles/v1/{z}/{x}/{y}.mvt`, maxzoom: 15 },
+        direct: false,
+        attribution: TILES_ATTRIBUTION,
+        fallback_attribution: OFM_ATTRIBUTION,
+        offline,
+      },
+    };
+  }
+  return {
+    // short while our own tiles are expected but not answering, so the list flips soon after they appear; an hour
+    // outside our region (a car may drive into it)
+    ttl: !d ? 86_400 : here ? 300 : 3600,
+    data: {
+      style_url: ofm.liberty,
+      styles: ofm,
+      // OpenFreeMap's terms don't allow re-serving its data, so the car loads tiles straight from its CDN.
+      direct: true,
+      attribution: OFM_ATTRIBUTION,
+      offline,
+    },
+  };
+}
+
+const PUBLIC_HEADERS = { "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff" };
+
+/** Our own tiles, TileJSON and styles. Public, per-network limited. Returns null for any other path. */
+async function ownTilesRoute(req: Request, env: Env, ctx: ExecutionContext, path: string, now: number): Promise<Response | null> {
+  const tile = parseTilePath(path);
+  const style = /^\/api\/maps\/styles\/([a-z-]+)\.json$/.exec(path)?.[1];
+  const isTileJson = path === "/api/maps/tiles/v1.json";
+  if (!tile && !style && !isTileJson && !path.startsWith("/api/maps/tiles/v1/")) return null;
+  if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "Use GET." }, 405, { Allow: "GET, HEAD" });
+  if (style !== undefined && !(STYLE_NAMES as readonly string[]).includes(style)) return json({ error: "Not found." }, 404);
+  if (!tile && !style && !isTileJson) return json({ error: "Not found." }, 404);
+  const d = ownArchive(env, ctx);
+  // 503, not 404: MapLibre draws a 404 tile as empty (no error), so a car still on a cached copy of our style would
+  // show a blank map; errors make Nova switch to OpenFreeMap.
+  if (!d) return json({ error: "Our own map tiles aren't set up here.", code: "no_own_tiles" }, 503, { "Retry-After": "3600" });
+  // tiles count against the network's limit only when the edge cache misses (readTile's onMiss): no D1 write per hit
+  const limit = async () => checkNetwork(env, await netHash(req), "tiles", now);
+  if (!tile) await limit();
+  const tilesBase = `${siteRoot(env)}/api/maps/tiles/v1`;
+  const body = (b: BodyInit | null) => (req.method === "HEAD" ? null : b);
+  try {
+    if (style) {
+      const s = oceanLiveStyle(style as StyleName, `${tilesBase}/{z}/{x}/{y}.mvt`);
+      return new Response(body(JSON.stringify(s)), {
+        headers: { ...PUBLIC_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=86400" },
+      });
+    }
+    if (isTileJson) {
+      const tj = await tileJson(d, tilesBase, TILES_ATTRIBUTION);
+      return new Response(body(JSON.stringify(tj)), {
+        headers: { ...PUBLIC_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+      });
+    }
+    const t = await readTile(d, tile!.z, tile!.x, tile!.y, limit);
+    const headers = { ...PUBLIC_HEADERS, "Cache-Control": `public, max-age=${TILE_CLIENT_TTL}`, "X-Cache": t.hit ? "hit" : "miss" };
+    if (t.status === 204) return new Response(null, { status: 204, headers });
+    return new Response(body(t.data), { headers: { ...headers, "Content-Type": "application/x-protobuf" } });
+  } catch (e) {
+    if (e instanceof ArchiveError) {
+      return json({ error: "The map tiles didn't load. Try again in a minute.", code: "tiles_unavailable" }, e.status === 503 ? 503 : 502, { "Retry-After": "60" });
+    }
+    throw e;
+  }
 }
 
 async function tilesProxy(env: Env, ctx: ExecutionContext, rest: string): Promise<Response> {
@@ -1515,8 +1635,11 @@ export async function handle(req: Request, env: Env, ctx: ExecutionContext, path
   try {
     if (path === "/api/maps/tiles" || path === "/api/maps/tiles/style") {
       if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "Use GET." }, 405, { Allow: "GET, HEAD" });
-      return json(tilesInfo(env), 200, { "Cache-Control": "public, max-age=86400" });
+      const info = await tilesInfo(req, env, ctx);
+      return json(info.data, 200, { "Cache-Control": `public, max-age=${info.ttl}` });
     }
+    const own = await ownTilesRoute(req, env, ctx, path, now);
+    if (own) return own;
     if (path.startsWith("/api/maps/tiles/")) {
       if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "Use GET." }, 405, { Allow: "GET, HEAD" });
       if (env.TILES_PROXY !== "true") {

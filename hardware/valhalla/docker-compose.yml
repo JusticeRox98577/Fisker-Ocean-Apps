@@ -4,6 +4,7 @@
 #             and on 127.0.0.1:8002 for debugging on the server itself.
 #   caddy     HTTPS on 443 with automatic Let's Encrypt certificates; forwards only requests that carry
 #             the shared secret header X-Routing-Key (the hardware Worker) and only Valhalla's API paths.
+#             With the same key it also serves the map tile file from ./data/tiles/current (tiles.sh).
 #   builder   (profile "build", run by update.sh) builds a fresh graph into ./data/next; never serves.
 #   verify    (profile "build", run by update.sh) serves ./data/next briefly so update.sh can test it
 #             before it replaces ./data/live.
@@ -70,6 +71,8 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Map tiles (tiles.sh). The folder, not the file: tiles.sh renames a new file into it and Caddy sees it at once.
+      - ./data/tiles/current:/srv/tiles:ro
       - caddy_data:/data
       - caddy_config:/config
     logging: *logging

@@ -25,6 +25,16 @@ die() { log "ERROR: $*"; exit 1; }
 # One run at a time (a North America build takes hours).
 exec 9>/var/lock/valhalla-update.lock
 flock -n 9 || die "another update is still running"
+# A map tile download (tiles.sh) also needs tens of GB: wait for it (at most 3 hours) so the disk check below counts
+# its finished file, not a file that is still growing.
+if [[ -e /var/lock/valhalla-tiles.lock ]]; then
+  exec 6</var/lock/valhalla-tiles.lock
+  if ! flock -n 6; then
+    log "a map tile download (tiles.sh) is running; waiting for it to finish"
+    flock -w 10800 6 || die "tiles.sh still running after 3 hours; try again later"
+  fi
+  exec 6<&-
+fi
 
 set -a; . ./.env; set +a
 [[ -n "${TILE_URLS:-}" ]] || die "TILE_URLS is empty in .env"

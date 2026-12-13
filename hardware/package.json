@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "@noble/curves": "^1.9.7",
-    "@noble/hashes": "^1.8.0"
+    "@noble/hashes": "^1.8.0",
+    "@protomaps/basemaps": "^5.7.2",
+    "pmtiles": "^4.5.0"
   }
 }

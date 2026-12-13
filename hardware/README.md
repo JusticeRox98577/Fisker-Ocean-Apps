@@ -170,8 +170,26 @@ action, never on a timer (Nominatim's policy).
 - `GET /api/maps/geocode?q=&near=lat,lon` and `GET /api/maps/reverse?lat=&lon=` - Nominatim, 1 request/s, cached 7 days.
 - `POST /api/maps/chargers-along` - Overpass chargers within a corridor of the route, cached per 0.25 degree tile.
 - `GET /api/maps/weather?lat=&lon=` - Open-Meteo now + 12 hours, cached 15 minutes.
-- `GET /api/maps/tiles` - the OpenFreeMap style URLs. OpenFreeMap's terms don't allow re-serving, so the car loads
-  tiles directly.
+- `GET /api/maps/tiles` - the map style list. While our own tiles answer and the car is in North America (Cloudflare's
+  country: CA, US, PR, MX), the Ocean Live style comes first under its own key `styles["oceanlive-dark"]`
+  (Nova picks it from this version on), with OpenFreeMap's styles as the fallback (loaded straight from OpenFreeMap;
+  its terms don't allow re-serving). `style_url` and the OpenFreeMap keys stay as before, so older Nova builds keep
+  OpenFreeMap. Cached 1 hour (5 minutes while our tiles don't answer).
+- `GET /api/maps/tiles/v1/{z}/{x}/{y}.mvt`, `GET /api/maps/tiles/v1.json` - Ocean Live's own vector tiles (z0-15,
+  North America; above z15 is 404) and their TileJSON, public, per network `MAPS_TILES_IP_PER_MINUTE` (1200, counted
+  only when the edge cache misses). With own tiles off (`OWN_TILES` "false" or the public routing host) these paths
+  and the styles answer 503, so a car still on a cached Ocean Live style switches to OpenFreeMap. Read with HTTP Range
+  requests out of `{ROUTING_URL}/tiles/na.pmtiles` on our routing server (`valhalla/tiles.sh`, same `X-Routing-Key`),
+  then cached at Cloudflare's edge per tile; tiles outside the file are 204. `src/maptiles.ts`.
+- `GET /api/maps/styles/oceanlive-dark.json` (and `oceanlive-light.json`) - the Ocean Live MapLibre style
+  (`src/mapstyle.ts`): Protomaps basemap layers in Ocean Live colours, larger labels, wider main roads, no one-way
+  arrows or house numbers, POIs only from z16. Fonts and shield icons from Protomaps' public assets. Attribution
+  "© OpenStreetMap contributors, Protomaps" is in the tile source, so the map shows it.
+
+Own tiles, owner steps: on the routing server run `sudo ./setup.sh --tiles` in the kit folder (details and rollback in
+`valhalla/README.md`); nothing to change here, `OWN_TILES` is `"auto"` in `wrangler.jsonc` and the style list switches
+to the Ocean Live style a few minutes after the file appears (`"false"` forces OpenFreeMap). Cost: ~$0 (the
+routing server we already pay for, Workers Paid requests and the free edge cache).
 
 Upstreams are vars in `wrangler.jsonc` (`ROUTING_URL`, `GEOCODE_URL`, `OVERPASS_URLS`, `OPEN_METEO_URL`, `TILES_URL`).
 For our own Valhalla (`valhalla/`) set the var `ROUTING_URL` to it (in `wrangler.jsonc`, not as a secret) and the

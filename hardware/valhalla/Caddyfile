@@ -6,6 +6,10 @@
 # (the same value as the Worker secret ROUTING_KEY). The header is removed before the request reaches
 # Valhalla. Anything else, including a wrong key or a path outside the list, gets 403.
 #
+# Map tiles (optional, tiles.sh): /tiles/na.pmtiles is one big file the Worker reads in small pieces
+# (HTTP Range requests), with the same key. Served straight from disk, never compressed (a compressed
+# answer can't be cut into byte ranges), and not through Valhalla.
+#
 # No access log: requests carry trip start and end points, so nothing is written to disk.
 {
 	email {$ACME_EMAIL}
@@ -19,8 +23,6 @@
 }
 
 {$ROUTING_DOMAIN} {
-	encode zstd gzip
-
 	# Big enough for a /trace_attributes piece up to update.sh's trace limit (500 km of shape).
 	request_body {
 		max_size 1MB
@@ -29,8 +31,25 @@
 	# Health check for uptime monitors and the gateway: no key needed. 200 with Valhalla's /status
 	# JSON (version, tileset date) when the router is up, 502 when it is not.
 	handle /health {
+		encode zstd gzip
 		rewrite * /status
 		reverse_proxy valhalla:8002
+	}
+
+	# The map tile archive (data/tiles/current, mounted at /srv/tiles). file_server answers Range requests
+	# with 206 and an ETag (size + time), so the Worker sees when tiles.sh swaps in a new file. GET/HEAD only.
+	@tiles {
+		header X-Routing-Key {$ROUTING_KEY}
+		path /tiles/na.pmtiles
+		method GET HEAD
+	}
+	handle @tiles {
+		request_header -X-Routing-Key
+		root * /srv
+		# The Worker caches the pieces it needs itself; nobody else should keep keyed answers.
+		header Cache-Control "private, max-age=3600, no-transform"
+		header Content-Type "application/vnd.pmtiles"
+		file_server
 	}
 
 	@authorized {
@@ -40,6 +59,7 @@
 		path /route /trace_attributes /height /status
 	}
 	handle @authorized {
+		encode zstd gzip
 		request_header -X-Routing-Key
 		reverse_proxy valhalla:8002
 	}

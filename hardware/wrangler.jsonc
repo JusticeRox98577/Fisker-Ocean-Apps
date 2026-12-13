@@ -86,7 +86,10 @@
     // remove this line (the paid default, customer-api.open-meteo.com, is then used). With elevation in our own
     // Valhalla (BUILD_ELEVATION=True) set MAPS_ELEVATION to "valhalla".
     "OPEN_METEO_URL": "https://api.open-meteo.com",
-    // Vector map style. OpenFreeMap's terms don't allow re-serving: the car loads it directly (TILES_PROXY stays off).
+    // Our own map tiles: ROUTING_URL's /tiles/na.pmtiles (hardware/valhalla/tiles.sh), served at /api/maps/tiles/v1/...
+    // with the Ocean Live style. "auto": the style list puts it first while the file answers, else OpenFreeMap.
+    "OWN_TILES": "auto",
+    // Fallback vector map style. OpenFreeMap's terms don't allow re-serving: the car loads it directly (TILES_PROXY stays off).
     "TILES_URL": "https://tiles.openfreemap.org"
   }
 }

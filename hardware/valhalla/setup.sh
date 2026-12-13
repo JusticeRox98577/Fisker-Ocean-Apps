@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # One-time setup of the Ocean Live routing server (Ubuntu 22.04/24.04 or Debian 12, run as root).
 #
-#   sudo ./setup.sh <dns-name> <email> [region]
+#   sudo ./setup.sh [--tiles] <dns-name> <email> [region]
 #   e.g. sudo ./setup.sh routing.oceanlive.org you@example.com north-america
+#
+# --tiles also downloads the map tiles for Nova (tiles.sh: North America, ~35 GB) and keeps them fresh weekly.
+# On a server that is already set up, "sudo ./setup.sh --tiles" adds them (keeps .env, the key and the graph).
 #
 # Installs Docker, opens only SSH/80/443 in the firewall, adds swap if there is none, writes .env with
 # a new ROUTING_KEY, builds the first graph (hours for North America), starts Valhalla + Caddy (HTTPS),
@@ -17,8 +20,10 @@ cd "$KIT_DIR"
 say() { printf '\n==> %s\n' "$*"; }
 die() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 
-[[ $EUID -eq 0 ]] || die "run as root: sudo ./setup.sh <dns-name> <email> [region]"
+[[ $EUID -eq 0 ]] || die "run as root: sudo ./setup.sh [--tiles] <dns-name> <email> [region]"
 
+WITH_TILES=no
+if [[ "${1:-}" == --tiles ]]; then WITH_TILES=yes; shift; fi
 DOMAIN="${1:-}"; EMAIL="${2:-}"; REGION_ARG="${3:-}"
 . ./regions.sh
 
@@ -49,6 +54,10 @@ else
       -e "s|^VERIFY_TO=.*|VERIFY_TO=$VERIFY_TO|" \
       .env.example > .env
   say "wrote .env with a new ROUTING_KEY"
+fi
+# Map tiles: --tiles turns them on for good (the weekly run checks TILES in .env).
+if [[ $WITH_TILES == yes ]]; then
+  if grep -q '^TILES=' .env; then sed -i 's|^TILES=.*|TILES=yes|' .env; else printf '\nTILES=yes\n' >> .env; fi
 fi
 chmod 600 .env
 set -a; . ./.env; set +a
@@ -109,7 +118,8 @@ if [[ -n "$dns_ip6" && "$dns_ip6" != "$my_ip6" ]]; then
 fi
 
 # ── first build + start ────────────────────────────────────────
-chmod +x update.sh
+chmod +x update.sh tiles.sh
+mkdir -p data/tiles/current
 if [[ -s data/live/valhalla_tiles.tar ]]; then
   say "a graph is already live; starting the services"
   docker compose up -d
@@ -118,15 +128,26 @@ else
   ./update.sh
 fi
 
+# ── map tiles (optional) ───────────────────────────────────────
+if [[ "${TILES:-no}" == yes ]]; then
+  if [[ -s data/tiles/current/na.pmtiles ]]; then
+    say "map tiles are already here; the weekly run keeps them fresh"
+  else
+    say "downloading the map tiles for Nova (~35 GB, usually 15-60 min; routing keeps serving)"
+    ./tiles.sh || printf '\nWARNING: the tile download failed; run sudo ./tiles.sh again later (routing is fine).\n'
+  fi
+fi
+
 # ── weekly update ──────────────────────────────────────────────
 say "installing the weekly update (Sundays 09:17 UTC = early morning in North America)"
 cat > /etc/cron.d/valhalla-update <<EOF
-# Ocean Live routing: rebuild the graph from the latest OpenStreetMap data every week.
-17 9 * * 0 root $KIT_DIR/update.sh >> /var/log/valhalla-update.log 2>&1
+# Ocean Live routing: rebuild the graph from the latest OpenStreetMap data every week, then refresh the map
+# tiles (tiles.sh does nothing unless TILES=yes in .env).
+17 9 * * 0 root $KIT_DIR/update.sh >> /var/log/valhalla-update.log 2>&1; $KIT_DIR/tiles.sh --if-enabled >> /var/log/valhalla-tiles.log 2>&1
 EOF
 chmod 644 /etc/cron.d/valhalla-update
 cat > /etc/logrotate.d/valhalla-update <<'EOF'
-/var/log/valhalla-update.log {
+/var/log/valhalla-update.log /var/log/valhalla-tiles.log {
   monthly
   rotate 6
   compress
@@ -145,6 +166,10 @@ cat <<EOF
  Test route (key):  curl -H "X-Routing-Key: \$(grep ^ROUTING_KEY= $KIT_DIR/.env | cut -d= -f2)" \\
                       -d '{"locations":[{"lat":${VERIFY_FROM%,*},"lon":${VERIFY_FROM#*,}},{"lat":${VERIFY_TO%,*},"lon":${VERIFY_TO#*,}}],"costing":"auto"}' \\
                       https://$ROUTING_DOMAIN/route
+
+ Map tiles (with --tiles; prints "PMTiles"):
+                    curl -r 0-6 -H "X-Routing-Key: \$(grep ^ROUTING_KEY= $KIT_DIR/.env | cut -d= -f2)" \\
+                      https://$ROUTING_DOMAIN/tiles/na.pmtiles
 
  Connect the hardware Worker (on your own computer, in Fisker-Ocean-Apps/hardware):
    1. In wrangler.jsonc set "ROUTING_URL": "https://$ROUTING_DOMAIN" (a plain var, NOT a secret:
