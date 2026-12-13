@@ -29,6 +29,31 @@ import java.util.UUID
 
 data class FoundAdapter(val address: String, val name: String, val rssi: Int)
 
+/**
+ * Settling the adapter after a command timed out: everything that comes in is thrown away until a ">"
+ * prompt has been followed by [QUIET_MS] of quiet, or [LIMIT_MS] have gone by. Pure, so it can be tested;
+ * times are in milliseconds from any one clock.
+ */
+class ElmDrain(private val startMs: Long) {
+    private var sawPrompt = false
+    private var lastDataMs = startMs
+
+    /** Some text came in at [nowMs]. It is never an answer to anything. */
+    fun onData(text: String, nowMs: Long) {
+        lastDataMs = nowMs
+        if (text.contains('>')) sawPrompt = true
+    }
+
+    /** True once the adapter has settled (prompt then quiet) or the time limit has run out. */
+    fun done(nowMs: Long): Boolean =
+        (sawPrompt && nowMs - lastDataMs >= QUIET_MS) || nowMs - startMs >= LIMIT_MS
+
+    companion object {
+        const val QUIET_MS = 300L
+        const val LIMIT_MS = 2_000L
+    }
+}
+
 /** The device connected but has no characteristic pair an OBD adapter would use. */
 class NotObdAdapter(message: String) : IllegalStateException(message)
 
@@ -52,6 +77,14 @@ class ElmTransport(context: Context) {
     private val buffer = StringBuilder()
     private val lock = Any()
     private val commandMutex = Mutex()
+    /**
+     * A command timed out (or its caller gave up): its late reply, or the "STOPPED" the next command's first
+     * byte would cause, may still come in. The next [send] first lets the adapter settle, so that reply isn't
+     * taken as the next command's. Guarded by [lock].
+     */
+    private var stale = false
+    /** Settling after a timeout: incoming data is thrown away and is never anyone's answer. Guarded by [lock]. */
+    private var drain: ElmDrain? = null
     private var scanCallback: ScanCallback? = null
 
     /** Called (on a Bluetooth thread) if the adapter drops the connection. */
@@ -157,12 +190,17 @@ class ElmTransport(context: Context) {
     private suspend fun connectOnce(device: BluetoothDevice) {
         val done = CompletableDeferred<Unit>()
         ready = done
+        synchronized(lock) { stale = false } // a new link starts in step: it is set up from scratch
         gatt = device.connectGatt(appContext, false, callback, BluetoothDevice.TRANSPORT_LE)
         withTimeout(15_000) { done.await() }
     }
 
-    /** Sends one command and waits for the ELM327 ">" prompt. Commands never overlap. */
+    /**
+     * Sends one command and waits for the ELM327 ">" prompt. Commands never overlap: one sent while
+     * another (or the settling after a timeout) is running waits for it to finish.
+     */
     suspend fun send(command: String, timeoutMs: Long = 4_000): String = commandMutex.withLock {
+        if (synchronized(lock) { stale }) resync()
         val g = gatt ?: error(appContext.getString(R.string.elm_not_connected))
         val c = writeChar ?: error(appContext.getString(R.string.elm_not_connected))
         val waiter = CompletableDeferred<String>()
@@ -170,24 +208,64 @@ class ElmTransport(context: Context) {
             buffer.setLength(0)
             reply = waiter
         }
-        val bytes = "$command\r".toByteArray(Charsets.UTF_8)
-        val ok = if (Build.VERSION.SDK_INT >= 33) {
+        if (!write(g, c, "$command\r")) {
+            synchronized(lock) { reply = null }
+            error(appContext.getString(R.string.elm_write_failed))
+        }
+        try {
+            withTimeout(timeoutMs) { waiter.await() }
+        } catch (e: Throwable) {
+            // Timed out or given up while the command was out: what it still says must not answer the next one.
+            // A dropped link needs nothing: the next link starts in step.
+            synchronized(lock) { if (gatt === g) stale = true }
+            throw e
+        } finally {
+            synchronized(lock) { reply = null }
+        }
+    }
+
+    private fun write(g: BluetoothGatt, c: BluetoothGattCharacteristic, text: String): Boolean {
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        return if (Build.VERSION.SDK_INT >= 33) {
             g.writeCharacteristic(c, bytes, writeType) == android.bluetooth.BluetoothStatusCodes.SUCCESS
         } else {
             c.writeType = writeType
             c.value = bytes
             g.writeCharacteristic(c)
         }
-        if (!ok) {
-            synchronized(lock) { reply = null }
-            error(appContext.getString(R.string.elm_write_failed))
+    }
+
+    /**
+     * Brings the adapter back in step after a command timed out. Sends ATI (harmless: it only reports the
+     * adapter's version and puts nothing on the car's network; never a bare return, which would repeat the
+     * last command, possibly a reset or a fault clear) and throws away everything that comes in until a ">"
+     * has been followed by a short quiet spell: the timed-out command's late reply, a "STOPPED" if ATI
+     * interrupted it, and ATI's own reply. Called holding [commandMutex].
+     */
+    private suspend fun resync() {
+        val g = gatt ?: return
+        val c = writeChar ?: return
+        val d = ElmDrain(nowMs())
+        synchronized(lock) {
+            buffer.setLength(0)
+            drain = d
         }
         try {
-            withTimeout(timeoutMs) { waiter.await() }
+            if (!write(g, c, "ATI\r")) error(appContext.getString(R.string.elm_write_failed))
+            while (gatt === g) {
+                if (synchronized(lock) { d.done(nowMs()) }) break
+                delay(50)
+            }
+            synchronized(lock) { if (gatt === g) stale = false }
         } finally {
-            synchronized(lock) { reply = null }
+            synchronized(lock) {
+                drain = null
+                buffer.setLength(0)
+            }
         }
     }
+
+    private fun nowMs(): Long = System.nanoTime() / 1_000_000
 
     suspend fun initialize() {
         for (command in Elm.initCommands) {
@@ -232,6 +310,8 @@ class ElmTransport(context: Context) {
         } catch (_: Exception) {
         }
         synchronized(lock) {
+            stale = false // a new link starts in step: it is set up from scratch
+            drain = null
             reply?.completeExceptionally(IllegalStateException(appContext.getString(R.string.elm_disconnected)))
             reply = null
         }
@@ -240,6 +320,11 @@ class ElmTransport(context: Context) {
     private fun onData(bytes: ByteArray) {
         synchronized(lock) {
             buffer.append(String(bytes, Charsets.UTF_8))
+            drain?.let { d ->
+                d.onData(buffer.toString(), nowMs())
+                if (buffer.contains('>')) buffer.setLength(0)
+                return
+            }
             val end = buffer.indexOf(">")
             if (end >= 0) {
                 val text = buffer.substring(0, end)
