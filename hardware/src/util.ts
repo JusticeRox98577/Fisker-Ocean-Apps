@@ -61,19 +61,37 @@ export function getCookie(req: Request, name: string): string {
   return "";
 }
 
-/** Fixed-window counter; returns the count including this one. */
-export async function bump(db: D1Database, key: string, windowMs: number, now: number): Promise<number> {
-  const row = await db
-    .prepare(
-      `INSERT INTO counters (key, count, reset_at) VALUES (?1, 1, ?2)
+const BUMP_SQL = `INSERT INTO counters (key, count, reset_at) VALUES (?1, 1, ?2)
        ON CONFLICT(key) DO UPDATE SET
          count = CASE WHEN reset_at <= ?3 THEN 1 ELSE count + 1 END,
          reset_at = CASE WHEN reset_at <= ?3 THEN ?2 ELSE reset_at END
-       RETURNING count`,
-    )
-    .bind(key, now + windowMs, now)
-    .first<{ count: number }>();
+       RETURNING count`;
+
+/** Fixed-window counter; returns the count including this one. */
+export async function bump(db: D1Database, key: string, windowMs: number, now: number): Promise<number> {
+  const row = await db.prepare(BUMP_SQL).bind(key, now + windowMs, now).first<{ count: number }>();
   return row?.count ?? 1;
+}
+
+// Like BUMP_SQL, but a counter already at its cap (?4) in the current window is left alone and no row comes back.
+const CAPPED_SQL = `INSERT INTO counters (key, count, reset_at) VALUES (?1, 1, ?2)
+       ON CONFLICT(key) DO UPDATE SET
+         count = CASE WHEN reset_at <= ?3 THEN 1 ELSE count + 1 END,
+         reset_at = CASE WHEN reset_at <= ?3 THEN ?2 ELSE reset_at END
+       WHERE counters.reset_at <= ?3 OR counters.count < ?4
+       RETURNING count`;
+
+/**
+ * Several capped fixed-window counters in one database round trip. Each counter only goes up while it is under
+ * its cap, so refused requests don't use up a window. Returns the index of the first counter over its cap, or -1.
+ */
+export async function bumpCapped(db: D1Database, counters: { key: string; windowMs: number; cap: number }[], now: number): Promise<number> {
+  if (!counters.length) return -1;
+  const rows = await db.batch<{ count: number }>(counters.map((c) => db.prepare(CAPPED_SQL).bind(c.key, now + c.windowMs, now, c.cap)));
+  return rows.findIndex((r, i) => {
+    const count = r.results[0]?.count;
+    return count === undefined || count > counters[i].cap;
+  });
 }
 
 /** Drops expired counters, sign-in links and sessions. */

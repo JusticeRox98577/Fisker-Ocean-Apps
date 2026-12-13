@@ -149,6 +149,35 @@ card on a Stripe Checkout page, shipped to US addresses only.
   days by the daily cleanup).
 * Mark an order shipped in /admin, with an optional tracking note: the buyer gets an email.
 
+## Map gateway for Nova's navigation (/api/maps)
+
+Nova does turn-by-turn navigation with the heavy work on this server (`src/maps.ts`; its header comment has every
+limit, cost and upstream rule). Cars sign in with their Ocean Live session (`Authorization: Bearer <token>`, the same
+sign-in as the copilot on api.oceanlive.org), checked through the `ACCOUNTS` service binding to the ask Worker.
+Only the accounts in the secret `MAPS_ACCOUNTS` (the cars' account ids, comma-separated, or `*`) get maps; anyone can
+make an Ocean Live account. It is off in `wrangler.jsonc` (`MAPS: "false"`) until our own Valhalla is up, answers only on
+hardware.oceanlive.org (not workers.dev), and needs Workers Paid.
+
+To turn it on: `npx wrangler secret put MAPS_ACCOUNTS`, set `"MAPS": "true"` and `"ROUTING_URL"` (our server) in
+`wrangler.jsonc`, and `npx wrangler secret put ROUTING_KEY`. Commercial use of Open-Meteo needs its paid API:
+`npx wrangler secret put OPEN_METEO_KEY` and drop the `OPEN_METEO_URL` line (or set `MAPS_ELEVATION` to `valhalla`
+for elevation and keep Open-Meteo for weather only). Nova must call `/geocode` and `/reverse` only on a driver
+action, never on a timer (Nominatim's policy).
+
+- `POST /api/maps/route` - Valhalla route as one compact answer: polyline (precision 6), km/min, legs, maneuvers with
+  voice lines, lanes and exits, speed limits (`speed_limits_partial` when some stretch is missing), elevation every
+  ~1 km, optional alternates. Send `heading` from a moving car.
+- `GET /api/maps/geocode?q=&near=lat,lon` and `GET /api/maps/reverse?lat=&lon=` - Nominatim, 1 request/s, cached 7 days.
+- `POST /api/maps/chargers-along` - Overpass chargers within a corridor of the route, cached per 0.25 degree tile.
+- `GET /api/maps/weather?lat=&lon=` - Open-Meteo now + 12 hours, cached 15 minutes.
+- `GET /api/maps/tiles` - the OpenFreeMap style URLs. OpenFreeMap's terms don't allow re-serving, so the car loads
+  tiles directly.
+
+Upstreams are vars in `wrangler.jsonc` (`ROUTING_URL`, `GEOCODE_URL`, `OVERPASS_URLS`, `OPEN_METEO_URL`, `TILES_URL`).
+For our own Valhalla (`valhalla/`) set the var `ROUTING_URL` to it (in `wrangler.jsonc`, not as a secret) and the
+secret `ROUTING_KEY` (`wrangler secret put ROUTING_KEY`); it is sent as `X-Routing-Key`, never to the public FOSSGIS
+server, and with the optional secret `ROUTING_KEY_HOST` only to that host.
+
 ## First deploy
 
 1. Create the database: `npx wrangler d1 create ocean-live-hardware`. Put its id in the Cloudflare

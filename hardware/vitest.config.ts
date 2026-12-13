@@ -19,6 +19,12 @@ export default defineConfig(async () => {
                 export class Notify extends WorkerEntrypoint { async send() { return { ok: false, error: "stand-in" }; } }
                 export default { fetch() { return new Response("stand-in"); } };`,
             },
+            // A stand-in for the ask Worker (ACCOUNTS binding): nobody is signed in. Map tests pass their own.
+            {
+              name: "ocean-live-ask",
+              modules: true,
+              script: `export default { fetch() { return Response.json({ error: "signin_required" }, { status: 401 }); } };`,
+            },
           ],
         },
       }),

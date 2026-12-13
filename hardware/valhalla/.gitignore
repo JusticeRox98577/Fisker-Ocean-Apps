@@ -1,0 +1,4 @@
+# Built graph, downloads, certificates: never committed.
+data/
+# Holds ROUTING_KEY: never committed.
+.env

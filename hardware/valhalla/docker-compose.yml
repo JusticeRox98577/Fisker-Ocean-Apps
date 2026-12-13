@@ -1,0 +1,117 @@
+# Self-hosted Valhalla routing for the Ocean Live hardware gateway (hardware.oceanlive.org).
+#
+#   valhalla  serves the graph in ./data/live (built by update.sh), only on the internal network
+#             and on 127.0.0.1:8002 for debugging on the server itself.
+#   caddy     HTTPS on 443 with automatic Let's Encrypt certificates; forwards only requests that carry
+#             the shared secret header X-Routing-Key (the hardware Worker) and only Valhalla's API paths.
+#   builder   (profile "build", run by update.sh) builds a fresh graph into ./data/next; never serves.
+#   verify    (profile "build", run by update.sh) serves ./data/next briefly so update.sh can test it
+#             before it replaces ./data/live.
+#
+# All settings come from .env (setup.sh writes it; see .env.example).
+
+name: valhalla
+
+# Pinned: update the versions on purpose (and in .env.example), never by pulling "latest".
+x-valhalla-image: &valhalla-image ${VALHALLA_IMAGE:-ghcr.io/valhalla/valhalla-scripted:3.9.3}
+
+# Serving containers never build: the graph is ready-made in the mounted folder.
+x-serve-env: &serve-env
+  serve_tiles: "True"
+  use_tiles_ignore_pbf: "True"
+  force_rebuild: "False"
+  build_tar: "False"
+  build_admins: "False"
+  build_time_zones: "False"
+  build_elevation: "False"
+  build_transit: "False"
+  update_existing_config: "False"
+  tile_urls: ""
+
+services:
+  valhalla:
+    image: *valhalla-image
+    command: ["build_tiles"]
+    restart: unless-stopped
+    environment:
+      <<: *serve-env
+      server_threads: ${SERVE_THREADS:-}
+    volumes:
+      - ./data/live:/custom_files
+      # Not read-only: the image's start script chmods everything under /custom_files and exits if it can't.
+      - ./data/elevation:/custom_files/elevation_data
+    ports:
+      # Local only. Docker bypasses ufw for published ports, so never publish 8002 on all addresses.
+      - "127.0.0.1:8002:8002"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8002/status || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.11.9}
+    restart: unless-stopped
+    depends_on:
+      - valhalla
+    environment:
+      ROUTING_DOMAIN: ${ROUTING_DOMAIN:?set ROUTING_DOMAIN in .env}
+      ROUTING_KEY: ${ROUTING_KEY:?set ROUTING_KEY in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+  builder:
+    profiles: ["build"]
+    image: *valhalla-image
+    command: ["build_tiles"]
+    restart: "no"
+    environment:
+      serve_tiles: "False"
+      use_tiles_ignore_pbf: "False"
+      force_rebuild: "True"
+      build_tar: "True"
+      build_admins: "True"
+      build_time_zones: "True"
+      build_elevation: ${BUILD_ELEVATION:-False}
+      build_transit: "False"
+      update_existing_config: "True"
+      use_default_speeds_config: "True"
+      # update.sh downloads and checks the PBFs first; these are only a fallback.
+      tile_urls: ${TILE_URLS:?set TILE_URLS in .env}
+      server_threads: ${BUILD_THREADS:-}
+    volumes:
+      - ./data/next:/custom_files
+      - ./data/elevation:/custom_files/elevation_data
+    logging: *logging
+
+  verify:
+    profiles: ["build"]
+    image: *valhalla-image
+    command: ["build_tiles"]
+    restart: "no"
+    environment:
+      <<: *serve-env
+      server_threads: "2"
+    volumes:
+      - ./data/next:/custom_files
+      # Not read-only: the image's start script chmods everything under /custom_files and exits if it can't.
+      - ./data/elevation:/custom_files/elevation_data
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -3,7 +3,9 @@ export interface MailService {
   send(notice: { from: string; to: string; subject: string; text: string; label?: string }): Promise<{ ok: true } | { ok: false; error: string }>;
 }
 
-export interface Env {
+import type { MapsEnv } from "./maps";
+
+export interface Env extends MapsEnv {
   DB: D1Database;
   ASSETS: Fetcher;
   /** The only address that can sign in to /admin. */

@@ -38,7 +38,12 @@
   "triggers": { "crons": ["41 3 * * *"] },
 
   // Emails go out through the mail Worker (mail/src/notify.ts), which has the Resend key.
-  "services": [{ "binding": "MAIL", "service": "ocean-live-mail", "entrypoint": "Notify" }],
+  "services": [
+    { "binding": "MAIL", "service": "ocean-live-mail", "entrypoint": "Notify" },
+    // The map gateway (src/maps.ts) checks a car's Ocean Live session with GET /account on the ask Worker
+    // (ask-proxy, api.oceanlive.org): the same sign-in Nova's copilot uses.
+    { "binding": "ACCOUNTS", "service": "ocean-live-ask" }
+  ],
 
   "vars": {
     // The only address that can sign in to /admin: sign-in links are emailed here and nowhere else.
@@ -62,6 +67,26 @@
     // Set to "true" to stop new pre-orders (existing reservations keep working).
     "PREORDERS_CLOSED": "false",
     // Seconds the public counters (/api/stats) are reused.
-    "STATS_CACHE_SECONDS": "60"
+    "STATS_CACHE_SECONDS": "60",
+
+    // The map gateway for Nova's navigation (src/maps.ts; limits, costs and terms are in its header comment).
+    // Off until the self-hosted Valhalla (hardware/valhalla) is up: then set "true" here AND the secret
+    // MAPS_ACCOUNTS (wrangler secret put MAPS_ACCOUNTS: the cars' Ocean Live account ids, comma-separated).
+    // It only answers on SITE_URL's host, never on workers.dev. Needs Workers Paid (subrequests, D1 writes).
+    "MAPS": "false",
+    // Valhalla. Change it HERE (a plain var: every deploy sets it from this file, so don't make it a secret) to our
+    // own server, e.g. "https://routing.oceanlive.org", and set the secret ROUTING_KEY (sent as X-Routing-Key;
+    // never to the public FOSSGIS host below). The public FOSSGIS server allows 1 request/s (the gateway keeps to it).
+    "ROUTING_URL": "https://valhalla1.openstreetmap.de",
+    // Nominatim search: 1 request/s on the public server (kept), results cached for 7 days.
+    "GEOCODE_URL": "https://nominatim.openstreetmap.org",
+    // Overpass servers for chargers along a route, tried in order.
+    "OVERPASS_URLS": "https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter",
+    // Weather and route elevation. Free tier is non-commercial: for the paid API set the secret OPEN_METEO_KEY and
+    // remove this line (the paid default, customer-api.open-meteo.com, is then used). With elevation in our own
+    // Valhalla (BUILD_ELEVATION=True) set MAPS_ELEVATION to "valhalla".
+    "OPEN_METEO_URL": "https://api.open-meteo.com",
+    // Vector map style. OpenFreeMap's terms don't allow re-serving: the car loads it directly (TILES_PROXY stays off).
+    "TILES_URL": "https://tiles.openfreemap.org"
   }
 }

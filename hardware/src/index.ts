@@ -29,6 +29,8 @@
  * the home page is public/preorder.html.
  * The parts shop (shop.ts, public/parts.html): /api/shop*; /api/admin/shop*.
  * Files sent to the owner (send.ts, public/send.html): /api/send/*; /api/admin/inbox*.
+ * The map gateway for Nova's navigation (maps.ts): /api/maps/route, geocode, reverse, chargers-along, weather, tiles.
+ *   Cars sign in with their Ocean Live session (Authorization: Bearer, the same as the copilot on api.oceanlive.org).
  *
  * Everything else is the static pages in public/. No cookies for visitors; the only thing kept about
  * someone who doesn't sign up is a hashed network address in a counter that expires after an hour.
@@ -50,6 +52,7 @@ import * as signing from "./signing";
 import * as preorders from "./preorders";
 import * as send from "./send";
 import * as shop from "./shop";
+import * as maps from "./maps";
 import { inviteAnswer, inviteInfo, pick, unpick } from "./testers";
 import { bump, cleanup, json, plainHeaders, readJson, sameOrigin, sha256, tokenFrom } from "./util";
 
@@ -314,6 +317,7 @@ export default {
     const now = Date.now();
     try {
       if (url.pathname.startsWith("/api/admin/")) return await admin(req, env, ctx, url.pathname, now);
+      if (url.pathname.startsWith("/api/maps/")) return await maps.handle(req, env, ctx, url.pathname, now);
       const fileId = /^\/api\/updates\/file\/(\d+)$/.exec(url.pathname);
       if (fileId) {
         if (req.method !== "GET" && req.method !== "HEAD") return wrongMethod("GET, HEAD");

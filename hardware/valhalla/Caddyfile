@@ -1,0 +1,50 @@
+# HTTPS front for Valhalla. Caddy gets and renews the certificate for ROUTING_DOMAIN by itself
+# (ports 80 and 443 must reach this server, and the DNS name must point at it).
+#
+# Only the hardware Worker may call the API: every request must carry
+#   X-Routing-Key: <ROUTING_KEY>
+# (the same value as the Worker secret ROUTING_KEY). The header is removed before the request reaches
+# Valhalla. Anything else, including a wrong key or a path outside the list, gets 403.
+#
+# No access log: requests carry trip start and end points, so nothing is written to disk.
+{
+	email {$ACME_EMAIL}
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 10s
+			idle 2m
+		}
+	}
+}
+
+{$ROUTING_DOMAIN} {
+	encode zstd gzip
+
+	# Big enough for a /trace_attributes piece up to update.sh's trace limit (500 km of shape).
+	request_body {
+		max_size 1MB
+	}
+
+	# Health check for uptime monitors and the gateway: no key needed. 200 with Valhalla's /status
+	# JSON (version, tileset date) when the router is up, 502 when it is not.
+	handle /health {
+		rewrite * /status
+		reverse_proxy valhalla:8002
+	}
+
+	@authorized {
+		header X-Routing-Key {$ROUTING_KEY}
+		# Only what the gateway uses. The CPU-heavy endpoints (/isochrone, /sources_to_targets, /optimized_route,
+		# /expansion, /centroid) stay closed, so a leaked key can't be used to load the server.
+		path /route /trace_attributes /height /status
+	}
+	handle @authorized {
+		request_header -X-Routing-Key
+		reverse_proxy valhalla:8002
+	}
+
+	handle {
+		respond "forbidden" 403
+	}
+}
