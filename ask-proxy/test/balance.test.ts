@@ -540,6 +540,16 @@ describe("/ask paid from the balance", () => {
     expect(await balance(a.id)).toBe(500);
   });
 
+  it("counts IPv6 addresses of one /64 as one network", async () => {
+    const a = await account(500);
+    const call = server({ ...BASE, IP_DAILY_LIMIT: "1", ANTHROPIC_FETCH: claude() });
+    const net = `2001:db8:${(Date.now() % 0xffff).toString(16)}:${(++n % 0xffff).toString(16)}`;
+    expect((await call(`${API}/ask`, question({ ...a.auth, "CF-Connecting-IP": `${net}::1` }))).status).toBe(200);
+    const res = await call(`${API}/ask`, question({ ...a.auth, "CF-Connecting-IP": `${net}:0:abcd:1234:5678` }));
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: "rate_limited", reason: "network", balanceCents: 500 });
+  });
+
   it("never uses a balance without an account", async () => {
     const call = server({ ...BASE, ANTHROPIC_FETCH: claude() });
     const device = `anon-${uniq()}`;

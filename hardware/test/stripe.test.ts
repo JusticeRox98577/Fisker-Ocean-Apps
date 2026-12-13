@@ -19,6 +19,7 @@ let stripeCalls: { path: string; body: URLSearchParams; key: string | null }[] =
 let refundFails = false;
 /** What the fake Stripe says about a Checkout page when asked (GET checkout/sessions/<id>). */
 let sessions: Record<string, Record<string, unknown>> = {};
+let pages = 0;
 
 async function call(path: string, body?: unknown, cookie?: string, origin = ORIGIN) {
   const headers = new Headers();
@@ -97,14 +98,27 @@ beforeEach(async () => {
   stripeCalls = [];
   refundFails = false;
   sessions = {};
-  await env.DB.batch(["preorders", "build_steps", "counters", "login_links", "sessions", "stripe_events"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  pages = 0;
+  await env.DB.batch(["preorders", "late_refunds", "build_steps", "counters", "login_links", "sessions", "stripe_events"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(typeof input === "string" ? input : (input as Request).url);
     if (url.hostname !== "api.stripe.com") throw new Error(`unexpected fetch ${url}`);
     const path = url.pathname.replace("/v1/", "");
     const headers = new Headers(init?.headers);
     stripeCalls.push({ path, body: new URLSearchParams(String(init?.body ?? "")), key: headers.get("Idempotency-Key") });
-    if (path === "checkout/sessions") return Response.json({ id: "cs_1", url: "https://checkout.stripe.com/c/pay/cs_1" });
+    if (path === "checkout/sessions") {
+      // each page made is open until it's paid or expired
+      const id = `cs_test_${++pages}`;
+      const b = new URLSearchParams(String(init?.body ?? ""));
+      sessions[id] = { id, status: "open", metadata: { reservation: b.get("metadata[reservation]"), kind: b.get("metadata[kind]") } };
+      return Response.json({ id, url: "https://checkout.stripe.com/c/pay/cs_1" });
+    }
+    if (path.startsWith("checkout/sessions/") && path.endsWith("/expire")) {
+      const one = sessions[path.split("/")[2]];
+      if (!one || one.status !== "open") return Response.json({ error: { message: "Only open sessions can be expired" } }, { status: 400 });
+      one.status = "expired";
+      return Response.json(one);
+    }
     if (path.startsWith("checkout/sessions/")) {
       const one = sessions[path.split("/")[2]];
       return one ? Response.json(one) : Response.json({ error: { message: "No such checkout.session" } }, { status: 404 });
@@ -156,7 +170,91 @@ describe("paying through Stripe", () => {
     expect(b.get("success_url")).toBe(`${ORIGIN}/reservation?paid=1&session={CHECKOUT_SESSION_ID}`);
     expect([...b.values()].some((v) => v.includes(token))).toBe(false);
     await call("/api/reservation/pay", { token, method: "card" });
-    expect(stripeCalls[1].body.get("payment_method_types[0]")).toBe("card");
+    const made = stripeCalls.filter((c) => c.path === "checkout/sessions");
+    expect(made[1].body.get("payment_method_types[0]")).toBe("card");
+    // the bank page left open was closed first, so the deposit can't be paid on both
+    expect(stripeCalls.some((c) => c.path === "checkout/sessions/cs_test_1/expire")).toBe(true);
+    expect(sessions.cs_test_1.status).toBe("expired");
+    expect(sessions.cs_test_2.status).toBe("open");
+  });
+
+  it("won't make a second page once the first one was paid, until Stripe's answer is in", async () => {
+    const { token, id } = await depositAsked();
+    await call("/api/reservation/pay", { token, method: "card" });
+    sessions.cs_test_1.status = "complete";
+    sessions.cs_test_1.payment_status = "paid";
+    const again = await call("/api/reservation/pay", { token, method: "bank" });
+    expect(again.status).toBe(409);
+    expect(stripeCalls.filter((c) => c.path === "checkout/sessions")).toHaveLength(1);
+    // once the deposit is recorded, the balance gets its own page whatever happened to the deposit's
+    await hook(evt("checkout.session.completed", session(id, "deposit", 10000, { payment_status: "paid" })));
+    expect((await status(id)).status).toBe("deposit_paid");
+  });
+
+  it("refunds a bank payment that clears after they cancelled, once, and doesn't ask a cancelled person to pay again", async () => {
+    const { id, token } = await depositAsked();
+    await hook(evt("checkout.session.completed", session(id, "deposit", 10000, { payment_status: "unpaid" })));
+    expect(await status(id)).toMatchObject({ status: "deposit_requested", pay_state: "processing", deposit_pi: `pi_deposit_${id}` });
+    sent = [];
+    await call("/api/reservation/cancel", { token });
+    expect(stripeCalls.some((c) => c.path === "refunds")).toBe(false);
+    expect(await status(id)).toMatchObject({ status: "cancelled", pay_state: "" });
+    // days later it clears: refunded automatically, and the admin is told
+    sent = [];
+    await hook(evt("checkout.session.async_payment_succeeded", session(id, "deposit", 10000, { payment_status: "paid" })));
+    let refunds = stripeCalls.filter((c) => c.path === "refunds");
+    expect(refunds).toHaveLength(1);
+    expect(refunds[0].body.get("payment_intent")).toBe(`pi_deposit_${id}`);
+    expect(await status(id)).toMatchObject({ status: "cancelled", refunded_cents: 10000 });
+    expect(sent.filter((m) => m.to === env.ADMIN_EMAIL && m.text.includes("refunded automatically"))).toHaveLength(1);
+    // the same payment again (another event, or their return from Stripe): counted and announced once
+    sent = [];
+    await hook(evt("checkout.session.completed", session(id, "deposit", 10000, { payment_status: "paid" })));
+    refunds = stripeCalls.filter((c) => c.path === "refunds");
+    expect(refunds).toHaveLength(1);
+    expect((await status(id)).refunded_cents).toBe(10000);
+    expect(sent).toHaveLength(0);
+    // a bank payment bouncing after the cancellation: the admin hears, the person isn't asked to pay
+    await hook(evt("checkout.session.async_payment_failed", session(id, "balance", 69900, { payment_status: "unpaid" })));
+    expect(sent.some((m) => m.to === "sam@example.com")).toBe(false);
+    expect(sent.some((m) => m.to === env.ADMIN_EMAIL && m.text.includes("Nothing was asked of them"))).toBe(true);
+  });
+
+  it("starts over with no old payments when a cancelled reservation is confirmed again", async () => {
+    const { id, token } = await depositAsked();
+    await hook(evt("checkout.session.completed", session(id, "deposit", 10000, { payment_status: "paid" })));
+    await call("/api/reservation/cancel", { token });
+    expect(await status(id)).toMatchObject({ status: "cancelled", refunded_cents: 10000 });
+    // they open their link again and confirm, are asked for the deposit again, pay, and cancel again
+    await call("/api/reservation/confirm", { token });
+    expect(await status(id)).toMatchObject({ status: "confirmed", refunded_cents: 0, deposit_pi: null, pay_state: "" });
+    await env.DB.prepare("UPDATE preorders SET status = 'deposit_requested' WHERE id = ?1").bind(id).run();
+    await hook(evt("checkout.session.completed", { ...session(id, "deposit", 10000, { payment_status: "paid" }), payment_intent: `pi_again_${id}` }));
+    expect(await status(id)).toMatchObject({ status: "deposit_paid", deposit_pi: `pi_again_${id}` });
+    stripeCalls = [];
+    await call("/api/reservation/cancel", { token });
+    const refund = stripeCalls.find((c) => c.path === "refunds")!;
+    expect([refund.body.get("payment_intent"), refund.body.get("amount")]).toEqual([`pi_again_${id}`, "10000"]);
+    expect(await status(id)).toMatchObject({ status: "cancelled", refunded_cents: 10000 });
+  });
+
+  it("lets the admin refund the balance too after a cancellation that followed paying in full", async () => {
+    const { id, token, cookie } = await depositAsked();
+    await hook(evt("checkout.session.completed", session(id, "deposit", 10000, { payment_status: "paid" })));
+    await call("/api/admin/preorders/request", { product: "supernova", kind: "balance" }, cookie, ADMIN);
+    await hook(evt("checkout.session.completed", session(id, "balance", 69900, { payment_status: "paid" })));
+    expect((await status(id)).status).toBe("paid");
+    // the balance email sent a fresh link: use it (written here instead of read from the email)
+    await env.DB.prepare("UPDATE preorders SET token_hash = ?2 WHERE id = ?1").bind(id, await sha256(token)).run();
+    await call("/api/reservation/cancel", { token });
+    expect((await status(id)).status).toBe("cancelled");
+    // marking it confirmed would lose track of the money: refused until it's refunded
+    expect((await call("/api/admin/preorders/mark", { id, status: "confirmed" }, cookie, ADMIN)).status).toBe(409);
+    stripeCalls = [];
+    expect((await call("/api/admin/preorders/refund", { id }, cookie, ADMIN)).body).toMatchObject({ refunded: 79900 });
+    expect(stripeCalls.map((c) => [c.body.get("payment_intent"), c.body.get("amount")])).toEqual([
+      [`pi_balance_${id}`, "69900"], [`pi_deposit_${id}`, "10000"],
+    ]);
   });
 
   it("marks a card payment paid from the webhook, once, and emails a receipt", async () => {

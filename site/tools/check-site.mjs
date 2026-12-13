@@ -6,6 +6,7 @@
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, dirname, relative, resolve, extname } from "node:path";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../public/", import.meta.url));
@@ -179,6 +180,18 @@ for (const f of files.filter((f) => f.endsWith(".css"))) {
     if (/^https?:/.test(m[1])) { fail(rel(f), `third-party url ${m[1]}`); continue; }
     checkRef(rel(f), m[1], f);
   }
+}
+
+// The document pages are written by tools/build-pages.mjs: public/ must match what it writes, or the next
+// build-all would undo a hand edit (it once nearly dropped the pre-order and Stripe sections of the privacy policy).
+try {
+  execFileSync(process.execPath, [fileURLToPath(new URL("build-pages.mjs", import.meta.url))], {
+    env: { ...process.env, PAGES_CHECK: "1" },
+    encoding: "utf8",
+  });
+} catch (e) {
+  for (const line of String(e.stdout ?? "").split("\n").filter((l) => l.startsWith("STALE"))) fail("build-pages", line.slice(6));
+  if (!String(e.stdout ?? "").includes("STALE")) fail("build-pages", String(e.stderr || e.message).trim().split("\n")[0]);
 }
 
 // Sizes worth watching.

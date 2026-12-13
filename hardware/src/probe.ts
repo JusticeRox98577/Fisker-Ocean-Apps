@@ -34,10 +34,11 @@ export async function upload(env: Env, req: Request, now: number): Promise<Respo
   if ((await bump(env.DB, `probe:${await sha256(`hardware:${ip}`)}`, HOUR, now)) > 40) {
     return json({ error: "Too many reports. Try again later." }, 429);
   }
-  if ((await bump(env.DB, "probe:all", DAY, now)) > 200) return json({ error: "Too many reports today." }, 429);
   const body = new Uint8Array(await req.arrayBuffer());
   if (body.length === 0 || body.length > MAX_BYTES) return json({ error: "Empty or too big." }, 400);
   if (new TextDecoder().decode(body.subarray(0, MAGIC.length)) !== MAGIC) return json({ error: "Not a probe report." }, 400);
+  // the shared daily budget counts only reports, so junk can't use it up
+  if ((await bump(env.DB, "probe:all", DAY, now)) > 200) return json({ error: "Too many reports today." }, 429);
   const stamp = new Date(now).toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
   const rand = [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const id = `${stamp}-${rand}`;
@@ -45,12 +46,21 @@ export async function upload(env: Env, req: Request, now: number): Promise<Respo
   return json({ ok: true, id });
 }
 
+/** How many reports the admin list shows: the newest. */
+const LIST_MAX = 1000;
+
 export async function list(env: Env): Promise<Response> {
   if (!env.RELEASES) return json({ reports: [] });
-  const res = await env.RELEASES.list({ prefix: "probe/", limit: 1000 });
-  const reports = res.objects
-    .map((o) => ({ id: o.key.slice("probe/".length).replace(/\.txt$/, ""), size: o.size, uploaded: o.uploaded.toISOString() }))
-    .sort((a, b) => (a.id < b.id ? 1 : -1));
+  // R2 lists keys oldest first (ids start with the time), so page through all of them and keep the newest
+  let reports: { id: string; size: number; uploaded: string }[] = [];
+  let cursor: string | undefined;
+  do {
+    const res = await env.RELEASES.list({ prefix: "probe/", limit: 1000, ...(cursor ? { cursor } : {}) });
+    reports.push(...res.objects.map((o) => ({ id: o.key.slice("probe/".length).replace(/\.txt$/, ""), size: o.size, uploaded: o.uploaded.toISOString() })));
+    if (reports.length > LIST_MAX) reports = reports.slice(-LIST_MAX);
+    cursor = res.truncated ? res.cursor : undefined;
+  } while (cursor);
+  reports.sort((a, b) => (a.id < b.id ? 1 : -1));
   return json({ reports });
 }
 

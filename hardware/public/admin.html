@@ -138,6 +138,16 @@
         <p class="muted small" id="code-msg" role="status"></p>
         <p class="code-out" id="code-out" hidden></p>
       </details>
+      <details class="card fold">
+        <summary>Register a SuperNova's device key</summary>
+        <p class="muted small">The box's device key (Ed25519 public key, 64 hex digits), from when the box is made. The car screen signs with it to start pairing a phone, and the nRF9151 signs its check-ins: knowing the device ID alone isn't enough. A box without one can't pair phones.</p>
+        <div class="row">
+          <input class="input" id="key-uid" placeholder="Device ID, 24 hex digits" aria-label="Device ID" autocomplete="off" spellcheck="false">
+          <input class="input" id="key-pub" placeholder="Device key, 64 hex digits" aria-label="Device key" autocomplete="off" spellcheck="false">
+          <button class="btn btn-primary btn-small" type="button" id="key-set">Register</button>
+        </div>
+        <p class="muted small" id="key-msg" role="status"></p>
+      </details>
       <ul class="people" id="boxes"></ul>
     </section>
 

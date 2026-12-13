@@ -1,6 +1,7 @@
 import { createExecutionContext, createScheduledController, env, waitOnExecutionContext } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 import worker, { type Env } from "../src/index";
+import { ipNetwork } from "../src/auth";
 import { parseReport } from "../src/reports";
 
 const API = "https://api.oceanlive.org";
@@ -371,7 +372,7 @@ describe("review sign-in", () => {
     expect((await s.call(`${API}/auth/email/verify`, post({ email, code: CODE }))).status).toBe(200);
   });
 
-  it("stops taking the review code after 20 wrong guesses over all requests, until REVIEW_CODE changes", async () => {
+  it("stops taking the review code after 20 wrong guesses in a day over all requests, until the next day or REVIEW_CODE changes", async () => {
     const email = reviewAddress();
     const s = server({ REVIEW_EMAIL: email, REVIEW_CODE: CODE });
     for (let start = 0; start < 4; start++) {
@@ -383,9 +384,11 @@ describe("review sign-in", () => {
     const res = await s.call(`${API}/auth/email/verify`, post({ email, code: CODE }));
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "code_expired" });
+    // The lock is for the day only: it is kept for two days at most, never for months.
+    const day = new Date().toISOString().slice(0, 10);
+    expect(await env.ASK_KV.get(`rvf:${await sha256Hex(`${env.IP_SALT ?? ""}|${email}|${CODE}`)}:${day}`)).toBe("20");
     // A new REVIEW_CODE works again (the hourly request limit is cleared here to get past it).
-    const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email)))]
-      .map((b) => b.toString(16).padStart(2, "0")).join("");
+    const hash = await sha256Hex(email);
     await env.ASK_KV.delete(`ec:${hash}`);
     const s2 = server({ REVIEW_EMAIL: email, REVIEW_CODE: "975310" });
     expect((await s2.call(`${API}/auth/email/start`, post({ email }, { "CF-Connecting-IP": ip() }))).status).toBe(200);
@@ -433,5 +436,31 @@ describe("review sign-in", () => {
     // Other accounts are unaffected.
     const c = await account();
     expect((await s.call(`${API}/rewards/play`, post({}, c.auth))).status).toBe(400);
+  });
+});
+
+// ── Per-network limits ────────────────────────────────────────
+
+describe("ipNetwork", () => {
+  it("keeps IPv4 as it is and cuts IPv6 to its /64", () => {
+    expect(ipNetwork("203.0.113.7")).toBe("203.0.113.7");
+    expect(ipNetwork("2001:db8:1:2:aaaa:bbbb:cccc:dddd")).toBe("2001:db8:1:2::/64");
+    expect(ipNetwork("2001:DB8:0001:0002::1")).toBe("2001:db8:1:2::/64");
+    expect(ipNetwork("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(ipNetwork("::ffff:198.51.100.4")).toBe("198.51.100.4");
+    expect(ipNetwork("fe80::1%eth0")).toBe("fe80:0:0:0::/64");
+    expect(ipNetwork("unknown")).toBe("unknown");
+  });
+
+  it("holds email code requests from one IPv6 /64 to 20 an hour", async () => {
+    const s = server();
+    const net = `2001:db8:${(Date.now() % 0xffff).toString(16)}:${(++n % 0xffff).toString(16)}`;
+    for (let i = 0; i < 20; i++) {
+      const res = await s.call(`${API}/auth/email/start`, post({ email: `net-${uniq()}@example.org` }, { "CF-Connecting-IP": `${net}::${(i + 1).toString(16)}` }));
+      expect(res.status).toBe(200);
+    }
+    const res = await s.call(`${API}/auth/email/start`, post({ email: `net-${uniq()}@example.org` }, { "CF-Connecting-IP": `${net}:1:2:3:4` }));
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: "rate_limited" });
   });
 });

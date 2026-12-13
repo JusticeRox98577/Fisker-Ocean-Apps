@@ -58,7 +58,10 @@ const SESSION_DAYS = 365;
 const WEB_SESSION_DAYS = 30;
 const CODE_MINUTES = 10;
 const CODE_ATTEMPTS = 5;
-/** Wrong guesses at the review address, over all its code requests, before REVIEW_CODE stops working. */
+/**
+ * Wrong guesses at the review address in a day (UTC), over all its code requests, before REVIEW_CODE stops
+ * working for the rest of that day. A day, not months: the address is public, so anyone can trip the lock.
+ */
 export const REVIEW_FAILS = 20;
 const MAX_NAME = 60;
 
@@ -320,7 +323,7 @@ async function emailStart(request: Request, env: AuthEnv, raw: unknown): Promise
   if (!EMAIL.test(email)) return json({ error: "bad_email" }, 400);
 
   // At most 5 codes per address and 20 per network an hour.
-  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const ip = clientNetwork(request);
   const keys = [`ec:${await sha256Hex(email)}`, `eip:${await sha256Hex(`${env.IP_SALT ?? ""}|${ip}`)}`];
   const counts = await Promise.all(keys.map((k) => env.ASK_KV.get(k).then((v) => (v ? parseInt(v, 10) : 0))));
   if (counts[0] >= 5 || counts[1] >= 20) return json({ error: "rate_limited" }, 429);
@@ -353,15 +356,21 @@ async function emailVerify(env: AuthEnv, rawEmail: unknown, rawCode: unknown, de
   const row = await db.prepare("SELECT code_hash, expires, attempts FROM email_codes WHERE email = ?").bind(email)
     .first<{ code_hash: string; expires: string; attempts: number }>();
   if (!row || Date.parse(row.expires) < Date.now() || row.attempts >= CODE_ATTEMPTS) return json({ error: "code_expired" }, 401);
-  // The review code never changes, so wrong guesses at it add up across starts: after REVIEW_FAILS
-  // the review code stops working until the owner sets a new REVIEW_CODE (the counter is per code).
+  // The review code never changes, so wrong guesses at it add up across starts: after REVIEW_FAILS in a day
+  // the review code stops working until the next day (UTC), or until the owner sets a new REVIEW_CODE (the
+  // counter is per code). That keeps guessing to REVIEW_FAILS a day, and a stranger who trips the lock on
+  // purpose (the address is public) shuts reviewers out for the rest of the day only, not for months.
   const review = reviewCode(env, email);
-  const failKey = review ? `rvf:${await codeHash(env, email, review)}` : null;
+  const day = new Date().toISOString().slice(0, 10);
+  const failKey = review ? `rvf:${await codeHash(env, email, review)}:${day}` : null;
   const fails = failKey ? parseInt((await env.ASK_KV.get(failKey)) ?? "0", 10) || 0 : 0;
   if (failKey && fails >= REVIEW_FAILS) return json({ error: "code_expired" }, 401);
   if (code.length !== 6 || (await codeHash(env, email, code)) !== row.code_hash) {
     await db.prepare("UPDATE email_codes SET attempts = attempts + 1 WHERE email = ?").bind(email).run();
-    if (failKey) await env.ASK_KV.put(failKey, String(fails + 1), { expirationTtl: 180 * 86_400 });
+    if (failKey) {
+      await env.ASK_KV.put(failKey, String(fails + 1), { expirationTtl: 2 * 86_400 });
+      if (fails + 1 === REVIEW_FAILS) console.warn(`review sign-in locked for ${day}: ${REVIEW_FAILS} wrong codes`);
+    }
     return json({ error: "wrong_code" }, 401);
   }
   await db.prepare("DELETE FROM email_codes WHERE email = ?").bind(email).run();
@@ -509,6 +518,38 @@ function googleAudiences(env: AuthEnv): string[] {
 
 function list(v: string | undefined): string[] {
   return (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+/**
+ * The client's network for per-network limits: an IPv4 address as it is, an IPv6 address cut to its /64.
+ * One IPv6 host can pick a new address from its /64 for every request, so counting the full address
+ * would let it slip past every limit. The same as ipNetwork in mail/src/list.ts.
+ */
+export function ipNetwork(ip: string): string {
+  const s = ip.trim().toLowerCase().split("%")[0];
+  if (!s.includes(":")) return s;
+  let addr = s;
+  const v4 = /^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(addr);
+  if (v4) {
+    const [a, b, c, d] = v4.slice(2).map(Number);
+    if (/^(0{0,4}:){0,5}:?ffff:$/.test(v4[1]) || v4[1] === "::ffff:") return `${a}.${b}.${c}.${d}`;
+    addr = `${v4[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const parts = addr.split("::");
+  if (parts.length > 2) return s;
+  const head = parts[0] ? parts[0].split(":") : [];
+  const tail = parts.length === 2 && parts[1] ? parts[1].split(":") : [];
+  const groups = parts.length === 2 ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail] : head;
+  if (groups.length !== 8 || !groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return s;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => parseInt(g, 16).toString(16))
+    .join(":")}::/64`;
+}
+
+/** The client's network (see ipNetwork) from CF-Connecting-IP, or "unknown". */
+export function clientNetwork(request: Request): string {
+  return ipNetwork(request.headers.get("CF-Connecting-IP") ?? "unknown");
 }
 
 export async function sha256Hex(s: string): Promise<string> {

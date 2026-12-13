@@ -207,7 +207,7 @@ write({
     <p>More in <a href="/help">Help</a> and on the <a href="/">home page</a>.</p>
 
     <h2 id="who">Who makes it</h2>
-    <p>Ocean Live is made by an independent Fisker Ocean owner, for other owners. It isn't made by Fisker, a dealer or a workshop.</p>
+    <p>Ocean Live is made by Ocean Live LLC, a small Washington company started by an independent Fisker Ocean owner, for other owners. It isn't made by Fisker, a dealer or a workshop.</p>
     <div class="callout sand">
       <p>Ocean Live is not affiliated with or endorsed by Fisker Inc. "Fisker" and "Fisker Ocean" are trademarks of their respective owners and are used only to describe the car the app works with.</p>
     </div>

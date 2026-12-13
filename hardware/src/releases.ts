@@ -69,8 +69,22 @@ export function checkNova(img: Uint8Array, target: Target, ownerPub: Uint8Array)
   if (img.length !== area + size) return "The image size doesn't match its header.";
   const digest = blake2b(new Uint8Array([...img.slice(0, 64), ...img.slice(area)]), { dkLen: 64 });
   if (!eddsa.verify(img.slice(64, 128), digest, ownerPub)) return "The signature doesn't match the owner key.";
+  // Both nRF9151 lines are chip 3, so the signed header's name (offset 24) says which build it is: a SuperNova
+  // image offered to Light boards (or the other way round) would run on the wrong hardware.
+  const line = NRF_LINE[target];
+  if (line) {
+    const name = new TextDecoder().decode(img.slice(24, 48)).replace(/\0[\s\S]*$/, "").trim().toLowerCase();
+    const named = /^(nova )?light/.test(name) ? "nrf-light" : /^(super)?nova/.test(name) && !name.includes("light") ? "nrf-nova" : "";
+    if (named !== target) {
+      return named
+        ? `That image is the ${named === "nrf-light" ? "Light" : "SuperNova"} build ("${name}"), not ${target}.`
+        : `Name the image after its build when signing, so the two nRF9151 lines can't be mixed up: novaboot.py sign --name "${line} <version>".`;
+    }
+  }
   return u32(img, 8);
 }
+/** What an nRF9151 image's header name must start with for each line (both are chip 3). */
+const NRF_LINE: Record<string, string> = { "nrf-light": "light", "nrf-nova": "supernova" };
 
 async function sha256(data: ArrayBuffer): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", data)));

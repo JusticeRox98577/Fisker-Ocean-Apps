@@ -1249,7 +1249,9 @@ final class Car: ObservableObject {
                 }
                 _ = try await query("ATST20")
             } catch {
-                // The connection dropped; the outcomes so far stay on screen.
+                // The connection dropped; the outcomes so far stay on screen. Say so if a module was left
+                // unfinished, or the card would vanish with no word on whether it acted.
+                if stop == nil && outcomes.count < ecus.count { stop = .noAnswer }
             }
             bus.unlock()
             if let stop {

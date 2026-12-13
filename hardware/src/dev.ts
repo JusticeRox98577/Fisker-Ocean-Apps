@@ -120,9 +120,16 @@ export async function checkin(env: Env, body: Record<string, unknown>, now: numb
   if (h.serial && seed) {
     const cert = await env.DB.prepare("SELECT * FROM dev_certs WHERE serial = ?1").bind(h.serial).first<CertRow>();
     if (cert && cert.status === "active" && cert.uid === h.uid && cert.lease > 0) {
+      // The HELLO isn't signed, so its start count can't be taken on trust: a box can't have counted past
+      // the last lease sent to it (starts at that renewal + lease), so a renewal is only made from a count
+      // up to there. Otherwise a forged HELLO far ahead would buy a lease that outlives a revocation.
+      const last = await env.DB.prepare(
+        "SELECT MAX(dev_starts) AS starts FROM dev_checkins WHERE serial = ?1 AND token LIKE '%renew'",
+      ).bind(cert.serial).first<{ starts: number | null }>();
+      const possible = last?.starts == null || h.devStarts <= last.starts + cert.lease;
       // renew when half the lease is used (or it ran out)
       const left = h.leaseUntil > h.devStarts ? h.leaseUntil - h.devStarts : 0;
-      if (left * 2 <= cert.lease) {
+      if (possible && left * 2 <= cert.lease) {
         tokens.push(makeToken(seed, TOKEN_RENEW, cert.serial, uid, h.devStarts + cert.lease, issued));
         sent = sent ? `${sent}+renew` : "renew";
       }

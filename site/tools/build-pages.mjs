@@ -23,12 +23,12 @@ page({
   description: "How Ocean Live, the independent Fisker Ocean companion app, handles your data: what stays on your phone, what an account holds (including its balance and rewards), what &quot;Any questions?&quot; sends, the email list, and how to have it deleted.",
   canonical: "https://oceanlive.org/privacy",
   body: `
-${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 27 November 2026 (added: the Nova hardware beta sign-up)")}
+${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 28 November 2026 (added: Nova pre-orders)")}
 
 <article class="doc">
   <div class="wrap narrow">
     <div class="sheet">
-    <p>Ocean Live is an independent app made by an owner, Justice MontgomeryWalkup, for other Fisker Ocean owners. This policy covers the Android, Wear OS, iPhone and Apple Watch apps, the Ocean Live mailing list and the Nova hardware beta sign-up.</p>
+    <p>Ocean Live is an independent app for Fisker Ocean owners, made by Ocean Live LLC, a Washington company founded by an Ocean owner, Justice MontgomeryWalkup. Ocean Live LLC is responsible for the data described here. This policy covers the Android, Wear OS, iPhone and Apple Watch apps, the Ocean Live mailing list and the Nova hardware beta sign-up.</p>
 
     <ul class="toc" aria-label="Sections">
       <li><a href="#short">The short version</a></li>
@@ -47,6 +47,7 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 27 Novem
       <li><a href="#watches">Watches, widgets and car screens</a></li>
       <li><a href="#mailing-list">Mailing list</a></li>
       <li><a href="#nova-beta">Nova hardware beta</a></li>
+      <li><a href="#preorders">Nova pre-orders</a></li>
       <li><a href="#children">Children</a></li>
       <li><a href="#changes">Changes</a></li>
       <li><a href="#contact">Contact</a></li>
@@ -195,7 +196,7 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 27 Novem
     <ul>
       <li>your email address, and whatever else you choose to fill in: your name, country or region, which Ocean you have, which phone you use, which Nova products you'd like to test, your five most important features in order, a feature you wrote in, whether you'd install it yourself, and your notes;</li>
       <li>when you signed up and when you last changed your answer (signing up again with the same address replaces your earlier answer);</li>
-      <li>if you are picked as a tester: that you were picked and when, a hash of the code in your invitation link, and whether and when you said yes or no.</li>
+      <li>if you are picked as a tester: that you were picked and when, a hash of the code in your invitation link, and whether and when you said yes or no. Saying yes means signing the first-generation disclosure: the name you type, the signature you draw (as an image), when, and which version are kept as the record of what you agreed to.</li>
     </ul>
     <p>To limit abuse, the server counts sign-ups, and tries of invitation links, per network for an hour, stored only as a hash of the IP address and deleted within a day. That count is not linked to your email address.</p>
     <p>What everyone can see: only totals, on hardware.oceanlive.org: how many people signed up, how many are interested in each Nova product, and how many test boards are taken. Never your name, email address or answers.</p>
@@ -203,6 +204,16 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 27 Novem
     <p>Who processes it: <strong>Cloudflare</strong> stores it and runs the server. If you are picked, the invitation email is delivered by <strong>Resend</strong>, so it receives your email address and that email, and a copy is kept in the developer's mailbox on the Ocean Live mail server. The sign-up page sets no cookies. (Its admin page, for the developer only, sets one strictly necessary sign-in cookie.)</p>
     <p>How long: until the Nova beta is over, or until you ask for it to be deleted, whichever comes first. Email <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a> to have your answer deleted, or to ask what is held.</p>
     <p>The legal basis in the EU and UK is your consent, given when you sign up, which you can withdraw at any time by asking for your answer to be deleted.</p>
+
+    <h2 id="preorders">Nova pre-orders (only if you reserve)</h2>
+    <p>At <a href="https://preorder.oceanlive.org/">preorder.oceanlive.org</a> you can reserve Nova hardware (the Nova Light or the SuperNova) from Ocean Live LLC. Reserving is free and takes no payment details. It is separate from the app, your account, the mailing list and the beta sign-up.</p>
+    <p>What is stored, in the same Cloudflare D1 database as the beta sign-up, which only the developer can read: your email address, which product you reserved, the price and deposit when you reserved, whatever else you choose to fill in (your name, state, which Ocean you have, your notes), the state of your reservation (waiting for confirmation, reserved, deposit asked for or paid, the rest asked for or paid, cancelled), when each of those happened, its build batch, and a hash of the code in your reservation link. Before reserving you sign the first-generation disclosure: the name you type, the signature you draw (as an image), when you signed and which version of the disclosure, are kept with your reservation as the record of what you agreed to.</p>
+    <p>To limit abuse, the server counts reservations and link tries per network for an hour, stored only as a hash of the IP address and deleted within a day.</p>
+    <p>What everyone can see: how many people have reserved each product, its current price, and each batch's build progress. Never who.</p>
+    <p>Why: to know when enough people have reserved a product to build it, to email you about your reservation (the confirmation, the deposit request when the batch is built, and shipping), and to keep a record of the order. Never sold or shared, and never used for anything else.</p>
+    <p>Who processes it: <strong>Cloudflare</strong> stores it and runs the server, and the emails are delivered by <strong>Resend</strong>, with a copy in the developer's mailbox on the Ocean Live mail server. When you pay a deposit or the rest of the price, <strong>Stripe</strong> handles your payment details (card or bank account) on its own payment page; Ocean Live never sees your card or account number, only that you paid, how much, and Stripe's payment reference. The pre-order pages set no cookies.</p>
+    <p>How long: a reservation you never confirm is deleted after 7 days. Others are kept while your order is open, and afterwards for as long as the law requires for business records. Email <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a> to have yours deleted, or to ask what is held.</p>
+    <p>The legal basis in the EU and UK is taking steps at your request before entering into a contract, and then performing it.</p>
 
     <h2 id="children">Children</h2>
     <p>Ocean Live is meant for vehicle owners and is not directed at children.</p>
@@ -339,7 +350,7 @@ ${docHero("Reward", "Pre-registration reward terms", "What you get for pre-regis
     </ul>
 
     <h2 id="who">Who runs this</h2>
-    <p>Ocean Live is an independent app made by an Ocean owner. Google and Apple are not sponsors of this reward and are not responsible for it. Questions: <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a>. These terms are governed by the laws of the State of Washington, USA, except where the law where you live gives you rights that can't be waived.</p>
+    <p>Ocean Live is an independent app made by Ocean Live LLC, a Washington company started by an Ocean owner. Google and Apple are not sponsors of this reward and are not responsible for it. Questions: <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a>. These terms are governed by the laws of the State of Washington, USA, except where the law where you live gives you rights that can't be waived.</p>
     </div>
   </div>
 </article>`,
@@ -370,6 +381,9 @@ ${docHero("Credits", "Credits and licences", "The work this website is built wit
       <li>The banner of the sign-in code email (<a href="/email/header.png">header.png</a>) is made from that drawing.</li>
     </ul>
     <p>Neither the model's author nor Fisker Inc. made or endorses this website. No Fisker logos, wordmarks or photos are used.</p>
+
+    <h2 id="kicad">Part models on the Inside SuperNova page</h2>
+    <p>Most of the electronic part models on <a href="/inside">Inside SuperNova</a> come from the <a href="https://www.kicad.org/libraries/license/" rel="noopener">KiCad libraries</a>, licensed CC BY-SA 4.0 with an exception for use in designs. The boards themselves are Ocean Live designs.</p>
 
     <h2 id="three">three.js</h2>
     <p>3D rendering by <a href="https://threejs.org/" rel="noopener">three.js</a> 0.186.1, including its GLTFLoader, meshopt decoder, RoomEnvironment and post-processing add-ons. Copyright 2010-2026 three.js authors. <a href="/vendor/three/LICENSE">MIT licence</a>.</p>

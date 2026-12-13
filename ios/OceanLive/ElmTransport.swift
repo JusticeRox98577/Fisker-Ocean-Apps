@@ -43,6 +43,13 @@ final class ElmTransport: NSObject {
     private var reply: CheckedContinuation<String, Error>?
     private var replyToken = UUID()
     private var buffer = ""
+    /// A command timed out: its late reply, or the "STOPPED" the next command's first byte would cause, may still
+    /// come in. The next send() first lets the adapter settle, so that reply isn't taken as the next command's.
+    private var stale = false
+    /// Settling after a timeout: incoming data is thrown away, and no command may be sent.
+    private var draining = false
+    private var drainSawPrompt = false
+    private var drainLastData = Date()
 
     private var onFound: (@MainActor (FoundAdapter) -> Void)?
     var onDisconnected: (@MainActor () -> Void)?
@@ -100,8 +107,11 @@ final class ElmTransport: NSObject {
 
     /// Sends one command and waits for the ELM327 ">" prompt.
     func send(_ command: String, timeout: Double = 4) async throws -> String {
+        guard peripheral != nil, writeChar != nil else { throw ElmError.disconnected }
+        guard reply == nil, !draining else { throw ElmError.busy }
+        if stale, let p = peripheral, let c = writeChar { await resync(p, c) }
         guard let p = peripheral, let c = writeChar else { throw ElmError.disconnected }
-        guard reply == nil else { throw ElmError.busy }
+        guard reply == nil, !draining else { throw ElmError.busy }
         let token = UUID()
         return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<String, Error>) in
             buffer = ""
@@ -112,10 +122,31 @@ final class ElmTransport: NSObject {
                 try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
                 if self.replyToken == token, let pending = self.reply {
                     self.reply = nil
+                    self.stale = true
                     pending.resume(throwing: ElmError.timeout)
                 }
             }
         }
+    }
+
+    /// Brings the adapter back in step after a command timed out. Sends ATI (harmless: it only reports the
+    /// adapter's version and puts nothing on the car's network; never a bare return, which would repeat the last
+    /// command) and throws away everything that comes in until a ">" has been followed by a short quiet spell:
+    /// the timed-out command's late reply, a "STOPPED" if ATI interrupted it, and ATI's own reply.
+    private func resync(_ p: CBPeripheral, _ c: CBCharacteristic) async {
+        draining = true
+        drainSawPrompt = false
+        drainLastData = Date()
+        buffer = ""
+        p.writeValue(Data("ATI\r".utf8), for: c, type: writeType)
+        let start = Date()
+        while peripheral === p, !Task.isCancelled, Date().timeIntervalSince(start) < 2 {
+            if drainSawPrompt, Date().timeIntervalSince(drainLastData) >= 0.3 { break }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        draining = false
+        stale = false
+        buffer = ""
     }
 
     func initialize(_ commands: [String] = Elm.initCommands) async throws {
@@ -157,6 +188,7 @@ final class ElmTransport: NSObject {
     }
 
     private func teardown(_ error: Error) {
+        stale = false // a new link starts in step: it is set up from scratch
         writeChar = nil
         notifyChar = nil
         peripheral = nil
@@ -186,6 +218,14 @@ final class ElmTransport: NSObject {
 
     private func onData(_ data: Data) {
         buffer += String(decoding: data, as: UTF8.self)
+        if draining {
+            drainLastData = Date()
+            if buffer.contains(">") {
+                drainSawPrompt = true
+                buffer = ""
+            }
+            return
+        }
         if let end = buffer.firstIndex(of: ">") {
             let text = String(buffer[..<end])
             buffer = ""

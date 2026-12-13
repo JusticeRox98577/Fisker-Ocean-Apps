@@ -9,6 +9,8 @@ import org.bouncycastle.math.ec.rfc8032.Ed25519
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -93,20 +95,39 @@ class NovaPhone(private val context: Context) {
         return g.generateKey()
     }
 
-    /** The phone's Ed25519 seed, made on first use. */
+    /**
+     * The phone's Ed25519 seed, made on first use. If the stored seed can't be opened any more (the
+     * Keystore key was lost or invalidated, e.g. by an OS upgrade), a new seed is made and the old
+     * pairing is dropped, since the car only knows the old key: the owner pairs again.
+     */
     @Synchronized
     fun seed(): ByteArray {
         prefs.getString("key", null)?.let { stored ->
-            val raw = Base64.decode(stored, Base64.NO_WRAP)
-            val c = Cipher.getInstance("AES/GCM/NoPadding")
-            c.init(Cipher.DECRYPT_MODE, aes(), GCMParameterSpec(128, raw, 0, 12))
-            return c.doFinal(raw, 12, raw.size - 12)
+            try {
+                val raw = Base64.decode(stored, Base64.NO_WRAP)
+                val c = Cipher.getInstance("AES/GCM/NoPadding")
+                c.init(Cipher.DECRYPT_MODE, aes(), GCMParameterSpec(128, raw, 0, 12))
+                return c.doFinal(raw, 12, raw.size - 12)
+            } catch (e: GeneralSecurityException) {
+                dropKey()
+            } catch (e: IllegalArgumentException) {
+                dropKey()
+            }
         }
         val seed = ByteArray(32).also { SecureRandom().nextBytes(it) }
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE, aes())
         prefs.edit().putString("key", Base64.encodeToString(c.iv + c.doFinal(seed), Base64.NO_WRAP)).apply()
         return seed
+    }
+
+    /** Forget the stored seed, its Keystore key and the pairing that used it. */
+    private fun dropKey() {
+        prefs.edit().remove("key").remove("uid").remove("slot").remove("pendingCode").apply()
+        try {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS)
+        } catch (_: Exception) {
+        }
     }
 
     /* ---- the server (blocking: call off the main thread) ---- */
@@ -131,7 +152,7 @@ class NovaPhone(private val context: Context) {
     fun cancelPairing() = prefs.edit().remove("pendingCode").apply()
 
     /** Letters and digits only, upper case: how both kinds of code are compared. */
-    fun cleanCode(code: String) = code.uppercase().filter { it.isLetterOrDigit() }
+    fun cleanCode(code: String) = Companion.cleanCode(code)
 
     /** A Nova Light: the 12-letter code printed inside its box pairs this phone at once. */
     fun claim(code: String) {
@@ -144,16 +165,17 @@ class NovaPhone(private val context: Context) {
     /** Send this phone's key for the code on the car screen. */
     fun requestPairing(code: String) {
         val name = "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(40)
-        call("/api/box/pair/request", JSONObject().put("code", code.trim().uppercase().replace(" ", ""))
+        val clean = cleanCode(code)
+        call("/api/box/pair/request", JSONObject().put("code", clean)
             .put("phonePub", NovaCommands.hex(NovaCommands.publicKey(seed()))).put("phoneName", name))
-        prefs.edit().putString("pendingCode", code.trim().uppercase().replace(" ", "")).apply()
+        prefs.edit().putString("pendingCode", clean).apply()
     }
 
     /** "waiting", "requested", "paired", "refused", "expired" or "none"; on "paired" the car and slot are kept. */
     fun pairingStatus(): String {
         val code = pendingCode ?: return if (paired) "paired" else "none"
         val j = try {
-            call("/api/box/pair/status?code=$code")
+            call("/api/box/pair/status?code=${URLEncoder.encode(cleanCode(code), "UTF-8")}")
         } catch (e: ServerError) {
             if (e.code != 404) throw e
             cancelPairing()
@@ -236,10 +258,17 @@ class NovaPhone(private val context: Context) {
         return Status.parse(call("/api/box/status?uid=$u&slot=$slot&t=$t&sig=$sig"))
     }
 
-    fun forget() = prefs.edit().remove("uid").remove("slot").remove("pendingCode").remove("demo").apply()
+    /** Unpair and start over: the next pairing uses a new key. */
+    fun forget() {
+        prefs.edit().remove("demo").apply()
+        dropKey()
+    }
 
     companion object {
         const val BASE = "https://hardware.oceanlive.org"
         private const val ALIAS = "nova_phone_key"
+
+        /** As the server does it: upper case, then only A-Z and 0-9 are kept. */
+        fun cleanCode(code: String) = code.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
     }
 }

@@ -34,12 +34,13 @@ async function signIn() {
 }
 
 /** A .nova image as novaboot.py sign makes it. */
-function nova(target: number, version: number, signer = 0, key = owner, codeLen = 1000): Uint8Array {
+function nova(target: number, version: number, signer = 0, key = owner, codeLen = 1000, name = ""): Uint8Array {
   const code = Uint8Array.from({ length: codeLen }, (_, i) => (i * 7) & 255);
   const h = new Uint8Array(64);
   const dv = new DataView(h.buffer);
   dv.setUint32(0, 0x4d49564e, true); h[4] = 1; h[5] = target; h[6] = signer;
   dv.setUint32(8, version, true); dv.setUint32(12, code.length, true);
+  h.set(new TextEncoder().encode(name).slice(0, 23), 24);
   const sig = eddsa.sign(blake2b(new Uint8Array([...h, ...code]), { dkLen: 64 }), key);
   const area = target === 3 ? 0x200 : 0x100;
   const out = new Uint8Array(area + code.length);
@@ -96,8 +97,12 @@ describe("releases", () => {
     const cookie = await signIn();
     const up = (img: Uint8Array, t: string) => call(`/api/admin/releases?target=${t}`, { method: "POST", body: img, cookie });
     expect((await up(nova(1, 0x00010000), "nrf-light")).status).toBe(400); // a supervisor image
-    expect((await up(nova(3, 0x00040002), "nrf-light")).status).toBe(200);
-    expect((await up(nova(3, 0x00010000), "nrf-nova")).status).toBe(200);
+    // both lines are chip 3: the signed header's name says which build it is
+    expect((await up(nova(3, 0x00050000, 0, owner, 1000, "supernova 0.5.0"), "nrf-light")).status).toBe(400);
+    expect((await up(nova(3, 0x00050000, 0, owner, 1000, "light 0.5.0"), "nrf-nova")).status).toBe(400);
+    expect((await up(nova(3, 0x00050000, 0, owner, 1000, "nrf 0.5.0"), "nrf-light")).status).toBe(400); // no line named
+    expect((await up(nova(3, 0x00040002, 0, owner, 1000, "light 0.4.2"), "nrf-light")).status).toBe(200);
+    expect((await up(nova(3, 0x00010000, 0, owner, 1000, "supernova 0.1.0"), "nrf-nova")).status).toBe(200);
     const light = ((await (await call("/api/updates?target=nrf-light&have=0")).json()) as any).update;
     const fresh = ((await (await call("/api/updates?target=nrf-nova&have=0")).json()) as any).update;
     expect([light.label, fresh.label]).toEqual(["0.4.2", "0.1.0"]);

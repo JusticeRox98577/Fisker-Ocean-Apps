@@ -114,6 +114,17 @@ describe("developer access", () => {
     expect(log.checkins.map((c: any) => c.token)).toEqual(["renew", "", "renew"]);
   });
 
+  it("doesn't renew from a start count past the last lease it sent (a forged HELLO)", async () => {
+    const cookie = await signIn();
+    await call("/api/admin/dev/register", { method: "POST", body: JSON.stringify({ cert: cert(7, 50) }), cookie });
+    expect(readToken((await checkin(hello({ serial: 7, starts: 0, until: 0, lease: 50 }))).tokens[0]).until).toBe(50);
+    // the box can't have started developer firmware 100,000 times on a lease that ends at 50
+    expect((await checkin(hello({ serial: 7, starts: 100_000, until: 0, lease: 50 }))).tokens).toHaveLength(0);
+    expect((await checkin(hello({ serial: 7, starts: 51, until: 0, lease: 50 }))).tokens).toHaveLength(0);
+    // a real count within that lease still renews
+    expect(readToken((await checkin(hello({ serial: 7, starts: 50, until: 50, lease: 50 }))).tokens[0]).until).toBe(100);
+  });
+
   it("sends a revocation once revoked, and never renews again", async () => {
     const cookie = await signIn();
     await call("/api/admin/dev/register", { method: "POST", body: JSON.stringify({ cert: cert(7, 20) }), cookie });
@@ -144,6 +155,17 @@ describe("Nova Light box codes", () => {
 
   beforeEach(async () => {
     await env.DB.batch(["box_codes", "phones"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  });
+
+  it("registers a SuperNova's device key from /admin only", async () => {
+    const uid = "5e0000000000000000000001";
+    const body = (pub: string) => JSON.stringify({ uid, pub });
+    expect((await call("/api/admin/boxes/key", { method: "POST", body: body(phoneKey(5)) })).status).toBe(401);
+    const cookie = await signIn();
+    expect((await call("/api/admin/boxes/key", { method: "POST", body: body("12ab"), cookie })).status).toBe(400);
+    expect((await call("/api/admin/boxes/key", { method: "POST", body: body(phoneKey(5)), cookie })).status).toBe(200);
+    expect((await env.DB.prepare("SELECT pub FROM box_keys WHERE uid = ?1").bind(uid).first<{ pub: string }>())!.pub).toBe(phoneKey(5));
+    await env.DB.prepare("DELETE FROM box_keys").run();
   });
 
   it("pairs a phone with the code printed inside the box, made in /admin", async () => {

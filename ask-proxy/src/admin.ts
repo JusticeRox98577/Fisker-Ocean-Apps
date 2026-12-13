@@ -44,6 +44,7 @@ import page from "../admin/index.html?raw";
 import script from "../admin/admin.js?raw";
 import style from "../admin/admin.css?raw";
 import {
+  clientNetwork,
   EMAIL,
   GOOGLE_ISSUERS,
   GOOGLE_KEYS,
@@ -252,7 +253,7 @@ async function googleSignIn(request: Request, env: AdminEnv, db: D1Database): Pr
   if (!clientId) return json({ error: "method_unavailable" }, 503);
 
   // At most SIGNIN_PER_HOUR tries per network an hour.
-  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const ip = clientNetwork(request);
   const key = `asi:${await sha256Hex(`${env.IP_SALT ?? ""}|${ip}`)}`;
   const tries = parseInt((await env.ASK_KV.get(key)) ?? "0", 10) || 0;
   if (tries >= SIGNIN_PER_HOUR) return json({ error: "rate_limited" }, 429);

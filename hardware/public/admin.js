@@ -588,6 +588,18 @@ $("code-make").addEventListener("click", async () => {
   $("code-out").hidden = false;
 });
 
+// ---- SuperNova device keys --------------------------------------------------------------------------
+
+$("key-set").addEventListener("click", async () => {
+  const uid = $("key-uid").value.trim().toLowerCase();
+  const pub = $("key-pub").value.trim().toLowerCase();
+  if (!/^[0-9a-f]{24}$/.test(uid)) return ($("key-msg").textContent = "The device ID is 24 hex digits (nova id on the board).");
+  if (!/^[0-9a-f]{64}$/.test(pub)) return ($("key-msg").textContent = "The device key is 64 hex digits.");
+  $("key-msg").textContent = "Registering…";
+  const out = await call("/api/admin/boxes/key", { uid, pub });
+  $("key-msg").textContent = out.signedOut ? "Sign in again." : out.error || `Device key registered for ${out.uid}.`;
+});
+
 // ---- CAN research (the owner's own Nova Light with the research build) ---------------------------
 // Server: src/research.ts. The ID map arrives as the board's own "NLR1" block and is decoded here.
 

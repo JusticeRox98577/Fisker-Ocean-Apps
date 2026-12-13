@@ -170,7 +170,11 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
 
   if (!(await isSignedIn(req, env, now))) return json({ error: "Sign in first." }, 401);
 
-  if (path.startsWith("/api/admin/inbox")) return send.admin(env, req, new URL(req.url), path);
+  if (path.startsWith("/api/admin/inbox")) {
+    // changes (delete) only from the admin page itself, like every other admin change
+    if (req.method !== "GET" && !sameOrigin(req)) return json({ error: "Not allowed." }, 403);
+    return send.admin(env, req, new URL(req.url), path);
+  }
 
   if (path === "/api/admin/responses") {
     if (req.method !== "GET") return wrongMethod("GET");
@@ -207,6 +211,13 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
     const body = await readJson(req);
     if (!body || body === "too-big") return badBody();
     return box.makeBoxCode(env, body, now);
+  }
+  if (path === "/api/admin/boxes/key") {
+    if (req.method !== "POST") return wrongMethod("POST");
+    if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
+    const body = await readJson(req);
+    if (!body || body === "too-big") return badBody();
+    return box.setBoxKey(env, body, now);
   }
   if (path === "/api/admin/apps") {
     if (req.method !== "POST") return wrongMethod("POST");
@@ -326,14 +337,19 @@ export default {
         case "/api/box/command": {
           // from cars, car screens and phones: no browser, no cookies
           if (req.method !== "POST") return wrongMethod("POST");
+          // the raw body too: a box signs exactly what it sent (box.ts, device signatures)
+          const raw = await req.clone().text();
           const body = await readJson(req);
           if (!body || body === "too-big") return badBody();
           const ip = req.headers.get("CF-Connecting-IP");
           if (ip && (await bump(env.DB, `box:${await sha256(`hardware:${ip}`)}`, HOUR, now)) > 600) {
             return json({ error: "Too many requests. Try again later." }, 429);
           }
-          const fn = { "/api/box/checkin": box.checkin, "/api/box/pair/start": box.pairStart, "/api/box/pair/request": box.pairRequest,
-            "/api/box/pair/finish": box.pairFinish, "/api/box/claim": box.claim, "/api/box/command": box.command }[url.pathname]!;
+          const signed = { path: url.pathname, raw, sig: req.headers.get("X-Nova-Sig") ?? "" };
+          if (url.pathname === "/api/box/checkin") return await box.checkin(env, body, now, signed);
+          if (url.pathname === "/api/box/pair/start") return await box.pairStart(env, body, now, signed);
+          const fn = { "/api/box/pair/request": box.pairRequest, "/api/box/pair/finish": box.pairFinish, "/api/box/claim": box.claim,
+            "/api/box/command": box.command }[url.pathname]!;
           return await fn(env, body, now);
         }
         case "/api/send/start":

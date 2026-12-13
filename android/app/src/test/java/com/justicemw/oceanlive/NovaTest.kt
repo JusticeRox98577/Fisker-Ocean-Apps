@@ -87,4 +87,12 @@ class NovaTest {
         assertNull(s.lat)
         assertTrue(s.commands.isEmpty())
     }
+
+    @Test fun codesAreCleanedLikeTheServer() {
+        // the server keeps only A-Z and 0-9 after upper-casing; the phone must send and poll the same code
+        assertEquals("ABCDEFGH", NovaPhone.cleanCode(" abcd-efgh "))
+        assertEquals("ABCDEFGH", NovaPhone.cleanCode("AB CD#EF?GH&"))
+        assertEquals("BCD2345", NovaPhone.cleanCode("ÄBCD 2345")) // non-ASCII letters dropped, as the server does
+        assertEquals("", NovaPhone.cleanCode("-- --"))
+    }
 }

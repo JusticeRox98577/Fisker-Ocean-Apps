@@ -295,6 +295,30 @@ interface Row {
   refunded_cents: number;
   /** The 3-year add-on, bought at the balance: what was paid for it (0 when not bought). */
   warranty_cents: number;
+  /** The latest Stripe Checkout page made for it (expired before a new one is made). */
+  checkout_session: string | null;
+}
+
+/** A reservation starting over (reserved or confirmed again after a cancellation): no payments of its own yet. */
+const FRESH_PAYMENTS = "refunded_cents = 0, deposit_pi = NULL, balance_pi = NULL, pay_state = '', warranty_cents = 0, batch = NULL, checkout_session = NULL";
+
+/** Money paid through Stripe for this reservation and not refunded yet, US cents. */
+function unrefunded(r: Row): number {
+  const dep = r.deposit_pi && r.paid_at !== null ? r.deposit_cents : 0;
+  const bal = r.balance_pi && r.balance_paid_at !== null ? r.price_cents - r.deposit_cents + (r.warranty_cents ?? 0) : 0;
+  return Math.max(0, dep + bal - (r.refunded_cents ?? 0));
+}
+
+/** Before a cancelled reservation starts over: money from its old payments still to give back goes to the admin. */
+async function oldPaymentsNotice(env: Env, r: Row): Promise<void> {
+  const left = unrefunded(r);
+  if (!left) return;
+  const who = r.name ? `${r.name} (${r.email})` : r.email;
+  const x = await sendEmail(env, { label: "Nova pre-order", to: env.ADMIN_EMAIL,
+    subject: `${PRODUCTS[r.product]?.name ?? r.product}: ${who} reserved again with a refund still due`,
+    text: `${who} cancelled, then reserved again. ${dollars(left)} they paid before hasn't been refunded yet: refund it in Stripe ` +
+      `(${[r.deposit_pi, r.balance_pi].filter(Boolean).join(", ")}). The new reservation starts with no payments.` });
+  if (!x.ok) console.error("old payments notice not sent", x.error);
 }
 
 type Kind = "deposit" | "balance";
@@ -435,8 +459,8 @@ export async function reserve(env: Env, body: Record<string, unknown>, now: numb
 
   const token = randomToken();
   const hash = await sha256(token);
-  const old = await env.DB.prepare("SELECT status FROM preorders WHERE email = ?1 AND product = ?2")
-    .bind(email, id).first<{ status: string }>();
+  const old = await env.DB.prepare("SELECT * FROM preorders WHERE email = ?1 AND product = ?2")
+    .bind(email, id).first<Row>();
   const active = !!old && old.status !== "unconfirmed" && old.status !== "cancelled";
 
   if (active) {
@@ -453,6 +477,7 @@ export async function reserve(env: Env, body: Record<string, unknown>, now: numb
   const mail = p.interest ? interestEmail(p, name, link(env, token)) : confirmEmail(p, price, lightPrice, name, link(env, token), bundle, signed, site);
   const sent = await sendEmail(env, { label: "Nova pre-order", to: email, ...mail });
   if (!sent.ok) return json({ error: "Couldn't send the email. Please try again in a few minutes." }, 502);
+  if (old?.status === "cancelled") await oldPaymentsNotice(env, old);
   const upsert = `INSERT INTO preorders (product, email, name, region, car, notes, status, token_hash, price_cents, deposit_cents, created_at, bundle,
        sig_name, sig_png, sig_at, sig_version)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'unconfirmed', ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?10, ?14)
@@ -462,7 +487,7 @@ export async function reserve(env: Env, body: Record<string, unknown>, now: numb
        deposit_cents = excluded.deposit_cents, created_at = excluded.created_at, bundle = excluded.bundle,
        sig_name = excluded.sig_name, sig_png = excluded.sig_png, sig_at = excluded.sig_at, sig_version = excluded.sig_version,
        confirmed_at = NULL, deposit_requested_at = NULL, paid_at = NULL, cancelled_at = NULL,
-       balance_requested_at = NULL, balance_paid_at = NULL`;
+       balance_requested_at = NULL, balance_paid_at = NULL, ${FRESH_PAYMENTS}`;
   const sig = [signed, png, p.interest ? "" : DISCLOSURE_VERSION] as const;
   const writes = [env.DB.prepare(upsert).bind(id, email, name, region, car, notes, hash, price, p.deposit, now, bundle, ...sig)];
   if (bundle === "light") {
@@ -578,7 +603,10 @@ export async function confirm(env: Env, ctx: ExecutionContext, token: string, no
   if (!r) return badLink();
   if (r.status === "unconfirmed" || r.status === "cancelled") {
     const before = await counts(env.DB);
-    await env.DB.prepare("UPDATE preorders SET status = 'confirmed', confirmed_at = ?2, cancelled_at = NULL WHERE id = ?1").bind(r.id, now).run();
+    // back from a cancellation: it starts over, without the old payments and refunds
+    if (r.status === "cancelled") await oldPaymentsNotice(env, r);
+    await env.DB.prepare(`UPDATE preorders SET status = 'confirmed', confirmed_at = ?2, cancelled_at = NULL, paid_at = NULL,
+        deposit_requested_at = NULL, balance_requested_at = NULL, balance_paid_at = NULL, ${FRESH_PAYMENTS} WHERE id = ?1`).bind(r.id, now).run();
     await followLight(env.DB, r, "confirmed", now);
     r.status = "confirmed";
     r.confirmed_at = now;
@@ -595,7 +623,7 @@ export async function cancel(env: Env, ctx: ExecutionContext, token: string, now
   const r = await byToken(env.DB, token);
   if (!r) return badLink();
   if (r.status !== "cancelled") {
-    await env.DB.prepare("UPDATE preorders SET status = 'cancelled', cancelled_at = ?2 WHERE id = ?1").bind(r.id, now).run();
+    await env.DB.prepare("UPDATE preorders SET status = 'cancelled', cancelled_at = ?2, pay_state = '' WHERE id = ?1").bind(r.id, now).run();
     await followLight(env.DB, r, "cancelled", now);
     const p = PRODUCTS[r.product];
     const who = r.name ? `${r.name} (${r.email})` : r.email;
@@ -782,7 +810,7 @@ const MARKS: Record<string, string> = {
   deposit_paid: "status = 'deposit_paid', paid_at = ?2",
   paid: "status = 'paid', balance_paid_at = ?2",
   cancelled: "status = 'cancelled', cancelled_at = ?2",
-  confirmed: "status = 'confirmed', confirmed_at = COALESCE(confirmed_at, ?2), paid_at = NULL, balance_paid_at = NULL, cancelled_at = NULL",
+  confirmed: `status = 'confirmed', confirmed_at = COALESCE(confirmed_at, ?2), paid_at = NULL, balance_paid_at = NULL, cancelled_at = NULL, ${FRESH_PAYMENTS}`,
 };
 
 /** POST /api/admin/preorders/mark { id, status }: record a payment, a cancellation, or undo one. */
@@ -795,6 +823,10 @@ export async function mark(env: Env, body: Record<string, unknown>, now: number)
   // paid outside Stripe with the 3-year add-on (the pasted-link fallback): recorded by hand
   const addon = body.warranty === true;
   if (addon && (body.status !== "paid" || !canAddWarranty(r))) return json({ error: "The 3-year add-on can't be added to this reservation." }, 400);
+  // back to confirmed starts the payments over: money paid through Stripe is refunded first, so it isn't lost track of
+  if (body.status === "confirmed" && unrefunded(r) > 0) {
+    return json({ error: `Refund the ${dollars(unrefunded(r))} paid through Stripe first (Refund), then mark it confirmed.` }, 409);
+  }
   await env.DB.prepare(`UPDATE preorders SET ${set}${addon ? ", warranty_cents = ?3" : ""} WHERE id = ?1`)
     .bind(...[id, now, ...(addon ? [WARRANTY_ADDON_CENTS] : [])]).run();
   return json({ ok: true });
@@ -818,6 +850,19 @@ export async function pay(env: Env, token: string, method: unknown, addWarranty:
     return json({ error: hasWarranty(r) ? "3 years of hardware and support is already included." : "The 3-year add-on can only be added when you pay the rest." }, 400);
   }
   const extra = warranty ? WARRANTY_ADDON_CENTS : 0;
+  // one payment page at a time: an earlier one for the same payment is closed first, so it can't be paid as well
+  if (r.checkout_session) {
+    const old = await stripe.session(env, r.checkout_session);
+    if (!old.ok && old.status !== 404) return json({ error: "Couldn't start the payment. Please try again in a minute." }, 502);
+    if (old.ok && old.data.metadata?.kind === due.kind) {
+      if (old.data.status === "open") {
+        const x = await stripe.expire(env, r.checkout_session);
+        if (!x.ok) return json({ error: "Your earlier payment page may still be finishing. Please try again in a minute." }, 409);
+      } else if (old.data.status === "complete" && r.pay_state !== "failed") {
+        return json({ error: "You've already paid on an earlier payment page. It shows here as soon as Stripe confirms it." }, 409);
+      }
+    }
+  }
   const p = PRODUCTS[r.product];
   const site = env.PREORDER_URL || env.SITE_URL;
   // The token never goes to Stripe: the page keeps it in sessionStorage and picks it up again on return.
@@ -837,6 +882,7 @@ export async function pay(env: Env, token: string, method: unknown, addWarranty:
     cancelUrl: `${site}/reservation?paid=0`,
   });
   if (!s.ok) return json({ error: s.status === 503 ? s.error : "Couldn't start the payment. Please try again in a minute." }, 502);
+  await env.DB.prepare("UPDATE preorders SET checkout_session = ?2 WHERE id = ?1").bind(r.id, String(s.data.id ?? "") || null).run();
   return json({ url: s.data.url });
 }
 
@@ -881,7 +927,10 @@ async function applySession(env: Env, ctx: ExecutionContext, type: string, s: Re
     const settled = type === "checkout.session.async_payment_succeeded" ||
       (type === "checkout.session.completed" && s.payment_status === "paid");
 
-    const seen = !!pi && (r as unknown as Record<string, unknown>)[PI_COL[kind]] === pi;
+    // already recorded: this payment marked the reservation paid (only matching the stored payment isn't enough:
+    // a bank payment is stored while it clears, and may clear after a cancellation)
+    const seen = !!pi && (r as unknown as Record<string, unknown>)[PI_COL[kind]] === pi &&
+      (kind === "deposit" ? r.paid_at : r.balance_paid_at) !== null;
     if (type === "checkout.session.completed" && s.payment_status !== "paid") {
       // a bank payment: accepted, clearing for a few days
       if (r.status === AWAITING[kind]) {
@@ -902,7 +951,11 @@ async function applySession(env: Env, ctx: ExecutionContext, type: string, s: Re
           .then((x) => { if (!x.ok) console.error("receipt not sent", x.error); }));
         admin(`${p?.name ?? r.product}: ${who} paid the ${kind}`, `${dollars(amount)} through Stripe (${pi})${warranty ? `, including the ${dollars(warranty)} 3-year warranty add-on` : ""}.`);
       } else if (r.status === "cancelled" && pi) {
-        // they cancelled while a bank payment was clearing: give it straight back
+        // they cancelled while a bank payment was clearing (or paid on a page left open): give it straight back,
+        // once (the webhook and their return from Stripe both get here)
+        const claim = await env.DB.prepare("INSERT OR IGNORE INTO late_refunds (pi, reservation, amount, at) VALUES (?1, ?2, ?3, ?4)")
+          .bind(pi, r.id, amount, now).run();
+        if (!(claim.meta?.changes ?? 0)) return;
         const back = await stripe.refund(env, pi, null, `late-${r.id}-${pi}`);
         if (back.ok) await env.DB.prepare("UPDATE preorders SET refunded_cents = refunded_cents + ?2, pay_state = '' WHERE id = ?1").bind(r.id, amount).run();
         admin(`${p?.name ?? r.product}: payment from ${who} after they cancelled`,
@@ -910,6 +963,10 @@ async function applySession(env: Env, ctx: ExecutionContext, type: string, s: Re
       } else {
         admin(`${p?.name ?? r.product}: unexpected payment from ${who}`, `${dollars(amount)} for the ${kind} arrived while the reservation is "${r.status}". Check it in Stripe (${pi}).`);
       }
+    } else if (type === "checkout.session.async_payment_failed" &&
+      !(r.status === AWAITING[kind] && (r as unknown as Record<string, unknown>)[PI_COL[kind]] === pi)) {
+      // paid another way meanwhile, cancelled, or not the payment this reservation is waiting for: nothing to ask
+      admin(`${p?.name ?? r.product}: bank payment from ${who} failed`, `The ${kind} (${dollars(amount)}, ${pi}) bounced while the reservation is "${r.status}". Nothing was asked of them.`);
     } else if (type === "checkout.session.async_payment_failed") {
       // the bank payment bounced: they can try again from their page (a fresh link, as with every email)
       const token = randomToken();
@@ -960,7 +1017,7 @@ export async function refundAdmin(env: Env, body: Record<string, unknown>): Prom
   if (!r) return json({ error: "No such reservation." }, 404);
   const dep = r.deposit_pi ? r.deposit_cents : 0;
   // the balance payment: the rest of the price, plus the 3-year add-on when it was bought with it
-  const bal = r.balance_pi && r.status === "paid" ? r.price_cents - r.deposit_cents + (r.warranty_cents ?? 0) : 0;
+  const bal = r.balance_pi && r.balance_paid_at !== null ? r.price_cents - r.deposit_cents + (r.warranty_cents ?? 0) : 0;
   const done = r.refunded_cents ?? 0;
   const left = dep + bal - done;
   if (left <= 0) return json({ error: "Nothing paid through Stripe is left to refund." }, 409);

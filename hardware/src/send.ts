@@ -16,7 +16,7 @@
  * parts to an upload, so nobody can write into someone else's.
  */
 import type { Env } from "./env";
-import { bump, json, plainHeaders } from "./util";
+import { bump, json, plainHeaders, readJson } from "./util";
 
 export const PART = 64 * 1024 * 1024;               // 64 MB parts
 export const MAX_FILE = 50 * 1024 * 1024 * 1024;     // 50 GB per file (800 parts)
@@ -129,8 +129,9 @@ export async function admin(env: Env, req: Request, url: URL, path: string): Pro
   }
   if (path === "/api/admin/inbox/delete") {
     if (req.method !== "POST") return json({ error: "POST" }, 405);
-    const b = (await req.json().catch(() => null)) as { key?: string } | null;
-    if (!b?.key || !KEY.test(b.key)) return json({ error: "Bad key." }, 400);
+    // JSON only (readJson checks the Content-Type): a cross-site form can't send it
+    const b = await readJson(req);
+    if (!b || b === "too-big" || typeof b.key !== "string" || !KEY.test(b.key)) return json({ error: "Bad key." }, 400);
     await R.delete(b.key);
     return json({ ok: true });
   }

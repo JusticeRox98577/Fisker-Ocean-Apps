@@ -2,7 +2,7 @@
 // navigation, and the footer (copied from public/index.html so the two never drift apart).
 // Used by build-pages.mjs, build-reference.mjs, build-releases.mjs, build-more.mjs and
 // build-index.mjs. The home page (public/index.html) is written by hand.
-import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 
 export const PUB = new URL("../public/", import.meta.url);
 export const REPO = "https://github.com/JusticeRox98577/Fisker-Ocean-Apps";
@@ -88,8 +88,19 @@ ${footer}
 </html>
 `;
   // Always LF, whatever line endings the checkout (or index.html) has, so pages never end up mixed.
+  const out = html.replace(/\r\n?/g, "\n");
+  // PAGES_CHECK=1: write nothing, only say (and exit 1) when a page in public/ differs from what this would write,
+  // so a page edited by hand can't be quietly undone by the next build (tools/check-site.mjs runs this).
+  if (process.env.PAGES_CHECK) {
+    const target = new URL(file, PUB);
+    if (!existsSync(target) || readFileSync(target, "utf8") !== out) {
+      console.log(`STALE ${file}: public/ differs from what the build tools write; port the change into the tool`);
+      process.exitCode = 1;
+    }
+    return;
+  }
   mkdirSync(new URL(".", new URL(file, PUB)), { recursive: true });
-  writeFileSync(new URL(file, PUB), html.replace(/\r\n?/g, "\n"));
+  writeFileSync(new URL(file, PUB), out);
   console.log("wrote", file, html.length, "bytes");
 }
 

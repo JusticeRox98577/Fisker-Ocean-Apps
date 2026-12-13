@@ -29,7 +29,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import guide from "../knowledge/ocean-guide.md";
 import { ADMIN_HOST, adminSite, type AdminEnv } from "./admin";
-import { handleAuth, isReviewAccount, sessionAccount, WEB_HOST, type Account } from "./auth";
+import { clientNetwork, handleAuth, isReviewAccount, sessionAccount, WEB_HOST, type Account } from "./auth";
 import { balanceOf, centsFor, holdQuestion, releaseHold, settleQuestion } from "./balance";
 import { GITHUB_TOOL_NAME, githubContext, githubRepos, githubTool, runGithub, usedGithubSources, type GithubContext, type GithubEnv } from "./github";
 import { commitSuggestions, isPublicKnowledgePath, notesBlock, publicKnowledge, retentionStatements, runSuggest, SUGGEST_TOOL, SUGGEST_TOOL_NAME, type SuggestContext } from "./knowledge";
@@ -256,7 +256,7 @@ export default {
     const day = now.toISOString().slice(0, 10);
     const month = day.slice(0, 7);
     const deviceKey = account ? `a:${account.id}:${day}` : `d:${body.device}:${day}`;
-    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    const ip = clientNetwork(request);
     const ipKey = `ip:${await sha256(`${env.IP_SALT ?? ""}|${ip}`)}:${day}`;
     const spendKey = `spend:${month}`;
 

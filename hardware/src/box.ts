@@ -1,9 +1,15 @@
 /**
  * SuperNova boxes (Oceanlive-nova docs/nrf.md).
  *
+ * Device signatures: a SuperNova has a device key (Ed25519), registered in /admin when the box is made. A
+ * request signed with it carries "X-Nova-Sig: <hex>", the signature over "nova-box:<path>\n<raw JSON body>",
+ * and the body has t (Unix seconds, within 5 minutes, newer than the last signed one for that endpoint).
+ *
  * The car (nRF9151, either build of the Nova firmware):
- *   POST /api/box/checkin { uid, fw, lat, lon, fix, rsrp, gear, speed, ignition, v12, phones, counter, cmd: [action, result] }
+ *   POST /api/box/checkin { uid, fw, lat, lon, fix, rsrp, gear, speed, ignition, v12, phones, counter, cmd: [action, result], t }
  *        -> { commands: [hex] }   signed commands for this car that are still valid and not used yet
+ *   Once the box has a device key its check-ins must be signed; without one, a check-in can't report a
+ *   command's result (anyone who knows the uid could send it).
  *   A Nova Light (kind "light") adds { state, budget, alerts, rn: [first, last], r: [[t, mV, flags], ...] }:
  *   its stored 12 V readings, kept as telemetry; the answer adds { ack: last, t: server time } and never
  *   carries commands (the Light is listen-only). When a newer Light build is published (stable channel,
@@ -11,8 +17,9 @@
  *   /api/updates/file/<id> with Range while the car is awake and its bootloader installs it.
  *   A Light the admin marked "research" also gets { research: { capture, rates } } (research.ts).
  * The Nova screen (compute module), to pair a phone:
- *   POST /api/box/pair/start { uid }        -> { code, secret, expiresIn }   the code is shown on screen;
- *                                              the secret never leaves the car screen
+ *   POST /api/box/pair/start { uid, t }     -> { code, secret, expiresIn }   the code is shown on screen;
+ *                                              the secret never leaves the car screen. Signed with the
+ *                                              box's device key (knowing the uid isn't enough); never for a Light
  *   GET  /api/box/pair/poll?code=&secret=   -> { status, phoneName, phonePub }
  *   POST /api/box/pair/finish { code, secret, slot } (slot from the nRF9151, or refused: true)
  * The phone (Ocean Live app):
@@ -25,6 +32,7 @@
  * Admin:
  *   POST /api/admin/boxes/code { uid } -> { code }   a new box code for that device ID (the old one stops
  *        working); shown once, to print
+ *   POST /api/admin/boxes/key { uid, pub }   a SuperNova's device key (32-byte Ed25519 public key, hex)
  *
  * The cloud carries commands; it can't make one (only the phone's key can), and the car checks every
  * command again. Pairing needs the code on the car screen and a tap on Approve in the car.
@@ -41,6 +49,29 @@ const uidOk = (u: unknown): u is string => typeof u === "string" && /^[0-9a-f]{2
 const u32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : 0);
 
+/** How a request to /api/box/* arrived: for device signatures. */
+export interface Signed { path: string; raw: string; sig: string }
+
+/**
+ * Whether the request is signed by the box's device key: "none" when the box has no key registered.
+ * The signed t must be newer than the last one for this endpoint, so a captured request can't be sent again.
+ */
+async function deviceSigned(env: Env, uid: string, b: Record<string, unknown>, s: Signed | undefined, now: number,
+  col: "checkin_t" | "pair_t"): Promise<"none" | "ok" | "bad"> {
+  const k = await env.DB.prepare("SELECT pub FROM box_keys WHERE uid = ?1").bind(uid).first<{ pub: string }>();
+  if (!k) return "none";
+  const sig = unhex(s?.sig);
+  const t = b.t;
+  if (!s || !sig || sig.length !== 64 || typeof t !== "number" || !Number.isInteger(t) || Math.abs(now / 1000 - t) > 300) return "bad";
+  let ok = false;
+  try {
+    ok = ed25519.verify(sig, new TextEncoder().encode(`nova-box:${s.path}\n${s.raw}`), unhex(k.pub)!);
+  } catch { /* malformed */ }
+  if (!ok) return "bad";
+  const fresh = await env.DB.prepare(`UPDATE box_keys SET ${col} = ?2 WHERE uid = ?1 AND ${col} < ?2`).bind(uid, t).run();
+  return (fresh.meta?.changes ?? 0) > 0 ? "ok" : "bad";
+}
+
 function code(): string {
   const r = crypto.getRandomValues(new Uint8Array(8));
   return [...r].map((x) => CODE_CHARS[x & 31]).join("");
@@ -48,9 +79,12 @@ function code(): string {
 
 /* ---- the car ---- */
 
-export async function checkin(env: Env, b: Record<string, unknown>, now: number): Promise<Response> {
+export async function checkin(env: Env, b: Record<string, unknown>, now: number, signed?: Signed): Promise<Response> {
   if (!uidOk(b.uid)) return json({ error: "uid" }, 400);
   const uid = b.uid;
+  // a box with a device key must sign; an unsigned check-in (a box without one) can't settle commands
+  const auth = await deviceSigned(env, uid, b, signed, now, "checkin_t");
+  if (auth === "bad") return json({ error: "Not signed by this box." }, 401);
   const fix = !!b.fix;
   const lat = fix ? num(b.lat) / 1e7 : null;
   const lon = fix ? num(b.lon) / 1e7 : null;
@@ -78,9 +112,9 @@ export async function checkin(env: Env, b: Record<string, unknown>, now: number)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
        WHERE NOT EXISTS (SELECT 1 FROM box_telemetry WHERE uid = ?1 AND at > ?2 - 55000)`,
     ).bind(uid, now, lat, lon, num(b.v12), num(b.gear), num(b.speed), b.ignition ? 1 : 0, num(b.rsrp)),
-    // the result of the last command the car acted on
-    env.DB.prepare("UPDATE commands SET result = ?3 WHERE uid = ?1 AND counter = ?2 AND result IS NULL")
-      .bind(uid, counter, cmd[1] ?? 0),
+    // the result of the last command the car acted on (only from the box itself)
+    ...(auth === "ok" ? [env.DB.prepare("UPDATE commands SET result = ?3 WHERE uid = ?1 AND counter = ?2 AND result IS NULL")
+      .bind(uid, counter, cmd[1] ?? 0)] : []),
   ]);
   if (light) {
     const rel = await env.DB.prepare(
@@ -144,6 +178,24 @@ export async function makeBoxCode(env: Env, b: Record<string, unknown>, now: num
   return json({ uid: b.uid, code: `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}` });
 }
 
+/** POST /api/admin/boxes/key { uid, pub }: a SuperNova's device key, from when the box was made. */
+export async function setBoxKey(env: Env, b: Record<string, unknown>, now: number): Promise<Response> {
+  if (!uidOk(b.uid)) return json({ error: "The device ID is 24 hex digits (nova id on the board)." }, 400);
+  const pub = unhex(b.pub);
+  let ok = !!pub && pub.length === 32;
+  try {
+    if (ok) ed25519.ExtendedPoint.fromHex(pub!);
+  } catch {
+    ok = false;
+  }
+  if (!ok) return json({ error: "The device key is a 32-byte Ed25519 public key (64 hex digits)." }, 400);
+  await env.DB.prepare(
+    `INSERT INTO box_keys (uid, pub, created_at) VALUES (?1, ?2, ?3)
+     ON CONFLICT(uid) DO UPDATE SET pub = ?2, created_at = ?3, checkin_t = 0, pair_t = 0`,
+  ).bind(b.uid, hex(pub!), now).run();
+  return json({ ok: true, uid: b.uid });
+}
+
 export async function claim(env: Env, b: Record<string, unknown>, now: number): Promise<Response> {
   const c = cleanCode(b.code);
   const pub = unhex(b.phonePub);
@@ -165,8 +217,16 @@ export async function claim(env: Env, b: Record<string, unknown>, now: number): 
 
 /* ---- pairing ---- */
 
-export async function pairStart(env: Env, b: Record<string, unknown>, now: number): Promise<Response> {
+export async function pairStart(env: Env, b: Record<string, unknown>, now: number, signed?: Signed): Promise<Response> {
   if (!uidOk(b.uid)) return json({ error: "uid" }, 400);
+  // a Nova Light has no screen: its phones pair with the code inside the box (claim), never here
+  const light = await env.DB.prepare(
+    "SELECT 1 FROM boxes WHERE uid = ?1 AND kind = 'light' UNION ALL SELECT 1 FROM box_codes WHERE uid = ?1",
+  ).bind(b.uid).first();
+  if (light) return json({ error: "A Nova Light pairs with the code inside its box." }, 403);
+  // only the car itself may start a pairing: the uid alone is printed on the board and sent in every check-in
+  const auth = await deviceSigned(env, b.uid, b, signed, now, "pair_t");
+  if (auth !== "ok") return json({ error: auth === "none" ? "This Nova's device key isn't registered." : "Not signed by this Nova." }, 403);
   const c = code();
   const secret = randomToken();
   await env.DB.prepare("INSERT INTO pairings (code, uid, created_at, expires_at, secret_hash) VALUES (?1, ?2, ?3, ?4, ?5)")
@@ -224,6 +284,8 @@ export async function pairFinish(env: Env, b: Record<string, unknown>, now: numb
     await env.DB.prepare("UPDATE pairings SET status = 'refused' WHERE code = ?1").bind(p.code).run();
     return json({ ok: true, status: "refused" });
   }
+  // The slot comes from the nRF9151, which hands out only free ones (after "unpair all" in the car, slots are
+  // reused): the car screen is the authority here, and only it can get this far (pair/start is device-signed).
   await env.DB.batch([
     env.DB.prepare("UPDATE pairings SET status = 'paired', slot = ?2 WHERE code = ?1").bind(p.code, b.slot),
     env.DB.prepare(
@@ -277,6 +339,7 @@ export async function listBoxes(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
     `SELECT b.uid, b.kind, b.last_seen, b.fw, b.v12, b.rsrp, b.phones, b.ignition, b.state, b.budget_kb, b.alerts,
        b.last_cmd_action, b.last_cmd_result,
+       EXISTS(SELECT 1 FROM box_keys k WHERE k.uid = b.uid) AS keyed,
        (SELECT COUNT(*) FROM commands c WHERE c.uid = b.uid) AS commands,
        COALESCE((SELECT r.research FROM research_boxes r WHERE r.uid = b.uid), 0) AS research
      FROM boxes b ORDER BY b.last_seen DESC LIMIT 200`,

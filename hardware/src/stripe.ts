@@ -93,6 +93,12 @@ export async function checkoutWith(env: Env, params: Record<string, unknown>, ke
   return call(env, "POST", "checkout/sessions", params, key);
 }
 
+/** Closes a Checkout page that is still open, so it can't be paid any more. */
+export async function expire(env: Env, id: string): Promise<StripeResult> {
+  if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(id)) return { ok: false, error: "Not a Checkout page id.", status: 400 };
+  return call(env, "POST", `checkout/sessions/${id}/expire`);
+}
+
 /** Refunds a payment (all of it, or `amount` cents). The key stops a double-click refunding twice. */
 export async function refund(env: Env, paymentIntent: string, amount: number | null, key: string): Promise<StripeResult> {
   return call(env, "POST", "refunds", { payment_intent: paymentIntent, ...(amount ? { amount } : {}) }, key);
