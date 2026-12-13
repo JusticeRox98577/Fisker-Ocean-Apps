@@ -116,8 +116,8 @@ ADMIN_WRITE_LIMIT = "100"
 COPILOT = "false"
 # Copilot cost per calendar month (UTC), in US dollars, across all accounts. Then 503 until the next month.
 COPILOT_MONTHLY_CAP_USD = "5"
-# Optional during the beta: only these account IDs (comma-separated) may use the copilot. Empty: every account.
-COPILOT_ACCOUNTS = ""
+# COPILOT_ACCOUNTS (optional, set as a secret, not here): only these account IDs (comma-separated) may use the
+# copilot during the beta. Unset: every signed-in account.
 # Copilot questions (a question or a follow-up; tool rounds don't count) per account per day (UTC).
 COPILOT_DAILY_LIMIT = "40"
 # Calls to Claude (every round, tool rounds included) per account per day (UTC).
@@ -140,6 +140,7 @@ COPILOT_MAX_ROUNDS = "6"
 #   REVIEW_CODE        6 digits: the sign-in code for REVIEW_EMAIL (store review)
 #   ADMIN_EMAILS       the owners' Google addresses, comma-separated (admin.oceanlive.org)
 #   COPILOT_STATE_KEY  a long random string (32+ bytes): signs Nova copilot conversation states (HMAC-SHA256)
+#   COPILOT_ACCOUNTS   optional beta allow-list of account IDs, comma-separated
 #   GITHUB_TOKEN       optional but recommended: a GitHub token with read-only access to public repositories,
 #                      for GitHub's higher rate limits when "Any questions?" reads GITHUB_REPOS. Without it,
 #                      unauthenticated (about 10 searches a minute, shared with other Cloudflare customers).
