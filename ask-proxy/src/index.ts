@@ -31,13 +31,14 @@ import guide from "../knowledge/ocean-guide.md";
 import { ADMIN_HOST, adminSite, type AdminEnv } from "./admin";
 import { clientNetwork, handleAuth, isReviewAccount, sessionAccount, WEB_HOST, type Account } from "./auth";
 import { balanceOf, centsFor, holdQuestion, releaseHold, settleQuestion } from "./balance";
+import { handleCopilot, type CopilotEnv } from "./copilot";
 import { GITHUB_TOOL_NAME, githubContext, githubRepos, githubTool, runGithub, usedGithubSources, type GithubContext, type GithubEnv } from "./github";
 import { commitSuggestions, isPublicKnowledgePath, notesBlock, publicKnowledge, retentionStatements, runSuggest, SUGGEST_TOOL, SUGGEST_TOOL_NAME, type SuggestContext } from "./knowledge";
 import { handleReport, type ReportsEnv } from "./reports";
 import { accountRoadmap, isAccountRoadmapPath, isPublicRoadmapPath, publicRoadmap } from "./roadmap";
 import { handleRewards, type RewardsEnv } from "./rewards";
 
-export interface Env extends RewardsEnv, ReportsEnv, AdminEnv, GithubEnv {
+export interface Env extends RewardsEnv, ReportsEnv, AdminEnv, GithubEnv, CopilotEnv {
   ANTHROPIC_API_KEY: string;
   /** "false" turns the web search and web fetch tools off. Default on (for signed-in accounts only). */
   WEB_TOOLS?: string;
@@ -78,7 +79,7 @@ export interface Env extends RewardsEnv, ReportsEnv, AdminEnv, GithubEnv {
   ASK_NOW?: () => number;
 }
 
-const MODEL = "claude-opus-5-5";
+export const MODEL = "claude-opus-5-5";
 // Claude Opus 5.5 list prices in US dollars per million tokens.
 const PRICE = { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 };
 /**
@@ -234,6 +235,8 @@ export default {
     const reward = await handleRewards(request, env, url.pathname);
     if (reward) return reward;
     if (url.pathname === "/ask/report") return handleReport(request, env);
+    // Nova's voice copilot (copilot.ts): accounts only, off unless COPILOT is "true".
+    if (url.pathname === "/copilot") return handleCopilot(request, env, ctx);
     if (url.pathname !== "/ask") return json({ error: "not_found" }, 404);
     if (request.method !== "POST") return json({ error: "method" }, 405);
     // For the question's time limits (TOOLS_DEADLINE_MS, LAST_CALL_DEADLINE_MS), from when it arrived.
@@ -426,6 +429,13 @@ export default {
     const now = new Date().toISOString();
     await env.LOG_DB.prepare("DELETE FROM email_codes WHERE expires < ?").bind(now).run();
     await env.LOG_DB.prepare("DELETE FROM admin_sessions WHERE expires < ?").bind(now).run();
+    // The copilot's log (copilot.ts) is kept as long as the question log.
+    await env.LOG_DB.prepare("DELETE FROM copilot_log WHERE ts < ?").bind(cutoff).run();
+    // Its single-use round claims (2 days are plenty: a state lives 15 minutes) and expired counters.
+    await env.LOG_DB.batch([
+      env.LOG_DB.prepare("DELETE FROM copilot_rounds WHERE ts < ?").bind(new Date(Date.now() - 2 * 86_400_000).toISOString()),
+      env.LOG_DB.prepare("DELETE FROM copilot_counters WHERE expires < ?").bind(now),
+    ]);
     // Rejected suggestions and handled feedback are kept as long as the question log.
     await env.LOG_DB.batch(retentionStatements(env.LOG_DB, cutoff));
   },
@@ -918,28 +928,28 @@ function validate(v: unknown): AskBody {
   return { device, messages, car };
 }
 
-/** Adds a call's cost to the month's spend. KV is eventually consistent, so the cap can be overshot by a few questions at most. Never throws. */
-async function addSpend(kv: KVNamespace, key: string, micros: number): Promise<void> {
+/** Adds a call's cost to the month's spend (or another counter, with its TTL). KV is eventually consistent, so the cap can be overshot by a few questions at most. Never throws. */
+export async function addSpend(kv: KVNamespace, key: string, micros: number, ttl = 60 * 60 * 24 * 40): Promise<void> {
   try {
     const latest = await readInt(kv, key);
-    await kv.put(key, String(latest + micros), { expirationTtl: 60 * 60 * 24 * 40 });
+    await kv.put(key, String(latest + micros), { expirationTtl: ttl });
   } catch {
     // A failed write never fails the answer.
   }
 }
 
-async function readInt(kv: KVNamespace, key: string): Promise<number> {
+export async function readInt(kv: KVNamespace, key: string): Promise<number> {
   const v = await kv.get(key);
   const n = v ? parseInt(v, 10) : 0;
   return Number.isFinite(n) ? n : 0;
 }
 
-function intVar(v: string | undefined, fallback: number): number {
+export function intVar(v: string | undefined, fallback: number): number {
   const n = v ? parseInt(v, 10) : NaN;
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
-function numVar(v: string | undefined, fallback: number): number {
+export function numVar(v: string | undefined, fallback: number): number {
   const n = v ? parseFloat(v) : NaN;
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }

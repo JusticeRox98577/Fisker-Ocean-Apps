@@ -297,6 +297,10 @@ async function deleteAccount(env: AuthEnv, id: string) {
     // Reports go with their question, and the account's own reports on other questions with it.
     db.prepare("DELETE FROM reports WHERE account_id = ? OR question_id IN (SELECT id FROM questions WHERE account_id = ?)").bind(id, id),
     db.prepare("DELETE FROM questions WHERE account_id = ?").bind(id),
+    // Nova's copilot log (copilot.ts).
+    db.prepare("DELETE FROM copilot_log WHERE account_id = ?").bind(id),
+    // Its copilot counters (copilot.ts copilotCounterKeys: questions, rounds and cost per day).
+    db.prepare("DELETE FROM copilot_counters WHERE key LIKE ? OR key LIKE ? OR key LIKE ?").bind(`q:a:${id}:%`, `r:a:${id}:%`, `m:a:${id}:%`),
     // Its pending and rejected knowledge suggestions and its app feedback; approved notes stay, unlinked (knowledge.ts).
     // Its roadmap votes, and the link from a roadmap item to its feedback (before the feedback goes).
     ...deleteAccountRoadmap(db, id),
@@ -478,7 +482,7 @@ export async function verifyJwt(
 
 // ── Helpers ─────────────────────────────────────────────────────
 
-function bearer(request: Request): string | null {
+export function bearer(request: Request): string | null {
   const h = request.headers.get("Authorization") ?? "";
   const m = /^Bearer ([A-Za-z0-9_-]{20,200})$/.exec(h);
   return m ? m[1] : null;

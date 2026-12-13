@@ -117,6 +117,7 @@ and the cookie is not accepted on the API host.
 | --- | --- |
 | `POST /ask` | Ask a question (apps) |
 | `POST /ask/report` | Report an answer: `{questionId, reason, note?}` (apps) |
+| `POST /copilot` | Nova's voice copilot: one call to Claude per request, tools run on the car, signed conversation state. Signed-in accounts only; off unless `COPILOT = "true"` and the secret `COPILOT_STATE_KEY` is set |
 | `GET /health` | `{"ok":true,"service":"api","time":...}`, no auth, never cached. Used by the status page |
 | `GET /auth/config` | Which sign-in methods are set up |
 | `POST /auth/email/start`, `POST /auth/email/verify` | Email a 6-digit code, then sign in with it |
@@ -130,6 +131,7 @@ and the cookie is not accepted on the API host.
 ## Code
 
 * [`src/index.ts`](src/index.ts): routing by host, `/ask`, `/health`, the daily cleanup.
+* [`src/copilot.ts`](src/copilot.ts): `POST /copilot` (Nova's "Hey Nova" copilot): tools, system prompt, state, limits, log (`copilot_log`).
 * [`src/auth.ts`](src/auth.ts): sign-in, sessions (bearer and cookie) and the account endpoints.
 * [`src/email.ts`](src/email.ts): the sign-in code email.
 * [`src/reports.ts`](src/reports.ts): reporting an answer.

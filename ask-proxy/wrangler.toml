@@ -110,6 +110,27 @@ REPORT_DAILY_LIMIT = "20"
 REVIEW_EMAIL = "appreview@oceanlive.org"
 # Admin page (admin.oceanlive.org): balance, badge and admin changes per admin per day.
 ADMIN_WRITE_LIMIT = "100"
+# Nova's voice copilot (POST /copilot, src/copilot.ts). "true" turns it on; it also needs the secret
+# COPILOT_STATE_KEY. Signed-in accounts only; free for the owner. Its cost counts toward COPILOT_MONTHLY_CAP_USD,
+# not MONTHLY_CAP_USD, so the copilot can't use up "Any questions?". Limits are counted in D1 (copilot_counters).
+COPILOT = "false"
+# Copilot cost per calendar month (UTC), in US dollars, across all accounts. Then 503 until the next month.
+COPILOT_MONTHLY_CAP_USD = "5"
+# Optional during the beta: only these account IDs (comma-separated) may use the copilot. Empty: every account.
+COPILOT_ACCOUNTS = ""
+# Copilot questions (a question or a follow-up; tool rounds don't count) per account per day (UTC).
+COPILOT_DAILY_LIMIT = "40"
+# Calls to Claude (every round, tool rounds included) per account per day (UTC).
+COPILOT_DAILY_ROUNDS = "150"
+# Copilot questions per network per day, across accounts (cars on mobile data share carrier addresses).
+COPILOT_IP_DAILY_LIMIT = "200"
+# Claude cost per account per day, in US cents, for the copilot.
+COPILOT_DAILY_CENTS = "50"
+# Claude cost per conversation (question + follow-ups) in US cents; past it the next call answers without tools
+# and follow-ups are refused.
+COPILOT_QUESTION_MAX_CENTS = "15"
+# Tool rounds per question (1 to 10); the last one answers without tools.
+COPILOT_MAX_ROUNDS = "6"
 
 # Secrets, set with `npx wrangler secret put <NAME>`, never written here:
 #   ANTHROPIC_API_KEY  your Anthropic API key
@@ -118,6 +139,7 @@ ADMIN_WRITE_LIMIT = "100"
 #   GOOGLE_PLAY_SERVICE_ACCOUNT  the Google Cloud service account's JSON key, to check Play rewards
 #   REVIEW_CODE        6 digits: the sign-in code for REVIEW_EMAIL (store review)
 #   ADMIN_EMAILS       the owners' Google addresses, comma-separated (admin.oceanlive.org)
+#   COPILOT_STATE_KEY  a long random string (32+ bytes): signs Nova copilot conversation states (HMAC-SHA256)
 #   GITHUB_TOKEN       optional but recommended: a GitHub token with read-only access to public repositories,
 #                      for GitHub's higher rate limits when "Any questions?" reads GITHUB_REPOS. Without it,
 #                      unauthenticated (about 10 searches a minute, shared with other Cloudflare customers).
