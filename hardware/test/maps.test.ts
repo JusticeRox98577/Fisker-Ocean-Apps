@@ -3,9 +3,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env";
 import worker from "../src/index";
 import {
+  ADDRESS_CONFLICT_NOTE,
+  PRECISION,
   USER_AGENT,
+  addressVariant,
+  canonicalStreet,
+  flagAddressConflicts,
+  rankAddressPrecision,
+  type RankedPlace,
   cacheUrl,
   charger,
+  classifyQuery,
+  dedupePlaces,
+  rankPlaces,
+  type Place,
   corridorTiles,
   decodePolyline,
   encodePolyline,
@@ -24,12 +35,20 @@ const GOOD = "good-session-token-0123456789";
 /** The ask Worker as the ACCOUNTS binding: GOOD (and tokens starting "car-") are signed in. */
 let accountCalls: string[] = [];
 let accountsDown = false;
+/** The ask Worker's POST /places/resolve (smart search), when a test sets it. */
+let placesHandler: ((req: Request, body: any) => Response | Promise<Response>) | null = null;
+let placesRequests: { headers: Headers; body: any }[] = [];
 const accounts = {
   fetch: async (input: RequestInfo | URL) => {
     const req = input as Request;
     const auth = req.headers.get("Authorization") ?? "";
     accountCalls.push(`${new URL(req.url).pathname} ${auth}`);
     if (accountsDown) return new Response("oops", { status: 500 });
+    if (new URL(req.url).pathname === "/places/resolve") {
+      const body = await req.json();
+      placesRequests.push({ headers: req.headers, body });
+      return placesHandler ? placesHandler(req, body) : Response.json({ error: "not_found" }, { status: 404 });
+    }
     const token = auth.replace("Bearer ", "");
     if (token === GOOD) return Response.json({ id: "acct-1", email: "x@example.com", name: null });
     if (token.startsWith("car-")) return Response.json({ id: `acct-${token}` });
@@ -42,6 +61,8 @@ const testEnv = (extra: Partial<Env> = {}): Env => ({
   MAPS: "true",
   MAPS_ACCOUNTS: "*",
   ACCOUNTS: accounts,
+  // the ask Worker's `Places` entrypoint (smart search): the same fake answers /places/resolve
+  PLACES_API: accounts,
   // the tests mock the public server; production points ROUTING_URL at our own (wrangler.jsonc)
   ROUTING_URL: "https://valhalla1.openstreetmap.de",
   ROUTING_MIN_INTERVAL_MS: "0",
@@ -76,6 +97,8 @@ async function call(path: string, opts: { body?: unknown; token?: string | null;
 beforeEach(async () => {
   accountCalls = [];
   accountsDown = false;
+  placesHandler = null;
+  placesRequests = [];
   calls = [];
   handlers = {};
   await env.DB.prepare("DELETE FROM counters").run();
@@ -201,7 +224,7 @@ describe("helpers", () => {
     expect(keys.geocode("  Brandenburger   TOR ", { lat: 52.5163, lon: 13.3777 }, 5, "de-DE")).toBe(
       keys.geocode("brandenburger tor", { lat: 52.53, lon: 13.41 }, 5, "de-de"),
     );
-    expect(keys.geocode("brandenburger tor", null, 5, "en")).toBe("geocode/v1/brandenburger%20tor/-/5/en");
+    expect(keys.geocode("brandenburger tor", null, 5, "en")).toBe("geocode/v3/brandenburger%20tor/-/5/en");
     expect(keys.reverse({ lat: 52.516281, lon: 13.377695 }, "en")).toBe(keys.reverse({ lat: 52.51632, lon: 13.37772 }, "en"));
     expect(keys.weather({ lat: 52.5212, lon: 13.4049 }, "metric")).toBe("weather/v1/52.52,13.40/metric");
     expect(keys.weather({ lat: -0.001, lon: 0.001 }, "metric")).toBe("weather/v1/0.00,0.00/metric");
@@ -488,7 +511,9 @@ describe("POST /api/maps/route", () => {
     expect(r.body.destination).toMatchObject({ name: "Römer", lat: 50.1, lon: 8.7, label: "Frankfurt am Main, DE" });
     const search = calls.find((c) => c.url.hostname === "nominatim.openstreetmap.org")!;
     expect(search.url.searchParams.get("q")).toBe("römer frankfurt");
-    expect(search.url.searchParams.get("limit")).toBe("1");
+    // a few hits near the start, the nearest taken
+    expect(search.url.searchParams.get("limit")).toBe("8");
+    expect(search.url.searchParams.get("bounded")).toBe("1");
     expect(JSON.parse(calls.find((c) => c.url.pathname === "/route")!.body).locations[1]).toMatchObject({ lat: 50.1, lon: 8.7 });
 
     handlers["nominatim.openstreetmap.org"] = () => Response.json([]);
@@ -616,18 +641,21 @@ describe("geocode and reverse", () => {
 
   it("searches Nominatim politely and caches by normalised query", async () => {
     handlers["nominatim.openstreetmap.org"] = () => Response.json(berlin);
-    const r = await call("/api/maps/geocode?q=Brandenburger%20Tor&near=52.52,13.40&lang=de");
+    const plain = { MAPS_SMART: "false" };
+    const r = await call("/api/maps/geocode?q=Brandenburger%20Tor&near=52.52,13.40&lang=de", { env: plain });
     expect(r.status).toBe(200);
+    expect(r.body.mode).toBe("address");
     expect(r.body.results).toEqual([
-      { name: "Brandenburger Tor", label: "Pariser Platz, Berlin, DE", lat: 52.516275, lon: 13.377704, category: "tourism", type: "attraction", km: 2.4 },
+      { name: "Brandenburger Tor", label: "Pariser Platz, Berlin, DE", lat: 52.516275, lon: 13.377704, category: "tourism", type: "attraction", km: 2.4,
+        source: "address", confidence: 0.5, address: "Pariser Platz, Berlin, DE", far: false },
     ]);
     const c = calls[0];
     expect(c.url.pathname).toBe("/search");
     expect(c.headers.get("User-Agent")).toBe(USER_AGENT);
     expect(Object.fromEntries(c.url.searchParams)).toMatchObject({
-      q: "brandenburger tor", format: "jsonv2", limit: "5", "accept-language": "de", viewbox: "12.4,53.5,14.4,51.5", bounded: "0",
+      q: "brandenburger tor", format: "jsonv2", limit: "8", "accept-language": "de", viewbox: "12.219,53.219,14.581,51.781", bounded: "1",
     });
-    const again = await call("/api/maps/geocode?q=%20BRANDENBURGER%20%20tor%20&near=52.53,13.41&lang=de");
+    const again = await call("/api/maps/geocode?q=%20BRANDENBURGER%20%20tor%20&near=52.53,13.41&lang=de", { env: plain });
     expect(again.headers.get("X-Cache")).toBe("hit");
     expect(calls).toHaveLength(1);
 
@@ -859,5 +887,321 @@ describe("tiles", () => {
     const capped = await call("/api/maps/tiles/planet/1/2/4.pbf", { env: { ...e, MAPS_TILES_DAILY: "1" } });
     expect(capped.status).toBe(429);
     expect(capped.body.reason).toBe("daily_tiles");
+  });
+});
+
+// ── Smart place search ───────────────────────────────────────────
+
+describe("query kinds", () => {
+  it("sends coordinates, postcodes and street addresses to Nominatim, business-like searches to the smart search", () => {
+    for (const q of ["41.75, -88.15", "41.7508 -88.1535"]) expect(classifyQuery(q)).toBe("coordinates");
+    for (const q of ["60563", "60563-1234", "K1A 0B1", "SW1A 1AA", "1012 AB", "10117"]) expect(classifyQuery(q)).toBe("postcode");
+    for (const q of [
+      "1320 N Route 59, Naperville", "1600 Amphitheatre Pkwy", "221B Baker Street", "Hauptstraße 5, Berlin", "Calle Mayor 10",
+      "Main Street", "Main St, Springfield", "Elm St & 5th Ave", "rue de Rivoli", "Unter den Linden 12",
+    ]) expect(classifyQuery(q), q).toBe("address");
+    for (const q of [
+      "Costco", "Joe's Tire Shop", "starbucks", "Starbucks on Main Street", "the costco by the airport", "Walgreens pharmacy",
+      "Brandenburger Tor", "Mayo Clinic", "best pizza", "Tesla Supercharger Naperville",
+    ]) expect(classifyQuery(q), q).toBe("place");
+  });
+});
+
+describe("ranking", () => {
+  const p = (name: string, lat: number, lon: number, confidence: number, source: "smart" | "address" = "smart"): Place =>
+    ({ name, label: "", lat, lon, category: "", type: "", source, confidence });
+  const car = { lat: 41.75, lon: -88.15 };
+
+  it("puts every near result above every far one, and sure near matches above unsure ones next door", () => {
+    const list = [
+      p("far but sure", 43.0, -88.15, 1),
+      p("unsure next door", 41.751, -88.151, 0.1, "address"),
+      p("sure, 5 km", 41.795, -88.15, 0.9),
+      p("far and closer", 42.5, -88.15, 0.2),
+    ];
+    const out = rankPlaces(list, car, 5);
+    expect(out.map((r) => r.name)).toEqual(["sure, 5 km", "unsure next door", "far and closer", "far but sure"]);
+    expect(out.map((r) => r.far)).toEqual([false, false, true, true]);
+    expect(out[0].km).toBeCloseTo(5, 0);
+    expect(rankPlaces(list, car, 2)).toHaveLength(2);
+  });
+
+  it("keeps the same place (within 100 m) once, the first in the list", () => {
+    const out = dedupePlaces([p("Costco (smart)", 41.8, -88.2, 0.9), p("Costco (osm)", 41.8005, -88.2005, 0.5, "address"), p("Other", 41.81, -88.2, 0.5)]);
+    expect(out.map((r) => r.name)).toEqual(["Costco (smart)", "Other"]);
+  });
+});
+
+describe("GET /api/maps/geocode: plain search", () => {
+  const near = (name: string, lat: number, lon: number) => ({ lat: String(lat), lon: String(lon), name, category: "highway", type: "residential", address: { road: name, city: "Naperville", country_code: "us" } });
+
+  it("searches around the car first (bounded), widens only when that finds nothing, nearest first", async () => {
+    let n = 0;
+    handlers["nominatim.openstreetmap.org"] = (url) => {
+      n++;
+      if (url.searchParams.get("bounded") === "1") return Response.json([]);
+      return Response.json([near("Far Main St", 44.0, -88.15), near("Main St", 41.9, -88.15)]);
+    };
+    const r = await call("/api/maps/geocode?q=Main%20Street&near=41.75,-88.15");
+    expect(r.status).toBe(200);
+    expect(n).toBe(2);
+    expect(r.body.mode).toBe("address");
+    expect(r.body.results.map((x: any) => [x.name, x.far])).toEqual([["Main St", false], ["Far Main St", true]]);
+    expect(calls[0].url.searchParams.get("bounded")).toBe("1");
+    expect(calls[1].url.searchParams.get("bounded")).toBe("0");
+  });
+
+  it("doesn't widen when something was found near the car", async () => {
+    handlers["nominatim.openstreetmap.org"] = () => Response.json([near("Main St", 41.9, -88.15)]);
+    const r = await call("/api/maps/geocode?q=Main%20Street%2C%20Naperville&near=41.75,-88.15");
+    expect(r.body.results).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("answers coordinates without asking anyone", async () => {
+    const r = await call("/api/maps/geocode?q=41.8,-88.2&near=41.75,-88.15");
+    expect(r.status).toBe(200);
+    expect(r.body.results[0]).toMatchObject({ lat: 41.8, lon: -88.2, category: "coordinates", source: "address", far: false });
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("same address, more than one point (455 S Grand Ave, Pullman WA)", () => {
+  // what Nominatim answers (jsonv2, addressdetails): both are US TIGER house-number ranges on the street (osm_type
+  // "way" = the street, class place, type house), 1.7 km apart, both labelled "455, South Grand Avenue, ... Pullman"
+  const pullmanAddress = { house_number: "455", road: "South Grand Avenue", suburb: "Sunnyside Hill", city: "Pullman", county: "Whitman County",
+    state: "Washington", postcode: "99163", country: "United States", country_code: "us" };
+  const hit = (lat: number, lon: number, extra: Record<string, unknown> = {}) => ({
+    osm_type: "way", osm_id: 1033010775, lat: String(lat), lon: String(lon), category: "place", type: "house", place_rank: 30,
+    importance: 0.00001, addresstype: "place", name: "",
+    display_name: "455, South Grand Avenue, Sunnyside Hill, Ward 1, Pullman, Whitman County, Washington, 99163, United States",
+    address: pullmanAddress, ...extra,
+  });
+  const dealership = hit(46.7113734, -117.1992837); // the wrong one (by a car dealership)
+  const downtown = hit(46.7267371, -117.1847537, { osm_id: 421949587 }); // the real one
+  const PULLMAN = "46.73,-117.18";
+  const fast = { GEOCODE_MIN_INTERVAL_MS: "0" };
+
+  it("spells street words the other way, only where they are street words", () => {
+    expect(addressVariant("455 S Grand Ave")).toBe("455 South Grand Avenue");
+    expect(addressVariant("455 South Grand Avenue, Pullman WA")).toBe("455 S Grand Ave, Pullman WA");
+    expect(addressVariant("12 N. Main St., Springfield")).toBe("12 North Main Street, Springfield");
+    expect(addressVariant("100 Elm Dr")).toBe("100 Elm Drive");
+    expect(addressVariant("100 Ocean Blvd W")).toBe("100 Ocean Boulevard West");
+    expect(addressVariant("7 Old Mill Rd")).toBe("7 Old Mill Road");
+    expect(addressVariant("12 St Johns Rd")).toBe("12 St Johns Road"); // "St" here is Saint
+    expect(addressVariant("5 Hwy 27")).toBe(null);
+    expect(addressVariant("221B Baker")).toBe(null);
+    expect(canonicalStreet("S. Grand Ave")).toBe(canonicalStreet("South Grand Avenue"));
+  });
+
+  it("ranks exact address points and buildings above interpolated guesses", () => {
+    expect(rankAddressPrecision({ osm_type: "node", category: "place", type: "house" })).toBe(PRECISION.EXACT);
+    expect(rankAddressPrecision({ osm_type: "way", category: "building", type: "yes" })).toBe(PRECISION.EXACT);
+    expect(rankAddressPrecision({ osm_type: "way", category: "amenity", type: "school", addresstype: "building" })).toBe(PRECISION.EXACT);
+    expect(rankAddressPrecision(dealership)).toBe(PRECISION.INTERPOLATED);
+    expect(rankAddressPrecision({ osm_type: "node", class: "shop", type: "car", address: { house_number: "455" } })).toBe(PRECISION.POI);
+    expect(rankAddressPrecision({ osm_type: "way", category: "highway", type: "primary", address: { road: "South Grand Avenue" } })).toBe(PRECISION.OTHER);
+  });
+
+  it("keeps one of the points closer than 250 m (the more exact), flags the ones far apart", () => {
+    const p = (name: string, lat: number, lon: number, precision: number, addressKey?: string): RankedPlace =>
+      ({ name, label: "", lat, lon, category: "", type: "", precision, addressKey });
+    const k = "455|south grand avenue|pullman";
+    const out = flagAddressConflicts([
+      p("guess near", 46.7114, -117.1993, PRECISION.INTERPOLATED, k),
+      p("other", 46.72, -117.19, PRECISION.OTHER),
+      p("exact", 46.7268, -117.1848, PRECISION.EXACT, k),
+      p("guess 100 m from exact", 46.7277, -117.1848, PRECISION.INTERPOLATED, k),
+    ]);
+    expect(out.conflict).toBe(true);
+    expect(out.results.map((r) => [r.name, r.conflict ?? false])).toEqual([["exact", true], ["guess near", true], ["other", false]]);
+    const same = flagAddressConflicts([p("a", 46.7268, -117.1848, PRECISION.INTERPOLATED, k), p("b", 46.7270, -117.1849, PRECISION.EXACT, k)]);
+    expect(same.conflict).toBe(false);
+    expect(same.results.map((r) => r.name)).toEqual(["b"]);
+  });
+
+  it("asks both spellings and returns both points, flagged, with a note (never one silently)", async () => {
+    handlers["nominatim.openstreetmap.org"] = (url) => {
+      const q = url.searchParams.get("q") ?? "";
+      if (q.includes("s grand ave")) return Response.json([dealership]);
+      if (q.includes("south grand avenue")) return Response.json([downtown]);
+      return Response.json([]);
+    };
+    const r = await call(`/api/maps/geocode?q=${encodeURIComponent("455 S Grand Ave, Pullman WA")}&near=${PULLMAN}&limit=1`, { env: fast });
+    expect(r.status).toBe(200);
+    const nom = calls.filter((c) => c.url.hostname === "nominatim.openstreetmap.org");
+    expect(nom.map((c) => c.url.searchParams.get("q"))).toEqual(["455 s grand ave, pullman wa", "455 south grand avenue, pullman wa"]);
+    expect(nom[1].url.searchParams.get("bounded")).toBe("1");
+    expect(r.body.note).toBe(ADDRESS_CONFLICT_NOTE);
+    // both, even with limit=1: Nova must show every point
+    expect(r.body.results).toHaveLength(2);
+    expect(r.body.results.every((x: any) => x.conflict === true)).toBe(true);
+    expect(r.body.results.map((x: any) => [x.lat, x.lon]).sort()).toEqual([[46.711373, -117.199284], [46.726737, -117.184754]]);
+    expect(r.body.results[0]).not.toHaveProperty("precision");
+    expect(r.body.results[0]).not.toHaveProperty("addressKey");
+
+    // the other spelling: the same two
+    const again = await call(`/api/maps/geocode?q=${encodeURIComponent("455 South Grand Avenue, Pullman WA")}&near=${PULLMAN}`, { env: fast });
+    expect(again.body.results.filter((x: any) => x.conflict)).toHaveLength(2);
+    expect(again.body.note).toBe(ADDRESS_CONFLICT_NOTE);
+  });
+
+  it("puts an exact address point first when one spelling finds it", async () => {
+    const exact = hit(46.7267, -117.1848, { osm_type: "node", osm_id: 99 });
+    handlers["nominatim.openstreetmap.org"] = (url) =>
+      Response.json((url.searchParams.get("q") ?? "").includes("south grand avenue") ? [exact, downtown] : [dealership]);
+    const r = await call(`/api/maps/geocode?q=${encodeURIComponent("455 S Grand Ave")}&near=${PULLMAN}`, { env: fast });
+    // the TIGER guess 8 m from the exact point is the same place: dropped
+    expect(r.body.results.map((x: any) => [x.lat, x.conflict])).toEqual([[46.7267, true], [46.711373, true]]);
+  });
+
+  it("no conflict, no note when both spellings find the same point", async () => {
+    handlers["nominatim.openstreetmap.org"] = () => Response.json([downtown]);
+    const r = await call(`/api/maps/geocode?q=${encodeURIComponent("455 S. Grand Ave")}&near=${PULLMAN}`, { env: fast });
+    expect(r.body.results).toHaveLength(1);
+    expect(r.body.results[0].conflict).toBeUndefined();
+    expect(r.body.note).toBeUndefined();
+    expect(calls.filter((c) => c.url.hostname === "nominatim.openstreetmap.org")).toHaveLength(2);
+  });
+
+  it("asks only once for a street without a house number", async () => {
+    handlers["nominatim.openstreetmap.org"] = () => Response.json([downtown]);
+    await call(`/api/maps/geocode?q=${encodeURIComponent("S Grand Ave, Pullman")}&near=${PULLMAN}`, { env: fast });
+    expect(calls.filter((c) => c.url.hostname === "nominatim.openstreetmap.org")).toHaveLength(1);
+  });
+});
+
+describe("GET /api/maps/geocode: smart search", () => {
+  const CAR = "41.7508,-88.1535";
+  const costcoOsm = { lat: "41.80", lon: "-88.2001", name: "Costco", category: "shop", type: "wholesale", importance: 0.3, address: { road: "Route 59", city: "Naperville", state: "Illinois", country_code: "us" } };
+  const farCostco = { lat: "42.2", lon: "-88.1", name: "Costco Gas", category: "amenity", type: "fuel", address: { city: "Lake Zurich", country_code: "us" } };
+  const geocoded: Record<string, [number, number]> = { "1320 N Route 59": [41.8001, -88.2], "500 Fake Street": [NaN, NaN], "100 Far Rd": [42.6, -88.0] };
+
+  function nominatimFake(opts: { backup?: unknown[] } = {}) {
+    return (url: URL) => {
+      if (url.pathname === "/reverse") {
+        return Response.json({ lat: "41.75", lon: "-88.15", display_name: "x", address: { city: "Naperville", state: "Illinois", country_code: "us" } });
+      }
+      const street = url.searchParams.get("street");
+      if (street) {
+        const g = geocoded[street];
+        if (!g || !Number.isFinite(g[0])) return Response.json([]);
+        return Response.json([{ lat: String(g[0]), lon: String(g[1]), display_name: street, category: "building", type: "yes", address: { road: street } }]);
+      }
+      return Response.json(opts.backup ?? [costcoOsm]);
+    };
+  }
+  const candidate = (o: Record<string, unknown>) => ({ name: "Costco Wholesale", street: "1320 N Route 59", city: "Naperville", region: "IL", postcode: "60563", country: "US", phone: "(630) 579-3000", category: "warehouse store", confidence: 0.9, why: "Costco warehouse", verified: true, ...o });
+
+  it("asks the account server for the businesses, geocodes their addresses, merges Nominatim's hits and ranks by distance", async () => {
+    handlers["nominatim.openstreetmap.org"] = nominatimFake({ backup: [costcoOsm, farCostco] });
+    placesHandler = () =>
+      Response.json({
+        candidates: [candidate({}), candidate({ name: "Made Up", street: "500 Fake Street", confidence: 0.2 }), candidate({ name: "Costco Far", street: "100 Far Rd", city: "Elsewhere", postcode: "", confidence: 0.8 })],
+        far: false, note: "", ms: 4000,
+      });
+    const r = await call(`/api/maps/geocode?q=costco&near=${CAR}&lang=en-US`, { ip: "203.0.113.9" });
+    expect(r.status).toBe(200);
+    expect(r.body.mode).toBe("smart");
+    // the smart Costco and OSM's Costco are the same place: kept once (the smart one); the unknown address is dropped
+    expect(r.body.results.map((x: any) => [x.name, x.source, x.far])).toEqual([
+      ["Costco Wholesale", "smart", false],
+      ["Costco Gas", "address", true],
+      ["Costco Far", "smart", true],
+    ]);
+    expect(r.body.results[0]).toMatchObject({
+      lat: 41.8001, lon: -88.2, confidence: 0.9, address: "1320 N Route 59, Naperville, IL 60563", label: "1320 N Route 59, Naperville, IL 60563",
+      phone: "(630) 579-3000", category: "business", type: "warehouse store",
+    });
+    expect(r.body.results[0].km).toBeCloseTo(6.4, 0);
+
+    // the account server got the car's session and network, the query, near rounded to 2 decimals and the town
+    expect(placesRequests).toHaveLength(1);
+    expect(placesRequests[0].headers.get("Authorization")).toBe(`Bearer ${GOOD}`);
+    expect(placesRequests[0].headers.get("CF-Connecting-IP")).toBe("203.0.113.9");
+    // ask-proxy is told to answer before the gateway stops waiting
+    const deadline = Number(placesRequests[0].headers.get("X-Places-Deadline-Ms"));
+    expect(deadline).toBeGreaterThan(0);
+    expect(deadline).toBeLessThan(35_000);
+    expect(placesRequests[0].body).toEqual({ query: "costco", near: { lat: 41.75, lon: -88.15 }, lang: "en-US", area: { city: "Naperville", region: "Illinois", country: "US" } });
+
+    // structured Nominatim searches for the addresses
+    const structured = calls.filter((c) => c.url.searchParams.get("street") === "1320 N Route 59");
+    expect(Object.fromEntries(structured[0].url.searchParams)).toMatchObject({ street: "1320 N Route 59", city: "Naperville", state: "IL", postalcode: "60563", countrycodes: "us", limit: "1" });
+    // the made-up one: tried with the postcode, then once without, then dropped
+    expect(calls.filter((c) => c.url.searchParams.get("street") === "500 Fake Street")).toHaveLength(2);
+
+    // cached a day: another car nearby gets it without asking again, with distances from its own point
+    const before = calls.length;
+    const again = await call("/api/maps/geocode?q=%20Costco&near=41.79,-88.19&lang=en-US", { token: "car-second-0123456789abcdef" });
+    expect(again.headers.get("X-Cache")).toBe("hit");
+    expect(placesRequests).toHaveLength(1);
+    expect(calls.length).toBe(before);
+    expect(again.body.results[0].km).toBeLessThan(2);
+  });
+
+  it("falls back to plain search when the smart search is refused, and doesn't cache that", async () => {
+    handlers["nominatim.openstreetmap.org"] = nominatimFake();
+    placesHandler = () => Response.json({ error: "rate_limited", reason: "daily_limit" }, { status: 429 });
+    const r = await call(`/api/maps/geocode?q=home%20depot&near=${CAR}`);
+    expect(r.status).toBe(200);
+    expect(r.body.mode).toBe("address");
+    expect(r.body.smart_unavailable).toBe("daily_limit");
+    expect(r.body.results.map((x: any) => x.name)).toEqual(["Costco"]);
+    await call(`/api/maps/geocode?q=home%20depot&near=${CAR}`);
+    expect(placesRequests).toHaveLength(2);
+  });
+
+  it("keeps to the car's own daily cap of smart searches (MAPS_PLACES_DAILY)", async () => {
+    handlers["nominatim.openstreetmap.org"] = nominatimFake();
+    placesHandler = () => Response.json({ candidates: [], far: false, note: "" });
+    const r = await call(`/api/maps/geocode?q=home%20depot&near=${CAR}`, { env: { MAPS_PLACES_DAILY: "0" } });
+    expect(r.body.smart_unavailable).toBe("daily_limit");
+    expect(placesRequests).toHaveLength(0);
+  });
+
+  it("uses only the PLACES_API binding for the smart search, never ask-proxy's public address", async () => {
+    handlers["nominatim.openstreetmap.org"] = nominatimFake();
+    placesHandler = () => Response.json({ candidates: [], far: false, note: "" });
+    const r = await call(`/api/maps/geocode?q=home%20depot&near=${CAR}`, { env: { PLACES_API: undefined } });
+    expect(r.body.smart_unavailable).toBe("not_configured");
+    expect(placesRequests).toHaveLength(0);
+    expect(calls.some((c) => c.url.pathname === "/places/resolve")).toBe(false);
+  });
+
+  it("doesn't ask for businesses when Nominatim already found the town asked for", async () => {
+    handlers["nominatim.openstreetmap.org"] = nominatimFake({
+      backup: [{ lat: "39.8", lon: "-89.65", name: "Springfield", category: "boundary", type: "administrative", address: { city: "Springfield", state: "Illinois", country_code: "us" } }],
+    });
+    placesHandler = () => Response.json({ candidates: [], far: false, note: "" });
+    const r = await call(`/api/maps/geocode?q=Springfield&near=${CAR}`);
+    expect(r.body.mode).toBe("address");
+    expect(r.body.results[0]).toMatchObject({ name: "Springfield", far: true });
+    expect(placesRequests).toHaveLength(0);
+  });
+
+  it("tries the smart search when an address-looking search finds nothing in OpenStreetMap", async () => {
+    handlers["nominatim.openstreetmap.org"] = nominatimFake({ backup: [] });
+    placesHandler = () => Response.json({ candidates: [candidate({ name: "Starbucks" })], far: false, note: "" });
+    const r = await call(`/api/maps/geocode?q=Starbucks%20Main%20St&near=${CAR}`);
+    expect(r.body.mode).toBe("smart");
+    expect(r.body.results[0]).toMatchObject({ name: "Starbucks", source: "smart" });
+    expect(placesRequests[0].body.query).toBe("Starbucks Main St");
+  });
+
+  it("still counts against the car's daily search cap, and is off with MAPS_SMART false", async () => {
+    handlers["nominatim.openstreetmap.org"] = nominatimFake();
+    const capped = await call(`/api/maps/geocode?q=target%20store&near=${CAR}`, { env: { MAPS_GEOCODE_DAILY: "0" } });
+    expect(capped.status).toBe(429);
+    expect(capped.body.reason).toBe("daily_geocode");
+    placesHandler = () => Response.json({ candidates: [candidate({})], far: false, note: "" });
+    const off = await call(`/api/maps/geocode?q=target%20store&near=${CAR}`, { env: { MAPS_SMART: "false" } });
+    expect(off.body.mode).toBe("address");
+    expect(placesRequests).toHaveLength(0);
+    // no "near": nothing to search around, plain search
+    const noNear = await call("/api/maps/geocode?q=target%20store");
+    expect(noNear.body.mode).toBe("address");
+    expect(placesRequests).toHaveLength(0);
   });
 });

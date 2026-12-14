@@ -161,6 +161,21 @@ COPILOT_TTS_IP_DAILY = "2000"
 # Characters sent to the model per calendar month (UTC), across accounts (cache hits don't count). Then 503
 # tts_unavailable until the next month and Nova uses its offline voice.
 COPILOT_TTS_MONTHLY_CHARS = "300000"
+# Smart place search for Nova's map (POST /places/resolve, src/places.ts): for business-like searches the map gateway
+# (hardware, through its PLACES_API service binding to this Worker's `Places` entrypoint; not on the public routes)
+# asks Claude with web search for the actual businesses near the car (name + street address); the gateway geocodes
+# the addresses and Nova shows the list. Signed-in accounts only; same accounts as the copilot (COPILOT_ACCOUNTS
+# applies). The search text is never stored or logged. Typically 5 to 15 US cents per search (Claude + at most 3 web
+# searches per call), at most about 40; counted in D1 (copilot_counters). "false" turns it off and the gateway falls
+# back to plain OpenStreetMap search.
+PLACES = "true"
+# Smart place searches per account per day (UTC).
+PLACES_DAILY = "60"
+# Smart place searches per network per day, across accounts.
+PLACES_IP_DAILY = "200"
+# Claude cost of place searches per calendar month (UTC), US dollars, across accounts. Separate from MONTHLY_CAP_USD
+# and COPILOT_MONTHLY_CAP_USD. Then 503 budget until the next month (the gateway uses plain search).
+PLACES_MONTHLY_CAP_USD = "10"
 
 # Secrets, set with `npx wrangler secret put <NAME>`, never written here:
 #   ANTHROPIC_API_KEY  your Anthropic API key

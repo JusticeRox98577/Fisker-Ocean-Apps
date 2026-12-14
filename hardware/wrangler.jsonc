@@ -42,7 +42,10 @@
     { "binding": "MAIL", "service": "ocean-live-mail", "entrypoint": "Notify" },
     // The map gateway (src/maps.ts) checks a car's Ocean Live session with GET /account on the ask Worker
     // (ask-proxy, api.oceanlive.org): the same sign-in Nova's copilot uses.
-    { "binding": "ACCOUNTS", "service": "ocean-live-ask" }
+    { "binding": "ACCOUNTS", "service": "ocean-live-ask" },
+    // Smart place search (maps.ts "Place search"): ask-proxy's `Places` entrypoint, reachable only through this
+    // binding (not on api.oceanlive.org), so the MAPS_ACCOUNTS list and MAPS_PLACES_DAILY cap can't be skipped.
+    { "binding": "PLACES_API", "service": "ocean-live-ask", "entrypoint": "Places" }
   ],
 
   "vars": {
@@ -80,6 +83,11 @@
     "ROUTING_URL": "https://routing.oceanlive.org",
     // Nominatim search: 1 request/s on the public server (kept), results cached for 7 days.
     "GEOCODE_URL": "https://nominatim.openstreetmap.org",
+    // Smart place search for business names (maps.ts "Place search"): asks the account server (PLACES_API binding,
+    // ask-proxy POST /places/resolve, Claude + web search, about 5 to 15 cents each) for the actual businesses near the car.
+    // "false" sends every search to Nominatim. MAPS_PLACES_DAILY: smart searches per car per day (cache misses only).
+    "MAPS_SMART": "true",
+    "MAPS_PLACES_DAILY": "60",
     // Overpass servers for chargers along a route, tried in order.
     "OVERPASS_URLS": "https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter",
     // Weather and route elevation. Free tier is non-commercial: for the paid API set the secret OPEN_METEO_KEY and

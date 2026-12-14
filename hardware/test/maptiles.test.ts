@@ -3,7 +3,7 @@ import { zxyToTileId } from "pmtiles";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env";
 import worker from "../src/index";
-import { scaleSize } from "../src/mapstyle";
+import { DARK, LIGHT, oceanLiveStyle, scaleSize, styleVersion } from "../src/mapstyle";
 import { cacheUrl } from "../src/maps";
 import { resetArchiveMemory } from "../src/maptiles";
 import { sha256 } from "../src/util";
@@ -296,8 +296,18 @@ describe("Ocean Live style", () => {
     expect(s.glyphs).toContain("{fontstack}/{range}.pbf");
     expect(s.sprite).toMatch(/^https:\/\//);
     const byId = Object.fromEntries(s.layers.map((l: any) => [l.id, l]));
-    expect(byId.background.paint["background-color"]).toBe("#071A33");
-    expect(byId.earth.paint["fill-color"]).toBe("#0B2545");
+    expect(byId.background.paint["background-color"]).toBe(DARK.background);
+    expect(byId.earth.paint["fill-color"]).toBe(DARK.earth);
+    expect(byId.water.paint["fill-color"]).toBe(DARK.water);
+    expect(JSON.stringify(byId.roads_minor.paint["line-color"])).toContain(DARK.minor);
+    expect(byId.roads_labels_minor.paint["text-halo-width"]).toBe(2);
+    expect(byId.roads_labels_minor.minzoom).toBe(14);
+    expect(byId.buildings.minzoom).toBe(14);
+    expect(byId.buildings.paint["fill-opacity"]).toBe(1);
+    // casings widen with their roads (line-gap-width = road width)
+    expect(byId.roads_minor_casing.paint["line-gap-width"]).toEqual(byId.roads_minor.paint["line-width"]);
+    expect(byId.roads_major_casing_late.paint["line-gap-width"]).toEqual(byId.roads_major.paint["line-width"]);
+    expect(r.headers.get("X-Style-Version")).toBe(styleVersion("oceanlive-dark", `${SITE}/api/maps/tiles/v1/{z}/{x}/{y}.mvt`));
     expect(byId.roads_oneway).toBeUndefined();
     expect(byId.address_label).toBeUndefined();
     expect(byId.pois.minzoom).toBeGreaterThanOrEqual(16);
@@ -305,7 +315,34 @@ describe("Ocean Live style", () => {
     expect(s.layers.every((l: any) => l.source === undefined || l.source === "protomaps")).toBe(true);
     // no request to the archive just for the style
     expect(calls).toEqual([]);
-    expect((await call("/api/maps/styles/oceanlive-light.json")).status).toBe(200);
+    const light = await call("/api/maps/styles/oceanlive-light.json?v=whatever");
+    expect(light.status).toBe(200);
+    expect(light.body.layers.find((l: any) => l.id === "earth").paint["fill-color"]).toBe(LIGHT.earth);
+  });
+
+  it("has readable contrast in both styles: roads on land >= 3:1, labels on halos >= 7:1, water darker than land at night", () => {
+    const lum = (h: string) => {
+      const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    };
+    const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    for (const road of [DARK.minor, DARK.major, DARK.highway]) expect(ratio(road, DARK.earth)).toBeGreaterThanOrEqual(3);
+    expect(lum(DARK.casing)).toBeLessThan(lum(DARK.earth));
+    expect(lum(DARK.water)).toBeLessThan(lum(DARK.earth));
+    expect(lum(DARK.buildings)).toBeGreaterThan(lum(DARK.earth));
+    // by day roads are light fills inside dark casings: the casing carries the contrast with the land
+    for (const casing of [LIGHT.casingMinor, LIGHT.casingMajor, LIGHT.casingHighway]) expect(ratio(casing, LIGHT.earth)).toBeGreaterThanOrEqual(3);
+    expect(lum(LIGHT.water)).toBeLessThan(lum(LIGHT.earth));
+    for (const p of [DARK, LIGHT]) for (const label of [p.label, p.labelMinor, p.labelDim, p.waterLabel]) expect(ratio(label, p.halo)).toBeGreaterThanOrEqual(7);
+  });
+
+  it("versions the style by its content, so a changed style gets a new URL", () => {
+    const t = `${SITE}/api/maps/tiles/v1/{z}/{x}/{y}.mvt`;
+    expect(styleVersion("oceanlive-dark", t)).toMatch(/^[0-9a-f]{12}$/);
+    expect(styleVersion("oceanlive-dark", t)).toBe(styleVersion("oceanlive-dark", t));
+    expect(styleVersion("oceanlive-dark", t)).not.toBe(styleVersion("oceanlive-light", t));
+    expect(styleVersion("oceanlive-dark", t)).not.toBe(styleVersion("oceanlive-dark", "https://elsewhere.example/{z}/{x}/{y}.mvt"));
+    expect(oceanLiveStyle("oceanlive-dark", t).layers).toBeDefined();
   });
 
   it("scales sizes inside zoom expressions, never around them", () => {
@@ -321,7 +358,14 @@ describe("Ocean Live style", () => {
     const r = await call("/api/maps/tiles");
     expect(r.status).toBe(200);
     expect(Object.keys(r.body.styles)[0]).toBe("oceanlive-dark");
-    expect(r.body.styles["oceanlive-dark"]).toBe(`${SITE}/api/maps/styles/oceanlive-dark.json`);
+    const v = r.body.style_versions;
+    expect(v["oceanlive-dark"]).toMatch(/^[0-9a-f]{12}$/);
+    expect(v["oceanlive-light"]).toMatch(/^[0-9a-f]{12}$/);
+    expect(r.body.styles["oceanlive-dark"]).toBe(`${SITE}/api/maps/styles/oceanlive-dark.json?v=${v["oceanlive-dark"]}`);
+    expect(r.body.styles["oceanlive-light"]).toBe(`${SITE}/api/maps/styles/oceanlive-light.json?v=${v["oceanlive-light"]}`);
+    // the version in the list is the one the style answers with
+    const dark = await call(`/api/maps/styles/oceanlive-dark.json?v=${v["oceanlive-dark"]}`);
+    expect(dark.headers.get("X-Style-Version")).toBe(v["oceanlive-dark"]);
     // older Nova builds read style_url / styles.dark: they keep OpenFreeMap (their credit line names it)
     expect(r.body.style_url).toBe("https://tiles.openfreemap.org/styles/liberty");
     expect(r.body.styles.dark).toBeUndefined();
@@ -337,7 +381,7 @@ describe("Ocean Live style", () => {
     expect(r.body.direct).toBe(true);
     expect(r.headers.get("Cache-Control")).toBe("public, max-age=3600");
     const ca = await call("/api/maps/tiles", { country: "CA" });
-    expect(ca.body.styles["oceanlive-dark"]).toBe(`${SITE}/api/maps/styles/oceanlive-dark.json`);
+    expect(ca.body.styles["oceanlive-dark"]).toBe(`${SITE}/api/maps/styles/oceanlive-dark.json?v=${ca.body.style_versions["oceanlive-dark"]}`);
   });
 
   it("keeps OpenFreeMap first while our archive doesn't answer (briefly cached) or with OWN_TILES false", async () => {

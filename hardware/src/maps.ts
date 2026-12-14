@@ -8,7 +8,8 @@
  *   POST /api/maps/route           { from:{lat,lon}, to:{lat,lon}|{query}, via?:[{lat,lon}] (stops, up to 5),
  *                                    heading?:0..359 (the car's heading at "from"), costing:"auto",
  *                                    units:"km"|"mi", locale?, alternates?:0..2 (only without via) }
- *   GET  /api/maps/geocode         ?q=&near=lat,lon&limit=1..5&lang=     place search (Nominatim)
+ *   GET  /api/maps/geocode         ?q=&near=lat,lon&limit=1..5&lang=     place search: addresses through Nominatim,
+ *                                  businesses through the smart search ("Place search" below)
  *   GET  /api/maps/reverse         ?lat=&lon=&lang=                      address of a point (Nominatim)
  *   POST /api/maps/chargers-along  { polyline (precision 6), corridor_km?:0.5..25 (5), min_kw? }   (Overpass)
  *   GET  /api/maps/weather         ?lat=&lon=&units=metric|imperial      now + next 12 hours (Open-Meteo)
@@ -87,12 +88,32 @@
  * Plan: a chargers request can make ~100 cache calls plus D1 gate queries, and each request writes ~6 counters, so
  * this needs Workers Paid (1000 subrequests per request; the Free plan's 50 and 100k D1 writes/day are too few).
  *
+ * Place search (GET /api/maps/geocode). classifyQuery() decides: coordinates are answered as they are; postcodes and
+ * street addresses go to Nominatim's free-text search, first bounded to about NEAR_BOX_KM around "near" and widened
+ * only when that finds nothing; results nearest first. A house number and street is also asked spelled the other way
+ * (addressVariant: "455 S Grand Ave" <-> "455 South Grand Avenue", one more call), since the two can find different
+ * points; points for the same house number and street within ADDRESS_CONFLICT_M are kept once (the more exact by
+ * rankAddressPrecision: address nodes and buildings above interpolated guesses), and far-apart ones all come back
+ * with conflict: true and the answer's note ADDRESS_CONFLICT_NOTE, for Nova to ask. Anything else (business names, chains, kinds of places) with
+ * a "near" goes to the smart search: Nominatim's own hits near the car, plus the account server's POST
+ * /places/resolve (ask-proxy/src/places.ts: Claude with web search names the actual businesses and their street
+ * addresses; about 5 to 15 US cents each, capped there per account, network and month; reached only through the
+ * PLACES_API service binding), each address geocoded with
+ * Nominatim's structured search; ones that don't geocode are dropped, the same place within SAME_PLACE_M is kept
+ * once, and rankPlaces() orders them: everything within FAR_KM first (closer and more certain first), then far ones.
+ * An address search that finds nothing also tries the smart search. Smart answers are cached a day per (query, near
+ * rounded to 0.1 degree, lang), MAPS_PLACES_DAILY smart searches per car per day (cache misses only), and every
+ * search counts against MAPS_GEOCODE_DAILY as before. If the smart search can't be used, the Nominatim results come
+ * back with smart_unavailable: "<reason>". Each result carries km, far, source ("smart" | "address"), confidence
+ * (0..1) and address (one line); smart ones may carry phone and why. The answer's mode says which search it was.
+ * Nova shows the list and the owner picks one: it never routes to the first result by itself.
+ *
  * Privacy: nothing is logged or stored. Positions only go to the upstreams above; the counters hold hashes.
  * Map data © OpenStreetMap contributors (ODbL); every answer carries the attribution for Nova to show.
  */
 import { bump, bumpCapped, json, sha256 } from "./util";
 import { ARCHIVE_PATH, ArchiveError, TILE_CLIENT_TTL, archiveHeader, parseTilePath, readTile, tileJson, type ArchiveDeps } from "./maptiles";
-import { STYLE_NAMES, TILES_ATTRIBUTION, oceanLiveStyle, type StyleName } from "./mapstyle";
+import { STYLE_NAMES, TILES_ATTRIBUTION, oceanLiveStyle, styleVersion, type StyleName } from "./mapstyle";
 
 export interface MapsEnv {
   /** "true" turns /api/maps/* on. Anything else: 404. */
@@ -103,6 +124,12 @@ export interface MapsEnv {
   ACCOUNTS?: Fetcher;
   /** Where GET /account is when there is no ACCOUNTS binding. Default https://api.oceanlive.org. */
   ACCOUNTS_URL?: string;
+  /**
+   * The account server's smart place search: a service binding to ask-proxy's `Places` entrypoint (POST
+   * /places/resolve). It is not on ask-proxy's public routes, so MAPS_ACCOUNTS and MAPS_PLACES_DAILY can't be skipped.
+   * Without it every search goes to Nominatim (smart_unavailable "not_configured").
+   */
+  PLACES_API?: Fetcher;
   AUTH_CACHE_SECONDS?: string;
   ROUTING_URL?: string;
   /** Secret: sent as X-Routing-Key to ROUTING_URL (our own Valhalla behind Caddy), never to the public host. */
@@ -146,6 +173,14 @@ export interface MapsEnv {
   GATE_MAX_WAIT_MS?: string;
   ROUTE_CACHE_SECONDS?: string;
   GEOCODE_CACHE_SECONDS?: string;
+  /** "false": no smart search; every query goes to Nominatim. Default on. */
+  MAPS_SMART?: string;
+  /** Smart searches (cache misses that ask the account server) per car per day. Default 60. */
+  MAPS_PLACES_DAILY?: string;
+  /** One smart search's time budget, ms (Claude + web search + geocoding the addresses). Default 45 000. */
+  MAPS_SMART_DEADLINE_MS?: string;
+  /** Seconds a smart search's result is cached (per query and ~10 km). Default 86 400. */
+  PLACES_CACHE_SECONDS?: string;
   CHARGERS_CACHE_SECONDS?: string;
   WEATHER_CACHE_SECONDS?: string;
 }
@@ -447,7 +482,13 @@ export const keys = {
     `${o.via.map((p) => `${fix(p.lat, 4)},${fix(p.lon, 4)}`).join(";") || "-"}/${o.units}/${encodeURIComponent(o.locale.toLowerCase())}/${o.alternates}/${o.speed ? 1 : 0}/` +
     `${headingBucket(o.heading ?? null) ?? "-"}`,
   geocode: (q: string, near: LatLon | null, limit: number, lang: string) =>
-    `geocode/v1/${encodeURIComponent(normQuery(q))}/${near ? `${fix(near.lat, 1)},${fix(near.lon, 1)}` : "-"}/${limit}/${encodeURIComponent(lang.toLowerCase())}`,
+    `geocode/v3/${encodeURIComponent(normQuery(q))}/${near ? `${fix(near.lat, 1)},${fix(near.lon, 1)}` : "-"}/${limit}/${encodeURIComponent(lang.toLowerCase())}`,
+  /** Smart search (businesses): per query, near rounded to 0.1 degree and language; the limit is applied after. */
+  places: (q: string, near: LatLon, lang: string) =>
+    `places/v1/${encodeURIComponent(normQuery(q))}/${fix(near.lat, 1)},${fix(near.lon, 1)}/${encodeURIComponent(lang.toLowerCase())}`,
+  /** Nominatim structured search for one street address. */
+  structured: (street: string, city: string, region: string, postcode: string, cc: string, lang: string) =>
+    `geocode-s/v1/${[street, city, region, postcode, cc, lang].map((v) => encodeURIComponent(normQuery(v))).join("/")}`,
   reverse: (p: LatLon, lang: string) => `reverse/v1/${fix(p.lat, 4)},${fix(p.lon, 4)}/${encodeURIComponent(lang.toLowerCase())}`,
   chargerTile: (t: Tile) => `chargers/v1/${t.lat.toFixed(2)},${t.lon.toFixed(2)}`,
   weather: (p: LatLon, units: string) => `weather/v1/${fix(p.lat, 2)},${fix(p.lon, 2)}/${units}`,
@@ -636,10 +677,28 @@ export interface Place {
   lon: number;
   category: string;
   type: string;
+  /** Distance from "near", km (search results only). */
   km?: number;
+  /** Search results: "smart" (a business found by the smart search, address geocoded) or "address" (Nominatim). */
+  source?: "smart" | "address";
+  /** Search results: 0..1, how sure the search is that this is the place meant. */
+  confidence?: number;
+  /** Search results: the full address as one line ("1320 N Route 59, Naperville, IL 60563"). */
+  address?: string;
+  /** Search results: more than FAR_KM from "near" (Nova labels these clearly). */
+  far?: boolean;
+  /** Search results: this house number and street has more than one point on the map, far apart; Nova lists them
+   *  all with the answer's note and never picks one by itself. */
+  conflict?: boolean;
+  /** Smart results, when known. */
+  phone?: string;
+  why?: string;
 }
 
 interface NominatimPlace {
+  osm_type?: string;
+  osm_id?: number | string;
+  addresstype?: string;
   name?: string;
   display_name?: string;
   lat?: string | number;
@@ -647,9 +706,17 @@ interface NominatimPlace {
   category?: string;
   class?: string;
   type?: string;
+  importance?: number | string;
   error?: unknown;
   address?: Record<string, string>;
 }
+
+/** Results farther than this from the car are "far": ranked after every nearer one and labelled. */
+export const FAR_KM = 50;
+/** The first, bounded search covers about this many km around the car (each way). */
+export const NEAR_BOX_KM = 80;
+/** Two results closer than this are the same place. */
+export const SAME_PLACE_M = 100;
 
 function place(r: NominatimPlace, near: LatLon | null): Place {
   const a = r.address ?? {};
@@ -671,6 +738,26 @@ function place(r: NominatimPlace, near: LatLon | null): Place {
   return p;
 }
 
+/** One-line address of a Nominatim result: "12 Main St, Springfield, IL 62701, US". */
+function addressLine(r: NominatimPlace): string {
+  const a = r.address ?? {};
+  const street = [a.house_number, a.road ?? a.pedestrian ?? a.footway].filter(Boolean).join(" ");
+  const town = a.city ?? a.town ?? a.village ?? a.hamlet ?? a.municipality ?? a.suburb ?? "";
+  const statePost = [a.state, a.postcode].filter(Boolean).join(" ");
+  const line = [street, town, statePost, a.country_code ? a.country_code.toUpperCase() : ""].filter(Boolean).join(", ");
+  return line || String(r.display_name ?? "");
+}
+
+/** A Nominatim hit as a search result (source "address"). */
+function addressResult(r: NominatimPlace, near: LatLon | null): Place {
+  const p = place(r, near);
+  const imp = Number(r.importance);
+  p.source = "address";
+  p.confidence = Number.isFinite(imp) ? round(Math.min(1, Math.max(0, imp)), 2) : 0.5;
+  p.address = addressLine(r);
+  return p;
+}
+
 async function nominatim(env: Env, path: string, params: Record<string, string>, deadline: Deadline): Promise<unknown> {
   const root = base(env.GEOCODE_URL, DEFAULTS.GEOCODE_URL);
   await gate(env, `geocode:${hostOf(root)}`, geocodeInterval(env, root), deadline);
@@ -679,22 +766,565 @@ async function nominatim(env: Env, path: string, params: Record<string, string>,
   return res.json().catch(unavailable);
 }
 
+/** viewbox (lon1,lat1,lon2,lat2) of about km each way around p. */
+function viewbox(p: LatLon, km: number): string {
+  const dLat = km / 111.32;
+  const dLon = km / (111.32 * Math.max(0.15, Math.cos((p.lat * Math.PI) / 180)));
+  const f = (x: number) => round(x, 3);
+  return `${f(Math.max(-180, p.lon - dLon))},${f(Math.min(90, p.lat + dLat))},${f(Math.min(180, p.lon + dLon))},${f(Math.max(-90, p.lat - dLat))}`;
+}
+
+/** Nearest first (stable: Nominatim's order among equals). */
+const byDistance = (a: Place, b: Place) => (a.km ?? Infinity) - (b.km ?? Infinity);
+
+// ── Same address, different points ───────────────────────────────
+
+/**
+ * Street words with their short forms. OpenStreetMap spells streets out ("South Grand Avenue"); people and
+ * Nominatim's matcher don't always, and the two spellings can find different points for the same address (one
+ * an exact address, the other a guess from a range of house numbers), so an address search asks both ways.
+ */
+const DIRECTIONS: Record<string, string> = { n: "north", s: "south", e: "east", w: "west", ne: "northeast", nw: "northwest", se: "southeast", sw: "southwest" };
+const STREET_TYPES: Record<string, string> = {
+  ave: "avenue", av: "avenue", st: "street", dr: "drive", rd: "road", blvd: "boulevard", ln: "lane", ct: "court", pl: "place", hwy: "highway",
+};
+const invert = (m: Record<string, string>) => {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(m)) if (!(v in out)) out[v] = k;
+  return out;
+};
+const DIRECTIONS_SHORT = invert(DIRECTIONS);
+const STREET_TYPES_SHORT = invert(STREET_TYPES);
+
+/**
+ * The street part of a query spelled the other way: short forms spelled out when it has any ("455 S Grand Ave" ->
+ * "455 South Grand Avenue"), else long forms shortened ("455 South Grand Avenue" -> "455 S Grand Ave"); the rest of
+ * the query (after the first comma) as it is. A direction only right after the house number or after a street
+ * type ("Main St N"); a street type only after a name word, so "12 St Johns Rd" keeps its "St". Null when there is
+ * nothing to change. Pure.
+ */
+export function addressVariant(q: string): string | null {
+  const s = q.trim().replace(/\s+/g, " ");
+  const comma = s.indexOf(",");
+  const street = comma < 0 ? s : s.slice(0, comma);
+  const rest = comma < 0 ? "" : s.slice(comma);
+  const words = street.split(" ");
+  const bare = (w: string) => w.toLowerCase().replace(/\.$/, "");
+  const isNumber = (w: string) => /^\d+[A-Za-z]?([-/]\d+[A-Za-z]?)?$/.test(w);
+  const isType = (w: string) => bare(w) in STREET_TYPES || bare(w) in STREET_TYPES_SHORT;
+  const role = (i: number): "dir" | "type" | null => {
+    const w = bare(words[i]);
+    const prev = i > 0 ? words[i - 1] : "";
+    if ((w in DIRECTIONS || w in DIRECTIONS_SHORT) && i > 0 && (isNumber(prev) || isType(prev)) && i < words.length - (isNumber(prev) ? 1 : 0)) return "dir";
+    if ((w in STREET_TYPES || w in STREET_TYPES_SHORT) && i > 0 && !isNumber(prev) && !(bare(prev) in DIRECTIONS)) return "type";
+    return null;
+  };
+  const roles = words.map((_, i) => role(i));
+  const short = roles.some((r, i) => (r === "dir" ? bare(words[i]) in DIRECTIONS : r === "type" ? bare(words[i]) in STREET_TYPES : false));
+  const cap = (orig: string, w: string) => (orig[0] === orig[0].toUpperCase() ? w[0].toUpperCase() + w.slice(1) : w);
+  const out = words.map((orig, i) => {
+    const w = bare(orig);
+    if (roles[i] === "dir") {
+      const to = short ? DIRECTIONS[w] : DIRECTIONS_SHORT[w];
+      return to ? (short ? cap(orig, to) : to.toUpperCase()) : orig;
+    }
+    if (roles[i] === "type") {
+      const to = short ? STREET_TYPES[w] : STREET_TYPES_SHORT[w];
+      return to ? cap(orig, to) : orig;
+    }
+    return orig;
+  });
+  const v = out.join(" ") + rest;
+  return v === s ? null : v;
+}
+
+/** A street name for comparing: lower case, short forms spelled out ("S Grand Ave" = "south grand avenue"). */
+export function canonicalStreet(road: string): string {
+  return road
+    .toLowerCase()
+    .replace(/[.,]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => DIRECTIONS[w] ?? STREET_TYPES[w] ?? w)
+    .join(" ");
+}
+
+/** How exactly a Nominatim hit marks its address: higher is better. */
+export const PRECISION = { EXACT: 3, POI: 2, INTERPOLATED: 1, OTHER: 0 } as const;
+
+/**
+ * How exact a Nominatim result's point is (pure). An address node (class place, type house, osm_type node) or a
+ * building (class building, or addresstype building) is EXACT. Nominatim answers a house number it only knows
+ * from a range (an addr:interpolation line, or the US TIGER ranges on a street) as class place, type house with
+ * osm_type "way" (the line or the street itself): INTERPOLATED, a guess that can be well off. Another feature
+ * that carries the house number (a shop, an office) is POI; anything else (a street, a town) OTHER.
+ */
+export function rankAddressPrecision(r: { osm_type?: string; category?: string; class?: string; type?: string; addresstype?: string; address?: Record<string, string> }): number {
+  const cls = String(r.category ?? r.class ?? "");
+  const type = String(r.type ?? "");
+  const osm = String(r.osm_type ?? "");
+  if (cls === "building" || r.addresstype === "building") return PRECISION.EXACT;
+  if (cls === "place" && type === "house") return osm === "node" ? PRECISION.EXACT : osm === "way" ? PRECISION.INTERPOLATED : PRECISION.POI;
+  if (r.address?.house_number && cls !== "highway" && cls !== "boundary" && cls !== "place") return PRECISION.POI;
+  return PRECISION.OTHER;
+}
+
+/** Two points for the same house number and street farther apart than this are a conflict. */
+export const ADDRESS_CONFLICT_M = 250;
+export const ADDRESS_CONFLICT_NOTE = "This address has more than one map point. Pick the right one.";
+
+/** A search result with what flagAddressConflicts needs (dropped before answering). */
+export type RankedPlace = Place & { precision: number; addressKey?: string };
+
+/**
+ * Results that share a house number and street (addressKey): points within ADDRESS_CONFLICT_M of a more exact
+ * one (or an earlier equal one) are the same place, kept once; if two or more far-apart points remain, each gets
+ * conflict: true and they are put together where the first of them was, most exact first, so Nova shows them side
+ * by side and asks. Everything else keeps its order. Pure.
+ */
+export function flagAddressConflicts(list: RankedPlace[]): { results: RankedPlace[]; conflict: boolean } {
+  const groups = new Map<string, RankedPlace[]>();
+  for (const p of list) if (p.addressKey) groups.set(p.addressKey, [...(groups.get(p.addressKey) ?? []), p]);
+  const keep = new Set<RankedPlace>(list.filter((p) => !p.addressKey));
+  const conflicted = new Map<string, RankedPlace[]>();
+  for (const [key, members] of groups) {
+    const kept: RankedPlace[] = [];
+    for (const p of [...members].sort((a, b) => b.precision - a.precision)) {
+      if (!kept.some((k) => haversineKm(k, p) * 1000 <= ADDRESS_CONFLICT_M)) kept.push(p);
+    }
+    for (const p of kept) keep.add(p);
+    if (kept.length >= 2) conflicted.set(key, kept);
+  }
+  const out: RankedPlace[] = [];
+  const placed = new Set<string>();
+  for (const p of list) {
+    if (!keep.has(p)) continue;
+    const group = p.addressKey ? conflicted.get(p.addressKey) : undefined;
+    if (!group) {
+      out.push(p);
+      continue;
+    }
+    if (placed.has(p.addressKey!)) continue;
+    placed.add(p.addressKey!);
+    for (const g of group) out.push({ ...g, conflict: true });
+  }
+  return { results: out, conflict: conflicted.size > 0 };
+}
+
+/** Cuts the list to limit, but never in the middle of a conflict group (Nova must see every point). */
+function sliceKeepingConflicts(list: RankedPlace[], limit: number): RankedPlace[] {
+  let end = Math.min(limit, list.length);
+  while (end > 0 && end < list.length && list[end].conflict && list[end - 1].conflict && list[end].addressKey === list[end - 1].addressKey) end++;
+  return list.slice(0, end);
+}
+
+/**
+ * Plain place search (Nominatim's free-text search). With "near": first bounded to about NEAR_BOX_KM around the
+ * car, and only if that finds nothing, anywhere (the car's area still preferred). Results nearest first, so a far
+ * namesake never comes above a near match. Distances from the rounded point (the cache key's), so every car sharing
+ * an entry gets the same answer.
+ */
 export async function search(env: Env, ctx: ExecutionContext, q: string, near: LatLon | null, limit: number, lang: string, deadline: Deadline) {
   const ttl = n(env.GEOCODE_CACHE_SECONDS, 7 * 24 * 3600);
+  // the other spelling couldn't be asked (busy, failed): the answer is kept only briefly
+  let partial = false;
   return cached(env, ctx, keys.geocode(q, near, limit, lang), ttl, async () => {
-    const params: Record<string, string> = { q: normQuery(q), format: "jsonv2", limit: String(limit), addressdetails: "1", "accept-language": lang };
-    if (near) {
-      // A preference, not a fence (bounded=0): about 100 km around the car.
-      const nLat = fix(near.lat, 1);
-      const nLon = fix(near.lon, 1);
-      params.viewbox = `${Number(nLon) - 1},${Number(nLat) + 1},${Number(nLon) + 1},${Number(nLat) - 1}`;
-      params.bounded = "0";
-    }
-    const rows = (await nominatim(env, "/search", params, deadline)) as NominatimPlace[];
-    // distances from the rounded point, so every car sharing this cache entry gets the same answer
+    const coords = parseCoordinates(q);
+    if (coords) return { results: [coordinateResult(coords, near)], attribution: ATTRIBUTION, mode: "address" as const };
     const from = near ? roundPoint(near, 1) : null;
-    return { results: (Array.isArray(rows) ? rows : []).slice(0, limit).map((r) => place(r, from)), attribution: ATTRIBUTION };
+    const params: Record<string, string> = { q: normQuery(q), format: "jsonv2", limit: String(Math.max(limit, 8)), addressdetails: "1", "accept-language": lang };
+    const bounded: Record<string, string> = from ? { viewbox: viewbox(from, NEAR_BOX_KM), bounded: "1" } : {};
+    const wide: Record<string, string> = from ? { viewbox: viewbox(from, 400), bounded: "0" } : {};
+    const ask = async (text: string, area: Record<string, string>) => {
+      const got = (await nominatim(env, "/search", { ...params, q: normQuery(text), ...area }, deadline)) as NominatimPlace[];
+      return Array.isArray(got) ? got : [];
+    };
+    let rows = await ask(q, bounded);
+    let area = bounded;
+    if (from && !rows.length) {
+      // nothing near the car: widen (anywhere, the wider area preferred)
+      area = wide;
+      rows = await ask(q, wide);
+    }
+    // a house number and street: the same address spelled the other way too (one more call, same area), since
+    // "455 S Grand Ave" and "455 South Grand Avenue" can find different points
+    const variant = classifyQuery(q) === "address" && /\d/.test(q) ? addressVariant(q) : null;
+    if (variant && normQuery(variant) !== normQuery(q)) {
+      try {
+        const more = await ask(variant, area);
+        const seen = new Set(rows.map(rowId));
+        rows = [...rows, ...more.filter((r) => !seen.has(rowId(r)))];
+      } catch {
+        partial = true;
+      }
+    }
+    let results: RankedPlace[] = rows.map((r) => {
+      const a = r.address ?? {};
+      const road = a.road ?? a.pedestrian ?? a.footway;
+      return {
+        ...addressResult(r, from),
+        precision: rankAddressPrecision(r),
+        ...(a.house_number && road ? { addressKey: `${a.house_number.toLowerCase().replace(/\s+/g, "")}|${canonicalStreet(road)}|${(a.city ?? a.town ?? a.village ?? a.hamlet ?? a.municipality ?? a.county ?? "").toLowerCase()}` } : {}),
+      };
+    });
+    if (from) {
+      results.sort(byDistance);
+      for (const r of results) r.far = (r.km ?? 0) > FAR_KM;
+    }
+    const flagged = flagAddressConflicts(results);
+    results = sliceKeepingConflicts(flagged.results, limit);
+    const conflict = results.some((r) => r.conflict);
+    return {
+      results: results.map(({ precision: _p, addressKey: _k, ...p }) => p as Place),
+      attribution: ATTRIBUTION,
+      mode: "address" as const,
+      ...(conflict ? { note: ADDRESS_CONFLICT_NOTE } : {}),
+    };
+  }, () => (partial ? Math.min(ttl, 300) : ttl));
+}
+
+/** The same Nominatim hit, whichever spelling found it. */
+const rowId = (r: NominatimPlace) => `${r.osm_type ?? ""}${r.osm_id ?? ""}@${Number(r.lat).toFixed(5)},${Number(r.lon).toFixed(5)}`;
+
+// ── What kind of search ──────────────────────────────────────────
+
+export type QueryKind = "coordinates" | "postcode" | "address" | "place";
+
+const COORDS = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
+export function parseCoordinates(q: string): LatLon | null {
+  const m = COORDS.exec(q);
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lon = Number(m[2]);
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  // two bare integers ("12 34") are more likely a house number than coordinates
+  if (!m[1].includes(".") && !m[2].includes(".")) return null;
+  return { lat, lon };
+}
+
+function coordinateResult(p: LatLon, near: LatLon | null): Place {
+  const r: Place = {
+    name: `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`,
+    label: "Coordinates",
+    lat: round(p.lat, 6),
+    lon: round(p.lon, 6),
+    category: "coordinates",
+    type: "point",
+    source: "address",
+    confidence: 1,
+    address: `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`,
+  };
+  if (near) {
+    r.km = round(haversineKm(roundPoint(near, 1), r), 1);
+    r.far = r.km > FAR_KM;
+  }
+  return r;
+}
+
+const POSTCODES = [
+  /^\d{5}(-\d{4})?$/, // US ZIP
+  /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/, // Canada
+  /^[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$/, // UK
+  /^\d{4}\s?[A-Za-z]{2}$/, // Netherlands
+  /^\d{3}[ -]?\d{2,3}$/, // Sweden, Poland, ...
+  /^\d{4,6}$/, // most of Europe
+];
+
+/** Words that make a query a street address ("Main St", "Hauptstraße", "rue de ..."). */
+const STREET_WORDS = new RegExp(
+  "(^|[\\s,])(" +
+    [
+      "street", "st", "avenue", "ave", "av", "road", "rd", "boulevard", "blvd", "drive", "dr", "lane", "ln", "way", "court", "ct",
+      "place", "pl", "terrace", "highway", "hwy", "parkway", "pkwy", "freeway", "route", "rte", "circle", "cir", "trail", "trl",
+      "square", "sq", "crescent", "close", "pike", "turnpike", "expressway", "expy",
+      "strasse", "straße", "str", "weg", "allee", "platz", "gasse", "ring", "damm", "chaussee",
+      "rue", "chemin", "boulevard", "quai", "impasse", "allée",
+      "calle", "avenida", "carrera", "via", "viale", "piazza", "corso", "rua", "praça",
+      "laan", "straat", "gracht", "plein", "kade", "vej", "gade", "gata", "gatan", "vägen", "veien", "katu", "tie", "ulica", "ul",
+    ].join("|") +
+    ")\\.?($|[\\s,])",
+  "i",
+);
+
+/**
+ * Which search a query needs. "coordinates", "postcode" and "address" (a house number and street, or a street, or
+ * "street, town") go to Nominatim, which is good at those. Everything else ("place": business names, chains, kinds
+ * of places, descriptions) goes to the smart search. Pure, so Nova and the tests can rely on it.
+ */
+export function classifyQuery(q: string): QueryKind {
+  const s = q.trim().replace(/\s+/g, " ");
+  if (parseCoordinates(s)) return "coordinates";
+  if (POSTCODES.some((r) => r.test(s))) return "postcode";
+  // a house number first: "1600 Amphitheatre Pkwy", "221B Baker Street", "12-14 rue X"
+  if (/^\d+[A-Za-z]?([-/]\d+[A-Za-z]?)?,?\s+\p{L}/u.test(s)) return "address";
+  // or last, as in much of Europe: "Hauptstraße 5", "Calle Mayor 10, Madrid"
+  if (/\p{L}{3,}\s+\d+[A-Za-z]?(\s*[-/]\s*\d+)?(,|$)/u.test(s) && STREET_WORDS.test(s.replace(/\d+/g, " "))) return "address";
+  // "Unter den Linden 12", "Avenida da Liberdade 5, Lisboa": two or more words, then a house number
+  if (/^(\p{L}[\p{L}'.-]*\s+){2,}\d+[A-Za-z]?(\s*[-/]\s*\d+)?(,|$)/u.test(s)) return "address";
+  const glued = /(strasse|straße|str\.|weg|allee|platz|gasse|straat|laan|gatan|vägen|veien|katu|vej|gade)\b/i.test(s);
+  if (STREET_WORDS.test(s) || glued) {
+    const words = s.split(/[\s,]+/).filter(Boolean).length;
+    // "Main Street", "Main St, Springfield", "Elm St & 5th Ave"; not "Starbucks on Main Street"
+    if (s.includes(",") || /\d/.test(s) || /&| and | at /i.test(s) || words <= 3) return "address";
+  }
+  return "place";
+}
+
+// ── Smart place search (businesses) ──────────────────────────────
+
+/** A candidate from ask-proxy's POST /places/resolve (places.ts). */
+export interface PlaceCandidate {
+  name: string;
+  street: string;
+  city: string;
+  region: string;
+  postcode: string;
+  country: string;
+  phone?: string;
+  category?: string;
+  confidence: number;
+  why: string;
+}
+
+/** What one smart search found, before distances (cached for every car near the same point). */
+interface SmartData {
+  results: Place[];
+  note: string;
+  /** false: the smart search wasn't used (shortcut, limit, failure): never cached under the smart key. */
+  smart: boolean;
+  unavailable?: string;
+}
+
+const PLACE_CLASSES = new Set(["place", "boundary"]);
+
+/** The query is a town or region Nominatim already found by name: no need to ask for businesses. */
+function isTownHit(q: string, r: Place | undefined): boolean {
+  if (!r || !PLACE_CLASSES.has(r.category)) return false;
+  const a = normQuery(q).replace(/[^\p{L}\p{N} ]/gu, "");
+  const b = normQuery(r.name).replace(/[^\p{L}\p{N} ]/gu, "");
+  return !!a && (a === b || a.startsWith(`${b} `));
+}
+
+/** Drops later results within SAME_PLACE_M of an earlier one (the list is in priority order). */
+export function dedupePlaces(list: Place[]): Place[] {
+  const out: Place[] = [];
+  for (const p of list) if (!out.some((o) => haversineKm(o, p) * 1000 < SAME_PLACE_M)) out.push(p);
+  return out;
+}
+
+/**
+ * Distances from the car and the order Nova shows: everything within FAR_KM first, then far ones (labelled far).
+ * Among the near ones, closer and more certain first: (km + 1) / (0.1 + confidence)^2, so a sure match a few km
+ * away comes above an unsure one next door. Far ones by distance only.
+ */
+export function rankPlaces(list: Place[], near: LatLon, limit: number): Place[] {
+  const withKm = list.map((p) => {
+    const km = round(haversineKm(near, p), 1);
+    return { ...p, km, far: km > FAR_KM };
   });
+  const score = (p: Place) => ((p.km ?? 0) + 1) / (0.1 + (p.confidence ?? 0.5)) ** 2;
+  withKm.sort((a, b) => (a.far !== b.far ? (a.far ? 1 : -1) : a.far ? (a.km ?? 0) - (b.km ?? 0) : score(a) - score(b)));
+  return withKm.slice(0, limit);
+}
+
+/** One line: "1320 N Route 59, Naperville, IL 60563". */
+function candidateAddress(c: PlaceCandidate): string {
+  return [c.street, c.city, [c.region, c.postcode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+}
+
+/** A candidate's street address through Nominatim's structured search (cached like any search). */
+async function geocodeAddress(env: Env, ctx: ExecutionContext, c: PlaceCandidate, country: string, lang: string, deadline: Deadline): Promise<NominatimPlace | null> {
+  const ttl = n(env.GEOCODE_CACHE_SECONDS, 7 * 24 * 3600);
+  const cc = (c.country || country).toLowerCase();
+  const got = await cached(env, ctx, keys.structured(c.street, c.city, c.region, c.postcode, cc, lang), ttl, async () => {
+    const params: Record<string, string> = { street: c.street, format: "jsonv2", limit: "1", addressdetails: "1", "accept-language": lang };
+    if (c.city) params.city = c.city;
+    if (c.region) params.state = c.region;
+    if (c.postcode) params.postalcode = c.postcode;
+    if (/^[a-z]{2}$/.test(cc)) params.countrycodes = cc;
+    let rows = (await nominatim(env, "/search", params, deadline)) as NominatimPlace[];
+    if ((!Array.isArray(rows) || !rows.length) && c.postcode && deadline.left() > 6000) {
+      // a postcode that doesn't match OSM's is the usual reason: once more without it
+      delete params.postalcode;
+      rows = (await nominatim(env, "/search", params, deadline)) as NominatimPlace[];
+    }
+    return { row: Array.isArray(rows) && rows.length ? rows[0] : null };
+  });
+  return got.data.row;
+}
+
+/** The account server's smart search for these candidates, or why not. */
+async function resolvePlaces(
+  env: Env,
+  req: Request,
+  q: string,
+  near: LatLon,
+  lang: string,
+  area: { city?: string; region?: string; country?: string } | null,
+  deadline: Deadline,
+): Promise<{ candidates: PlaceCandidate[]; note: string } | { unavailable: string }> {
+  const token = bearer(req);
+  if (!token) return { unavailable: "signin_required" };
+  if (!env.PLACES_API) return { unavailable: "not_configured" };
+  const timeout = Math.min(PLACES_TIMEOUT_MS, deadline.left() - SMART_GEOCODE_RESERVE_MS);
+  if (timeout < 5000) return { unavailable: "timeout" };
+  // The binding's URL is only a label: the request goes to the bound entrypoint, never the internet.
+  const ask = new Request("https://places.internal/places/resolve", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "User-Agent": USER_AGENT,
+      // the car's network, for the account server's per-network cap
+      "CF-Connecting-IP": req.headers.get("CF-Connecting-IP") ?? "unknown",
+      // how long this waits: ask-proxy answers (and counts the cost) a little before
+      "X-Places-Deadline-Ms": String(timeout - PLACES_ANSWER_MARGIN_MS),
+    },
+    body: JSON.stringify({ query: q.trim(), near: { lat: round(near.lat, 2), lon: round(near.lon, 2) }, lang, ...(area ? { area } : {}) }),
+    signal: AbortSignal.timeout(timeout),
+  });
+  let res: Response;
+  try {
+    res = await env.PLACES_API.fetch(ask);
+  } catch {
+    return { unavailable: "timeout" };
+  }
+  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!res.ok || !body) return { unavailable: String(body?.reason ?? body?.error ?? `status_${res.status}`).slice(0, 40) };
+  const list = Array.isArray(body.candidates) ? body.candidates : [];
+  const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const candidates: PlaceCandidate[] = [];
+  for (const raw of list.slice(0, 5)) {
+    const c = raw as Record<string, unknown>;
+    if (!c || typeof c !== "object" || !s(c.name, 120) || !s(c.street, 160)) continue;
+    const conf = Number(c.confidence);
+    candidates.push({
+      name: s(c.name, 120),
+      street: s(c.street, 160),
+      city: s(c.city, 80),
+      region: s(c.region, 80),
+      postcode: s(c.postcode, 20),
+      country: /^[A-Za-z]{2}$/.test(s(c.country, 2)) ? s(c.country, 2).toUpperCase() : "",
+      ...(s(c.phone, 40) ? { phone: s(c.phone, 40) } : {}),
+      ...(s(c.category, 60) ? { category: s(c.category, 60) } : {}),
+      confidence: Number.isFinite(conf) ? Math.min(1, Math.max(0, conf)) : 0,
+      why: s(c.why, 160),
+    });
+  }
+  return { candidates, note: s(body.note, 240) };
+}
+
+/** Time kept back for geocoding the candidates' addresses after the smart call. */
+const SMART_GEOCODE_RESERVE_MS = 9_000;
+/** Longest wait for the account server's smart search (Claude + web search). */
+const PLACES_TIMEOUT_MS = 35_000;
+/** ask-proxy is told to answer this much before the gateway stops waiting. */
+const PLACES_ANSWER_MARGIN_MS = 2_000;
+
+/**
+ * Smart search for a business-like query near the car: Nominatim's own hits for the query near the car (the plain
+ * search, also the backup), then, unless those already name the town asked for, ask-proxy's POST /places/resolve
+ * (Claude + web search: the actual businesses, name + street address), each address geocoded with Nominatim's
+ * structured search; ones that don't geocode are dropped. Same place within SAME_PLACE_M: kept once (smart first).
+ * Cached a day per (query, near rounded to 0.1 degree, lang) without distances; ranked per request from the car's
+ * own point (rankPlaces). If the smart search can't be used (off, limits, budget, failure), the plain results come
+ * back with smart_unavailable set.
+ */
+async function smartSearch(env: Env, ctx: ExecutionContext, req: Request, q: string, near: LatLon, limit: number, lang: string, accountKey: string, now: number, deadline: Deadline) {
+  const ttl = n(env.PLACES_CACHE_SECONDS, 24 * 3600);
+  const got = await cached<SmartData>(env, ctx, keys.places(q, near, lang), ttl, async () => {
+    // Nominatim's own hits near the car: the backup, and the answer when the smart search can't be used
+    let backup: Place[] = [];
+    let backupError: unknown = null;
+    try {
+      backup = (await search(env, ctx, q, near, 5, lang, deadline)).data.results;
+    } catch (e) {
+      backupError = e;
+    }
+    const plain = (unavailable?: string): SmartData => {
+      if (backupError) throw backupError;
+      return { results: backup, note: "", smart: false, ...(unavailable ? { unavailable } : {}) };
+    };
+    if (backup.some((r) => isTownHit(q, r))) return plain();
+    // the gateway's own cap on smart searches per car per day (ask-proxy has its own, per account and network)
+    const { day, toMidnight } = dayInfo(now);
+    const over = await bumpCapped(env.DB, [{ key: `maps:d:a:${accountKey}:places:${day}`, windowMs: toMidnight, cap: n(env.MAPS_PLACES_DAILY, 60) }], now);
+    if (over >= 0) return plain("daily_limit");
+
+    // the car's town for web search's user_location (best effort; cached per ~10 m of the rounded point)
+    let area: { city?: string; region?: string; country?: string } | null = null;
+    try {
+      const r = (await reverse(env, ctx, roundPoint(near, 2), lang, deadline)).data.result;
+      if (r) {
+        area = { ...(r.city ? { city: r.city } : {}), ...(r.state ? { region: r.state } : {}), ...(r.country_code ? { country: r.country_code } : {}) };
+        if (!Object.keys(area).length) area = null;
+      }
+    } catch {
+      area = null;
+    }
+
+    const found = await resolvePlaces(env, req, q, near, lang, area, deadline);
+    if ("unavailable" in found) return plain(found.unavailable);
+
+    const smart: Place[] = [];
+    for (const c of [...found.candidates].sort((a, b) => b.confidence - a.confidence)) {
+      if (deadline.left() < 2500) break;
+      let row: NominatimPlace | null = null;
+      try {
+        row = await geocodeAddress(env, ctx, c, area?.country ?? "", lang, deadline);
+      } catch {
+        row = null;
+      }
+      if (!row) continue;
+      const p = place(row, null);
+      if (!Number.isFinite(p.lat) || !Number.isFinite(p.lon)) continue;
+      smart.push({
+        name: c.name,
+        label: candidateAddress(c),
+        lat: p.lat,
+        lon: p.lon,
+        category: "business",
+        type: c.category ?? "business",
+        source: "smart",
+        confidence: round(c.confidence, 2),
+        address: candidateAddress(c),
+        ...(c.phone ? { phone: c.phone } : {}),
+        ...(c.why ? { why: c.why } : {}),
+      });
+    }
+    if (!smart.length && backupError) throw backupError;
+    const results = dedupePlaces([...smart, ...backup.map(({ km: _km, far: _far, ...p }) => p)]);
+    // a failed backup is not cached: next time Nominatim gets another chance
+    return { results, note: found.note, smart: !backupError };
+  }, (d) => (d.smart ? ttl : 0));
+  const d = got.data;
+  return {
+    data: {
+      results: rankPlaces(d.results, near, limit),
+      attribution: ATTRIBUTION,
+      mode: d.smart ? ("smart" as const) : ("address" as const),
+      ...(d.note ? { note: d.note } : {}),
+      ...(d.unavailable ? { smart_unavailable: d.unavailable } : {}),
+    },
+    hit: got.hit,
+    // the answer holds distances from this car's point: the car may reuse it briefly
+    ttl: Math.min(got.ttl || 0, 300),
+  };
+}
+
+/** GET /api/maps/geocode: coordinates, postcodes and addresses through Nominatim, business-like queries smart. */
+async function geocode(env: Env, ctx: ExecutionContext, req: Request, q: string, near: LatLon | null, limit: number, lang: string, accountKey: string, now: number) {
+  const kind = classifyQuery(q);
+  if (kind === "place" && near && env.MAPS_SMART !== "false") {
+    return smartSearch(env, ctx, req, q, near, limit, lang, accountKey, now, new Deadline(n(env.MAPS_SMART_DEADLINE_MS, 45_000)));
+  }
+  const got = await search(env, ctx, q, near, limit, lang, new Deadline(n(env.MAPS_DEADLINE_MS, 25_000)));
+  // looked like an address but OpenStreetMap knows nothing by that name ("Starbucks Main St"): try the smart search
+  if (kind === "address" && near && env.MAPS_SMART !== "false" && !got.data.results.length) {
+    return smartSearch(env, ctx, req, q, near, limit, lang, accountKey, now, new Deadline(n(env.MAPS_SMART_DEADLINE_MS, 45_000)));
+  }
+  return got;
 }
 
 async function reverse(env: Env, ctx: ExecutionContext, p: LatLon, lang: string, deadline: Deadline) {
@@ -1464,7 +2094,10 @@ async function ownTilesUp(env: Env, d: ArchiveDeps | null): Promise<boolean> {
 }
 
 const siteRoot = (env: Env) => base(env.SITE_URL, "https://hardware.oceanlive.org");
-const styleUrl = (env: Env, name: StyleName) => `${siteRoot(env)}/api/maps/styles/${name}.json`;
+const ownTilesUrl = (env: Env) => `${siteRoot(env)}/api/maps/tiles/v1/{z}/{x}/{y}.mvt`;
+/** The style's content hash: in its URL (?v=) and in style_versions, so Nova refetches a changed style. */
+const ownStyleVersion = (env: Env, name: StyleName) => styleVersion(name, ownTilesUrl(env));
+const styleUrl = (env: Env, name: StyleName) => `${siteRoot(env)}/api/maps/styles/${name}.json?v=${ownStyleVersion(env, name)}`;
 
 /**
  * Where our archive has tiles (tiles-region.geojson): Canada, the USA (with Alaska and Hawaii), Puerto Rico, Mexico.
@@ -1493,6 +2126,7 @@ async function tilesInfo(req: Request, env: Env, ctx: ExecutionContext): Promise
         // (OpenFreeMap credit line, no fallback) keep loading OpenFreeMap.
         style_url: ofm.liberty,
         styles: { "oceanlive-dark": dark, "oceanlive-light": styleUrl(env, "oceanlive-light"), ...ofm },
+        style_versions: { "oceanlive-dark": ownStyleVersion(env, "oceanlive-dark"), "oceanlive-light": ownStyleVersion(env, "oceanlive-light") },
         // OpenFreeMap stays as the fallback (loaded straight from its CDN, never through this server).
         fallback_style_url: ofm.liberty,
         own_tiles: { tilejson: `${siteRoot(env)}/api/maps/tiles/v1.json`, tiles: `${siteRoot(env)}/api/maps/tiles/v1/{z}/{x}/{y}.mvt`, maxzoom: 15 },
@@ -1540,9 +2174,16 @@ async function ownTilesRoute(req: Request, env: Env, ctx: ExecutionContext, path
   const body = (b: BodyInit | null) => (req.method === "HEAD" ? null : b);
   try {
     if (style) {
-      const s = oceanLiveStyle(style as StyleName, `${tilesBase}/{z}/{x}/{y}.mvt`);
+      const s = oceanLiveStyle(style as StyleName, ownTilesUrl(env));
+      const v = ownStyleVersion(env, style as StyleName);
       return new Response(body(JSON.stringify(s)), {
-        headers: { ...PUBLIC_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=86400" },
+        headers: {
+          ...PUBLIC_HEADERS,
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=86400",
+          ETag: `"${v}"`,
+          "X-Style-Version": v,
+        },
       });
     }
     if (isTileJson) {
@@ -1675,7 +2316,7 @@ export async function handle(req: Request, env: Env, ctx: ExecutionContext, path
         const limitRaw = url.searchParams.get("limit");
         const limit = limitRaw === null ? 5 : Math.min(5, Math.max(1, Math.floor(Number(limitRaw)) || 5));
         const lang = locale(url.searchParams.get("lang"));
-        const got = await search(env, ctx, q, near, limit, lang, deadline);
+        const got = await geocode(env, ctx, req, q, near, limit, lang, accountKey, now);
         return answer(got.data, got.hit, got.ttl);
       }
       case "/api/maps/reverse": {

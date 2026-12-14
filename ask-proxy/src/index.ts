@@ -27,11 +27,13 @@
  * /admin/* (Google sign-in only, see admin.ts); /admin/* is 404 everywhere else. GET /health answers on every host.
  */
 import Anthropic from "@anthropic-ai/sdk";
+import { WorkerEntrypoint } from "cloudflare:workers";
 import guide from "../knowledge/ocean-guide.md";
 import { ADMIN_HOST, adminSite, type AdminEnv } from "./admin";
 import { clientNetwork, handleAuth, isReviewAccount, sessionAccount, WEB_HOST, type Account } from "./auth";
 import { balanceOf, centsFor, holdQuestion, releaseHold, settleQuestion } from "./balance";
 import { handleCopilot, type CopilotEnv } from "./copilot";
+import { handlePlaces, type PlacesEnv } from "./places";
 import { GITHUB_TOOL_NAME, githubContext, githubRepos, githubTool, runGithub, usedGithubSources, type GithubContext, type GithubEnv } from "./github";
 import { commitSuggestions, isPublicKnowledgePath, notesBlock, publicKnowledge, retentionStatements, runSuggest, SUGGEST_TOOL, SUGGEST_TOOL_NAME, type SuggestContext } from "./knowledge";
 import { handleReport, type ReportsEnv } from "./reports";
@@ -40,7 +42,7 @@ import { handleRewards, type RewardsEnv } from "./rewards";
 import { handleStt, type SttEnv } from "./stt";
 import { handleTts, type TtsEnv } from "./tts";
 
-export interface Env extends RewardsEnv, ReportsEnv, AdminEnv, GithubEnv, CopilotEnv, SttEnv, TtsEnv {
+export interface Env extends RewardsEnv, ReportsEnv, AdminEnv, GithubEnv, CopilotEnv, SttEnv, TtsEnv, PlacesEnv {
   ANTHROPIC_API_KEY: string;
   /** "false" turns the web search and web fetch tools off. Default on (for signed-in accounts only). */
   WEB_TOOLS?: string;
@@ -222,6 +224,18 @@ interface AskBody {
   car?: string;
 }
 
+/**
+ * Smart place search for Nova's map (places.ts), for the hardware gateway only: its PLACES_API service binding names
+ * this entrypoint (`"entrypoint": "Places"`). Not reachable from the internet; POST /places/resolve with the car's
+ * session, as places.ts describes.
+ */
+export class Places extends WorkerEntrypoint<Env> {
+  async fetch(request: Request): Promise<Response> {
+    if (new URL(request.url).pathname !== "/places/resolve") return json({ error: "not_found" }, 404);
+    return handlePlaces(request, this.env, this.ctx);
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -243,6 +257,8 @@ export default {
     if (url.pathname === "/copilot/stt") return handleStt(request, env, ctx);
     // Its natural voice (tts.ts): accounts only, off unless COPILOT_TTS and COPILOT are "true".
     if (url.pathname === "/copilot/tts") return handleTts(request, env, ctx);
+    // Smart place search for Nova's map (places.ts) is deliberately not here: only the map gateway reaches it, through
+    // the `Places` entrypoint below, so its MAPS_ACCOUNTS list and caps can't be skipped.
     if (url.pathname !== "/ask") return json({ error: "not_found" }, 404);
     if (request.method !== "POST") return json({ error: "method" }, 405);
     // For the question's time limits (TOOLS_DEADLINE_MS, LAST_CALL_DEADLINE_MS), from when it arrived.
