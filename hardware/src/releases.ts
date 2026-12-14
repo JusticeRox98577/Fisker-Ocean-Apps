@@ -2,6 +2,7 @@
  * Nova releases: the files boxes update to (Oceanlive-nova docs/updates.md).
  *
  *   GET  /api/updates?target=supervisor|card|app|app-icc|android|nrf-light|nrf-nova&have=<version>&channel=stable|beta
+ *        (never the dev channel: dev nrf-light builds reach only boxes marked "dev TX", through their check-in, devtx.ts)
  *        app-icc: the Nova app built for Android 8 (the Fisker Ocean's own screen computer, the ICC), the owner's
  *        own car (test key); app-icc-public: the same for everyone else's car (Ocean Live's release key)
  *        coastplay-icc, coastplay-box: CoastPlay, a separate app Nova installs and updates next to itself, for the
@@ -112,7 +113,7 @@ export async function check(env: Env, url: URL): Promise<Response> {
   if (!(TARGETS as readonly string[]).includes(target) || !Number.isFinite(have)) return json({ error: "target and have, please." }, 400);
   const r = await env.DB.prepare(
     `SELECT * FROM releases WHERE target = ?1 AND retired = 0 AND (version > ?2 OR r2_key LIKE 'follow:%')
-     AND (channel = 'stable' OR ?3) ORDER BY (r2_key LIKE 'follow:%') DESC, version DESC LIMIT 1`,
+     AND (channel = 'stable' OR (?3 AND channel = 'beta')) ORDER BY (r2_key LIKE 'follow:%') DESC, version DESC LIMIT 1`,
   ).bind(target, have, beta ? 1 : 0).first<ReleaseRow>();
   return json({ update: r ? update(r) : null }, 200, { "Cache-Control": "public, max-age=300" });
 }
@@ -157,7 +158,7 @@ export async function manifest(env: Env, url: URL): Promise<Response> {
   if (!(target in NOVA_MANIFEST_TARGETS)) return json({ error: "target is app-icc or app-icc-public." }, 400);
   const r = await env.DB.prepare(
     `SELECT * FROM releases WHERE target = ?1 AND retired = 0 AND r2_key NOT LIKE 'follow:%'
-     AND (channel = 'stable' OR ?2) ORDER BY version DESC LIMIT 1`,
+     AND (channel = 'stable' OR (?2 AND channel = 'beta')) ORDER BY version DESC LIMIT 1`,
   ).bind(target, channel === "beta" ? 1 : 0).first<ReleaseRow>();
   if (!r) return json({ error: "No release yet." }, 404);
   return json(novaManifest(r, channel, url.origin), 200, { "Cache-Control": "public, max-age=300" });
@@ -218,8 +219,10 @@ export async function list(env: Env): Promise<Response> {
   return json({ releases: results, storage: !!env.RELEASES });
 }
 
+/** "dev": nrf-light builds for boxes marked dev TX only (callers refuse it for every other target). */
 function meta(get: (k: string) => unknown) {
-  const channel = get("channel") === "beta" ? "beta" : "stable";
+  const c = get("channel");
+  const channel = c === "beta" ? "beta" : c === "dev" ? "dev" : "stable";
   return { channel, label: String(get("label") ?? "").slice(0, 40), notes: String(get("notes") ?? "").slice(0, 1000) };
 }
 
@@ -237,6 +240,7 @@ export async function upload(env: Env, req: Request, now: number): Promise<Respo
   if (data.byteLength > MAX_UPLOAD || data.byteLength === 0) return json({ error: "Empty or too big." }, 400);
   const bytes = new Uint8Array(data);
   const m = meta((k) => url.searchParams.get(k));
+  if (m.channel === "dev" && target !== "nrf-light") return json({ error: "The dev channel is only for Nova Light builds (dev TX boxes)." }, 400);
   let version: number;
   if (APP_TARGETS.has(target)) {
     version = Number(url.searchParams.get("version"));
@@ -328,6 +332,7 @@ export async function readOtaZip(bucket: R2Bucket, key: string): Promise<{ size:
 
 /** POST /api/admin/releases/register */
 export async function register(env: Env, body: Record<string, unknown>, now: number): Promise<Response> {
+  if (body.channel === "dev") return json({ error: "The dev channel is only for Nova Light builds (dev TX boxes)." }, 400);
   if (COMPANION_TARGETS.has(String(body.target))) return registerExternal(env, body, now);
   if (!env.RELEASES) return json({ error: "The RELEASES bucket isn't set up." }, 500);
   if (body.target !== "android") return json({ error: "Only Android OTAs are registered from R2." }, 400);

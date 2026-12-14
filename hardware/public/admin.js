@@ -270,6 +270,19 @@ async function loadBoxes() {
         });
         actions.append(mark);
       }
+      // the dev TX build is for the owner's own test board only (the Transmit tab)
+      if (b.dev_tx) {
+        actions.append(el("span", "small muted", "Dev TX board: see the Transmit tab."));
+      } else {
+        const tx = el("button", "btn btn-small btn-ghost", "Mark as dev TX");
+        tx.type = "button";
+        tx.addEventListener("click", () => {
+          const pub = (txKey && txKey.pub) || (prompt("The dev command public key built into this board's firmware (64 hex digits):") || "").trim().toLowerCase();
+          if (!pub) return;
+          if (confirm(`Mark ${b.uid} as a dev TX board? Only for your own test board with the dev TX build: it then gets signed transmit commands and follows the dev release channel only.`)) markDevTx(b.uid, true, pub);
+        });
+        actions.append(tx);
+      }
       li.append(actions);
     }
     return li;
@@ -884,6 +897,373 @@ $("res-mark").addEventListener("click", async () => {
   await markResearch(uid, true);
 });
 
+// ---- Transmit (the owner's own test Nova Light with the dev TX build) -----------------------------
+// Server: src/devtx.ts. Commands ("NVTX" v1) are built and signed here with the dev command key, which stays in
+// this page's memory: it is never uploaded or stored. WebCrypto Ed25519 when the browser has it, else /ed25519.js.
+
+const TX_CODE = { 0: "ok", 1: "bad signature", 2: "bad format", 3: "stale counter", 4: "expired (check the clocks)", 5: "for another box",
+  6: "car asleep or CAN off", 7: "over the cap", 8: "bus-off: stopped", 9: "TX error counter high: stopped", 10: "TX timeout: stopped",
+  11: "preset empty", 12: "channel refused", 13: "CAN fault", 255: "cancelled" };
+const TX_KIND = { 1: "frames", 2: "run preset", 3: "set preset" };
+const TX_PRESET = { 1: "lock", 2: "unlock" };
+const TX_PREFIX = "nova-light-tx:v1\n";
+const TX_PKCS8 = "302e020100300506032b657004220420"; // PKCS#8 head for a raw 32-byte Ed25519 seed
+const TX_FD_LENS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64];
+let txKey = null; // { pub: hex, via, sign(bytes) -> Promise<Uint8Array> }
+const txCards = new Map(); // uid -> refresh(): status and history only, so a half-filled frame form survives
+const unhexB = (s) => Uint8Array.from(String(s).match(/../g) || [], (x) => parseInt(x, 16));
+const hexB = (b) => [...b].map(hex2).join("");
+const cat = (...parts) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+};
+const secs = () => Math.floor(Date.now() / 1000);
+
+async function txSigner(seedIn) {
+  const seed = Uint8Array.from(seedIn); // own copy: callers may wipe theirs (Make a dev key), the fallback signs with it later
+  try {
+    const key = await crypto.subtle.importKey("pkcs8", cat(unhexB(TX_PKCS8), seed), { name: "Ed25519" }, true, ["sign"]);
+    const jwk = await crypto.subtle.exportKey("jwk", key);
+    const b64 = jwk.x.replace(/-/g, "+").replace(/_/g, "/");
+    const pub = Uint8Array.from(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
+    return { pub: hexB(pub), via: "the browser's WebCrypto", sign: async (m) => new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, m)) };
+  } catch {
+    const ed = await import("/ed25519.js");
+    return { pub: hexB(await ed.getPublicKey(seed)), via: "the page's own Ed25519", sign: (m) => ed.sign(m, seed) };
+  }
+}
+
+function showTxKey() {
+  say($("tx-key-msg"), txKey ? `Key loaded: signing with ${txKey.via}.` : "", "ok");
+  $("tx-pub").hidden = !txKey;
+  $("tx-pub").textContent = txKey ? `Public key (OL_LIGHT_TX_PUBKEY, and for marking the board): ${txKey.pub}` : "";
+  if (txKey && !$("tx-mark-pub").value) $("tx-mark-pub").value = txKey.pub;
+  for (const r of txCards.values()) r();
+}
+
+$("tx-keyfile").addEventListener("change", () => {
+  const f = $("tx-keyfile").files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = async () => {
+    $("tx-keyfile").value = "";
+    try {
+      const j = JSON.parse(String(r.result));
+      if (j.kind !== "nova-light-tx-key" || j.v !== 1 || !/^[0-9a-f]{64}$/.test(j.seed) || !/^[0-9a-f]{64}$/.test(j.pub)) {
+        throw new Error("That isn't a dev command key file (light-tx-dev-key.json).");
+      }
+      const s = await txSigner(unhexB(j.seed));
+      if (s.pub !== j.pub) throw new Error("The file's public key doesn't match its seed: not loaded.");
+      txKey = s;
+      showTxKey();
+    } catch (e) {
+      say($("tx-key-msg"), e instanceof SyntaxError ? "That file isn't JSON." : e.message, "error");
+    }
+  };
+  r.readAsText(f);
+});
+
+$("tx-makekey").addEventListener("click", async () => {
+  if (txKey && !confirm("Make a new dev key? Boards built with the loaded key only accept commands signed with it.")) return;
+  const seed = crypto.getRandomValues(new Uint8Array(32));
+  const s = await txSigner(seed);
+  const file = new Blob([`${JSON.stringify({ kind: "nova-light-tx-key", v: 1, seed: hexB(seed), pub: s.pub })}\n`], { type: "application/json" });
+  const a = el("a");
+  a.href = URL.createObjectURL(file);
+  a.download = "light-tx-dev-key.json";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  seed.fill(0); // the signer keeps what it needs; the page keeps no other copy
+  txKey = s;
+  $("tx-mark-pub").value = s.pub;
+  showTxKey();
+});
+
+async function markDevTx(uid, on, pub) {
+  const out = await call("/api/admin/tx/box", { uid, dev_tx: on, ...(pub ? { pub } : {}) });
+  if (out.signedOut) return showSignIn();
+  if (out.error) return say($("dash-status"), out.error, "error");
+  say($("dash-status"), on ? `${uid} is a dev TX board now: it follows the dev release channel only.`
+    : `${uid} is no longer a dev TX board: no more commands or live sessions, and it follows the stable channel again.`, "ok");
+  loadBoxes();
+  loadTx();
+}
+
+$("tx-mark").addEventListener("click", async () => {
+  const uid = $("tx-uid").value.trim().toLowerCase();
+  const pub = $("tx-mark-pub").value.trim().toLowerCase();
+  if (!/^[0-9a-f]{24}$/.test(uid)) return say($("tx-mark-msg"), "The device ID is 24 hex digits (nova id on the board).", "error");
+  if (!/^[0-9a-f]{64}$/.test(pub)) return say($("tx-mark-msg"), "The public key is 64 hex digits (Make a dev key, or load your key file).", "error");
+  if (!confirm(`Mark ${uid} as a dev TX board? Only for your own test board with the dev TX build.`)) return;
+  say($("tx-mark-msg"), "");
+  $("tx-uid").value = "";
+  await markDevTx(uid, true, pub);
+});
+
+/** The command bytes before the signature ("NVTX" v1, little-endian). expires = issued + 5 minutes. */
+function txBody({ uid, kind, preset = 0, counter, recs = [] }) {
+  const issued = secs();
+  const len = 40 + recs.reduce((n, r) => n + 12 + r.data.length, 0);
+  const b = new Uint8Array(len);
+  const dv = new DataView(b.buffer);
+  dv.setUint32(0, 0x5854564e, true);
+  b[4] = 1; b[5] = kind; b[6] = preset; b[7] = recs.length;
+  b.set(unhexB(uid), 8);
+  dv.setUint32(20, counter, true);
+  dv.setUint32(24, issued, true);
+  dv.setUint32(28, issued + 300, true);
+  dv.setUint16(32, len, true);
+  let o = 40;
+  for (const r of recs) {
+    b[o] = r.ch; b[o + 1] = r.flags; b[o + 2] = r.data.length;
+    dv.setUint32(o + 4, r.id, true);
+    dv.setUint16(o + 8, r.repeat, true);
+    dv.setUint16(o + 10, r.period, true);
+    b.set(r.data, o + 12);
+    o += 12 + r.data.length;
+  }
+  return b;
+}
+
+/** Signs and queues one command; the counter comes from the server's next_counter. */
+async function txSend(uid, spec, note) {
+  if (!txKey) return say($("dash-status"), "Load your dev command key first (Transmit, Dev command key).", "error");
+  const info = await call(`/api/admin/tx?uid=${uid}`);
+  if (info.signedOut) return showSignIn();
+  if (info.error) return say($("dash-status"), info.error, "error");
+  if (info.box.pub !== txKey.pub) return say($("dash-status"), "This board was marked with another dev command key. Load that key file.", "error");
+  const body = txBody({ ...spec, uid, counter: info.next_counter });
+  const sig = await txKey.sign(cat(new TextEncoder().encode(TX_PREFIX), body));
+  const out = await call("/api/admin/tx/queue", { uid, blob: hexB(cat(body, sig)), note });
+  if (out.signedOut) return showSignIn();
+  if (out.error) return say($("dash-status"), out.error, "error");
+  const live = info.box.live_until > secs();
+  say($("dash-status"), `Queued as command ${out.counter} (valid 5 minutes). ${live ? "Live session: the board picks it up within about 10 s."
+    : "The board picks it up at its next check-in; start a live session to have it within about 10 s."}`, "ok");
+  txCards.get(uid)?.();
+}
+
+/** One frame record's inputs. */
+function txRecRow(list) {
+  const row = el("div", "tx-rec");
+  const field = (text, input, cls = "") => {
+    const lab = el("label", cls, text);
+    lab.append(input);
+    row.append(lab);
+    return input;
+  };
+  const ch = el("select", "input");
+  for (const n of [1, 2, 3]) {
+    const o = el("option", "", `CAN ${n}`);
+    o.value = String(n);
+    ch.append(o);
+  }
+  field("Channel", ch);
+  const id = field("ID (hex)", Object.assign(el("input", "input mono"), { placeholder: "123", spellcheck: false, autocomplete: "off" }));
+  const ext = field("29-bit", Object.assign(el("input"), { type: "checkbox" }), "check");
+  const fd = field("FD", Object.assign(el("input"), { type: "checkbox" }), "check");
+  const brs = field("BRS", Object.assign(el("input"), { type: "checkbox" }), "check");
+  const data = field("Data (hex)", Object.assign(el("input", "input mono"), { placeholder: "00 11 22 33", spellcheck: false, autocomplete: "off" }), "wide");
+  const repeat = field("Repeat", Object.assign(el("input", "input"), { type: "number", min: 1, max: 200, value: 1 }));
+  const period = field("Every (ms)", Object.assign(el("input", "input"), { type: "number", min: 0, max: 10000, value: 0 }));
+  const del = el("button", "btn btn-small btn-ghost", "Remove");
+  del.type = "button";
+  del.addEventListener("click", () => { if (list.children.length > 1) row.remove(); });
+  row.append(del);
+  row.read = () => {
+    const idText = id.value.trim().replace(/^0x/i, "");
+    const bytes = data.value.replace(/[\s:,-]/g, "");
+    if (!/^[0-9a-f]{1,8}$/i.test(idText)) throw new Error("Each frame needs an ID in hex.");
+    if (bytes.length % 2 || !/^[0-9a-f]*$/i.test(bytes)) throw new Error("Data is hex bytes, e.g. 01 02 0a.");
+    const r = { ch: Number(ch.value), flags: (ext.checked ? 1 : 0) | (fd.checked ? 2 : 0) | (brs.checked ? 4 : 0),
+      id: parseInt(idText, 16), data: unhexB(bytes), repeat: Number(repeat.value), period: Number(period.value) };
+    if (r.id > (ext.checked ? 0x1fffffff : 0x7ff)) throw new Error(`ID ${idText} is too big for ${ext.checked ? "29" : "11"} bits.`);
+    if (brs.checked && !fd.checked) throw new Error("BRS needs FD.");
+    if (fd.checked ? !TX_FD_LENS.includes(r.data.length) : r.data.length > 8) {
+      throw new Error(fd.checked ? "An FD frame is 0-8, 12, 16, 20, 24, 32, 48 or 64 bytes." : "A classic frame is 0 to 8 bytes.");
+    }
+    if (!Number.isInteger(r.repeat) || r.repeat < 1 || r.repeat > 200) throw new Error("Repeat is 1 to 200.");
+    if (!Number.isInteger(r.period) || r.period < 0 || r.period > 10000) throw new Error("The period is 0 to 10000 ms.");
+    return r;
+  };
+  return row;
+}
+
+const txFlags = (f) => [f & 1 ? "bus-off" : "", f & 2 ? "error-passive seen" : "", f & 4 ? "aborted" : "", f & 8 ? "preset stored" : ""].filter(Boolean).join(", ");
+function txLine(c) {
+  const li = el("li", "small");
+  const what = `#${c.counter} ${TX_KIND[c.kind] || c.kind}${c.preset ? ` (${TX_PRESET[c.preset]})` : ""}${c.note ? `: ${c.note}` : ""}`;
+  let state;
+  if (c.code === 255 && !c.result_at) state = "cancelled";
+  else if (c.result_at) {
+    state = `${TX_CODE[c.code] ?? `code ${c.code}`} · ${c.sent} sent · TEC ${c.tec} / REC ${c.rec}${c.flags ? ` · ${txFlags(c.flags)}` : ""} · ${when(c.result_at * 1000)}`;
+  } else if (c.expires_at <= secs()) state = c.delivered_at ? "delivered, no result before it expired" : "expired, never delivered";
+  else state = c.delivered_at ? `delivered ${when(c.delivered_at * 1000)}, waiting for the result` : "waiting for the board";
+  li.append(el("span", c.result_at && c.code !== 0 ? "is-error" : "", `${what} · queued ${when(c.created_at * 1000)} · ${state}`));
+  if (c.code === null) {
+    const x = el("button", "btn btn-small btn-ghost", "Cancel");
+    x.type = "button";
+    x.addEventListener("click", async () => {
+      const out = await call("/api/admin/tx/cancel", { uid: c.uid, id: c.id });
+      if (out.error) return say($("dash-status"), out.error, "error");
+      txCards.get(c.uid)?.();
+    });
+    li.append(" ", x);
+  }
+  return li;
+}
+
+function txCard(uid) {
+  const li = el("li", "person panel");
+  const head = el("div", "person-head");
+  const who = el("div");
+  const title = el("h3", "", `Dev TX board ${uid}`);
+  const sub = el("span", "small muted", "");
+  who.append(title, sub);
+  const pill = el("span", "pill", "");
+  head.append(who, pill);
+  const facts = el("p", "facts", "");
+  li.append(head, facts);
+
+  const body = el("div");
+  li.append(body);
+  // quick actions: the presets and the live session
+  const quick = el("div", "actions");
+  const preset = (n, label) => {
+    const b = el("button", "btn btn-small btn-primary", label);
+    b.type = "button";
+    b.addEventListener("click", () => txSend(uid, { kind: 2, preset: n }, label));
+    return b;
+  };
+  const mins = Object.assign(el("input", "input"), { type: "number", min: 1, max: 60, value: 30, title: "Minutes" });
+  mins.style.maxWidth = "6em";
+  mins.setAttribute("aria-label", "Live session minutes");
+  const startLive = el("button", "btn btn-small btn-ghost", "Start live session");
+  startLive.type = "button";
+  const stopLive = el("button", "btn btn-small btn-ghost", "Stop live session");
+  stopLive.type = "button";
+  const session = async (seconds) => {
+    const out = await call("/api/admin/tx/session", { uid, seconds });
+    if (out.error) return say($("dash-status"), out.error, "error");
+    say($("dash-status"), seconds ? `Live session for ${seconds / 60} min: from its next check-in the board checks in about every 10 s.` : "Live session stopped: back to the normal schedule after its next check-in.", "ok");
+    refresh();
+  };
+  startLive.addEventListener("click", () => {
+    const m = Math.round(Number(mins.value));
+    if (!(m >= 1 && m <= 60)) return say($("dash-status"), "A live session is 1 to 60 minutes.", "error");
+    session(m * 60);
+  });
+  stopLive.addEventListener("click", () => session(0));
+  quick.append(preset(1, "Lock"), preset(2, "Unlock"), mins, startLive, stopLive);
+  body.append(quick);
+
+  // frames: a raw send, or saved as the lock / unlock preset on the board
+  const fold = el("details", "card fold");
+  fold.append(el("summary", "", "Frames: send, or save as a preset"));
+  fold.append(el("p", "muted small", "Up to 8 frames, sent in order: each one Repeat times, Every ms apart. At most 200 frames and 10 s in all. Set preset stores the frames on the board (nothing is sent); Lock and Unlock then send them."));
+  const recs = el("div");
+  recs.append(txRecRow(recs));
+  const note = Object.assign(el("input", "input"), { placeholder: "Note for the history (optional)", maxLength: 200 });
+  const add = el("button", "btn btn-small btn-ghost", "Add a frame");
+  add.type = "button";
+  add.addEventListener("click", () => { if (recs.children.length < 8) recs.append(txRecRow(recs)); });
+  const read = () => {
+    try {
+      return [...recs.children].map((r) => r.read());
+    } catch (e) {
+      say($("dash-status"), e.message, "error");
+      return null;
+    }
+  };
+  const send = el("button", "btn btn-small btn-primary", "Send frames");
+  send.type = "button";
+  send.addEventListener("click", () => {
+    const r = read();
+    if (r) txSend(uid, { kind: 1, recs: r }, note.value.trim() || undefined);
+  });
+  const which = el("select", "input");
+  which.style.maxWidth = "10em";
+  which.setAttribute("aria-label", "Preset");
+  for (const [v, t] of [["1", "as Lock"], ["2", "as Unlock"]]) {
+    const o = el("option", "", t);
+    o.value = v;
+    which.append(o);
+  }
+  const setP = el("button", "btn btn-small btn-ghost", "Set preset");
+  setP.type = "button";
+  setP.addEventListener("click", () => {
+    const r = read();
+    if (!r) return;
+    const n = Number(which.value);
+    if (confirm(`Store these ${r.length} frame${r.length === 1 ? "" : "s"} as the ${TX_PRESET[n]} preset on the board?`)) {
+      txSend(uid, { kind: 3, preset: n, recs: r }, note.value.trim() || `set ${TX_PRESET[n]}`);
+    }
+  });
+  const fa = el("div", "actions");
+  fa.append(add, send, which, setP);
+  fold.append(recs, note, fa);
+  body.append(fold);
+
+  li.append(el("h4", "small", "History"));
+  const hist = el("ul", "plain-list");
+  li.append(hist);
+  const stop = el("button", "btn btn-small btn-ghost btn-danger", "Stop dev TX on this board");
+  stop.type = "button";
+  const again = el("button", "btn btn-small btn-ghost", "Turn dev TX on again");
+  again.type = "button";
+  const foot = el("div", "actions");
+  foot.append(stop, again);
+  li.append(foot);
+  let box = null;
+  stop.addEventListener("click", () => {
+    if (confirm(`Stop dev TX on ${uid}? It gets no more commands, and follows the stable release channel again (a stable build would replace the dev build).`)) markDevTx(uid, false);
+  });
+  again.addEventListener("click", () => markDevTx(uid, true, box?.pub));
+
+  async function refresh() {
+    const out = await call(`/api/admin/tx?uid=${uid}`);
+    if (out.signedOut || out.error) return;
+    box = out.box;
+    const left = box.live_until - secs();
+    sub.textContent = box.seen_at ? `Last check-in ${when(box.seen_at * 1000)}${box.tx_build ? " from a TX build" : " (not from a TX build: commands wait)"}` : "Hasn't checked in since it was marked";
+    pill.className = `pill is-${box.dev_tx ? "accepted" : "declined"}`;
+    pill.textContent = box.dev_tx ? (left > 0 ? `Live, ${Math.ceil(left / 60)} min left` : "Dev TX on") : "Dev TX off";
+    facts.textContent = [
+      `last counter ${box.last_counter}`,
+      `next ${out.next_counter}`,
+      `live-session data ${box.live_kb} kB in all`,
+      !txKey ? "no key loaded" : txKey.pub === box.pub ? "the loaded key matches" : "the loaded key is NOT this board's key",
+    ].join(" · ");
+    body.hidden = !box.dev_tx;
+    stop.hidden = !box.dev_tx;
+    again.hidden = !!box.dev_tx;
+    hist.replaceChildren(...(out.commands.length ? out.commands.map((c) => txLine({ ...c, uid })) : [el("li", "muted small", "No commands yet.")]));
+    return left > 0;
+  }
+  li.refresh = refresh;
+  txCards.set(uid, refresh);
+  refresh();
+  return li;
+}
+
+async function loadTx() {
+  const out = await call("/api/admin/tx");
+  if (out.signedOut || out.error) return;
+  $("tx-n").textContent = String(out.boxes.filter((b) => b.dev_tx).length);
+  txCards.clear();
+  $("tx-boxes").replaceChildren(...(out.boxes.length ? out.boxes.map((b) => txCard(b.uid)) : [el("li", "muted", "No dev TX board yet.")]));
+}
+$("tx-reload").addEventListener("click", loadTx);
+// while the Transmit tab is open: the history every 10 s, so results show up during a live session
+setInterval(() => {
+  if (document.hidden || $("panel-tx").hidden) return;
+  for (const r of txCards.values()) r();
+}, 10000);
+
 // ---- releases -----------------------------------------------------------------------------------
 
 const TARGET_NAME = { supervisor: "Supervisor firmware", card: "Video card firmware", app: "Nova app", android: "Android",
@@ -1167,6 +1547,7 @@ async function load() {
   loadReleases();
   loadBoxes();
   loadResearch();
+  loadTx();
   loadPreorders();
   loadShop();
 }

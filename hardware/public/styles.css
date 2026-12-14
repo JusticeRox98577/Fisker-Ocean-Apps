@@ -460,3 +460,10 @@ html.has-dialog { overflow: hidden; }
 .send-bar i { display: block; height: 100%; width: 0; background: var(--cyan); transition: width .3s; }
 .send-list li.is-done .send-bar i { background: var(--green); }
 .send-list li.is-error .send-bar i { background: var(--red); }
+
+/* Transmit (admin): frame records and hex */
+.mono { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.tx-rec { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); align-items: end; padding-top: 8px; border-top: 1px solid var(--field-line); }
+.tx-rec label { display: grid; gap: 4px; font-size: .875rem; color: var(--ink-muted); }
+.tx-rec label.check { display: flex; align-items: center; gap: 6px; }
+.tx-rec .wide { grid-column: span 2; }

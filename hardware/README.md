@@ -97,6 +97,32 @@ taken from a board marked research, for a capture you asked for, in the exact si
 sends, and up to 2400 an hour per board. Someone who knows the board's device ID could replace its ID
 map or spoil a capture in progress; they can't read anything or change a setting.
 
+## Dev transmit (the Transmit tab)
+
+For the owner's own test Nova Light running the dev TX build (Oceanlive-nova `fw/nrf/light_tx.conf`,
+`docs/light-tx-dev.md`): that board may send frames on CAN channels 1-3. Customer boards run the
+listen-only build, are never marked, and get none of this. Off for every box until you mark a board as
+dev TX (Transmit tab, or the button on a Nova Light in the Boxes tab). Code: `src/devtx.ts`; tables in
+`migrations/0017_dev_tx.sql`.
+
+- **Dev command key:** *Make a dev key* downloads `light-tx-dev-key.json` (a 32-byte Ed25519 seed and its
+  public key) and shows the public key. That hex goes into the firmware build (`OL_LIGHT_TX_PUBKEY`) and
+  into the *Mark as dev TX* form. Load the file into the page to sign commands; it stays in the page's
+  memory and is never uploaded. Signing uses WebCrypto Ed25519, or `public/ed25519.js` where the browser
+  lacks it.
+- **Commands** are signed in the page ("NVTX" v1: `src/devtx.ts` has the byte layout) and queued; the server
+  checks the format, box, counter, expiry and signature against the key you registered, and hands the
+  oldest pending one to the board in its check-in answer. It can't make or change one, and the board
+  checks everything again. Lock / Unlock run presets stored on the board; *Set preset* stores frames for
+  them; *Send frames* sends up to 8 frames (at most 200 frames and 10 s per command). Each command is valid
+  for 5 minutes. Results (code, frames sent, TEC/REC, bus-off) come back at the next check-in and show in
+  the history.
+- **Live session:** 1 to 60 minutes; the board then checks in about every 10 s, so commands arrive fast.
+- **Dev release channel:** upload a Light build with channel *dev*. Only dev TX boxes are offered it, and
+  they are offered nothing else, so a public release never replaces the dev build and a dev build never
+  reaches anyone else. `/api/updates` and the manifest never list dev releases. Dev builds must carry a
+  version above the one running, and are owner-signed like every release.
+
 ## Pre-orders (preorder.oceanlive.org)
 
 The same Worker answers on `preorder.oceanlive.org`, where the home page is `public/preorder.html`.

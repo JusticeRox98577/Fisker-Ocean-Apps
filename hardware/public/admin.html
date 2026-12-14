@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0B2545">
 <meta name="color-scheme" content="dark">
 <title>Admin · Ocean Live hardware</title>
-<meta name="description" content="Nova pre-orders, beta sign-ups, boxes, CAN research and releases.">
+<meta name="description" content="Nova pre-orders, beta sign-ups, boxes, CAN research, dev transmit and releases.">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -48,6 +48,7 @@
       <button class="tab" role="tab" type="button" id="tab-beta" aria-controls="panel-beta" data-tab="beta">Beta sign-ups</button>
       <button class="tab" role="tab" type="button" id="tab-boxes" aria-controls="panel-boxes" data-tab="boxes">Boxes</button>
       <button class="tab" role="tab" type="button" id="tab-research" aria-controls="panel-research" data-tab="research">Research</button>
+      <button class="tab" role="tab" type="button" id="tab-tx" aria-controls="panel-tx" data-tab="tx">Transmit</button>
       <button class="tab" role="tab" type="button" id="tab-releases" aria-controls="panel-releases" data-tab="releases">Releases</button>
       <button class="tab" role="tab" type="button" id="tab-dev" aria-controls="panel-dev" data-tab="dev">Developers</button>
       <button class="tab" role="tab" type="button" id="tab-inbox" aria-controls="panel-inbox" data-tab="inbox">Inbox</button>
@@ -156,7 +157,7 @@
       <header class="panel-head">
         <div>
           <h1 class="h-md">CAN research (<span id="res-n">0</span>)</h1>
-          <p class="muted small">Your own Nova Light with the research build: it listens to the car's CAN networks (it never sends on them) and reports which IDs it sees. Nothing here applies to a box until you mark it below. The board picks up changes at its next check-in, every 5 minutes while the car is awake.</p>
+          <p class="muted small">Your own Nova Light with the research build: it listens to the car's CAN networks (the research build never sends on them; sending is the separate dev TX build, see Transmit) and reports which IDs it sees. Nothing here applies to a box until you mark it below. The board picks up changes at its next check-in, every 5 minutes while the car is awake.</p>
         </div>
         <button class="btn btn-ghost btn-small" type="button" id="res-reload">Refresh</button>
       </header>
@@ -170,6 +171,38 @@
         <p class="muted small" id="res-msg" role="status"></p>
       </details>
       <ul class="people" id="research"></ul>
+    </section>
+
+    <!-- Transmit: the owner's own test Nova Light with the dev TX build -->
+    <section class="tab-panel" role="tabpanel" id="panel-tx" aria-labelledby="tab-tx" hidden>
+      <header class="panel-head">
+        <div>
+          <h1 class="h-md">Transmit (<span id="tx-n">0</span>)</h1>
+          <p class="muted small">Only for your own test Nova Light running the dev TX build. Every command is signed here, in this page, with your dev command key: the server only carries it, and the board checks the signature, counter and expiry again. CAN channels 1-3 only (channel 4 never sends). The channels stay silent and switch to sending only while a command runs: at most 200 frames and 10 s per command. Capture first, and send only frames you have seen on the bus.</p>
+        </div>
+        <button class="btn btn-ghost btn-small" type="button" id="tx-reload">Refresh</button>
+      </header>
+      <details class="card fold" open>
+        <summary>Dev command key</summary>
+        <p class="muted small">Load your key file (<code>light-tx-dev-key.json</code>). It stays in this page's memory only: it is never uploaded or saved, and reloading the page forgets it. <b>Make a dev key</b> downloads a new key file and shows its public key: put that in the build (<code>OL_LIGHT_TX_PUBKEY</code>) and use it when you mark the board. Keep the file somewhere safe; anyone with it can sign commands for that build.</p>
+        <div class="row">
+          <input class="input" type="file" id="tx-keyfile" accept=".json,application/json" aria-label="Dev command key file">
+          <button class="btn btn-ghost btn-small" type="button" id="tx-makekey">Make a dev key</button>
+        </div>
+        <p class="muted small" id="tx-key-msg" role="status"></p>
+        <p class="small mono" id="tx-pub" hidden></p>
+      </details>
+      <details class="card fold">
+        <summary>Mark a board as dev TX</summary>
+        <p class="muted small">Only for a board built with <code>light_tx.conf</code> and the public key below. Its check-ins then get signed commands and live sessions, and it follows the <b>dev</b> release channel only: stable releases no longer reach it, and dev releases never reach any other box.</p>
+        <div class="row">
+          <input class="input" id="tx-uid" placeholder="Device ID, 24 hex digits" aria-label="Device ID" autocomplete="off" spellcheck="false">
+          <input class="input" id="tx-mark-pub" placeholder="Dev command public key, 64 hex digits" aria-label="Dev command public key" autocomplete="off" spellcheck="false">
+          <button class="btn btn-primary btn-small" type="button" id="tx-mark">Mark as dev TX</button>
+        </div>
+        <p class="muted small" id="tx-mark-msg" role="status"></p>
+      </details>
+      <ul class="people" id="tx-boxes"></ul>
     </section>
 
     <!-- Releases -->
@@ -207,7 +240,7 @@
         <input class="input" id="rel-signer" placeholder="Following: SHA-256 of the signing certificate (apksigner verify --print-certs)" aria-label="Signing certificate SHA-256" hidden>
         <input class="input" id="rel-version" placeholder="Version: app versionCode, or Android ro.build.date.utc (firmware: read from the file)" aria-label="Version">
         <input class="input" id="rel-label" maxlength="40" placeholder="Label shown to people (optional)" aria-label="Label">
-        <select class="input" id="rel-channel" aria-label="Channel"><option value="stable">Stable: every box</option><option value="beta">Beta: boxes set to beta</option></select>
+        <select class="input" id="rel-channel" aria-label="Channel"><option value="stable">Stable: every box</option><option value="beta">Beta: boxes set to beta</option><option value="dev">dev (dev-TX boxes only): Nova Light builds</option></select>
         <input class="input" id="rel-notes" maxlength="1000" placeholder="Notes (optional)" aria-label="Notes">
         <button class="btn btn-small btn-primary" type="button" id="rel-send">Publish</button>
       </details>

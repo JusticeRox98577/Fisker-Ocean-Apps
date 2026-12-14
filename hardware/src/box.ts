@@ -11,11 +11,14 @@
  *   Once the box has a device key its check-ins must be signed; without one, a check-in can't report a
  *   command's result (anyone who knows the uid could send it).
  *   A Nova Light (kind "light") adds { state, budget, alerts, rn: [first, last], r: [[t, mV, flags], ...] }:
- *   its stored 12 V readings, kept as telemetry; the answer adds { ack: last, t: server time } and never
- *   carries commands (the Light is listen-only). When a newer Light build is published (stable channel,
- *   release target nrf-light) it adds { update: { id, v, size } }: the Light downloads
- *   /api/updates/file/<id> with Range while the car is awake and its bootloader installs it.
+ *   its stored 12 V readings, kept as telemetry; the answer adds { ack: last, t: server time } and its
+ *   commands list is always empty (the customer Light build is listen-only). When a newer Light build is
+ *   published (release target nrf-light) it adds { update: { id, v, size } }: the Light downloads
+ *   /api/updates/file/<id> with Range while the car is awake and its bootloader installs it. Boxes get the
+ *   stable channel; a box the admin marked "dev TX" gets the dev channel only, so neither reaches the other.
  *   A Light the admin marked "research" also gets { research: { capture, rates } } (research.ts).
+ *   A Light the admin marked "dev TX" (the owner's own test board, devtx.ts) may add { txb, tx } and gets
+ *   { tx: { ack, live, poll, cmds } }: owner-signed transmit commands for CAN channels 1-3.
  * The Nova screen (compute module), to pair a phone:
  *   POST /api/box/pair/start { uid, t }     -> { code, secret, expiresIn }   the code is shown on screen;
  *                                              the secret never leaves the car screen. Signed with the
@@ -40,6 +43,7 @@
 import { ed25519 } from "@noble/curves/ed25519";
 import { hex, unhex } from "./dev";
 import type { Env } from "./env";
+import * as devtx from "./devtx";
 import { checkinBlock } from "./research";
 import { json, randomToken, sha256 } from "./util";
 
@@ -117,17 +121,22 @@ export async function checkin(env: Env, b: Record<string, unknown>, now: number,
       .bind(uid, counter, cmd[1] ?? 0)] : []),
   ]);
   if (light) {
+    // a dev TX board (devtx.ts) follows the dev channel only; every other box the stable channel only
+    const devTx = await devtx.isDevTx(env, uid);
     const rel = await env.DB.prepare(
-      `SELECT id, version, size FROM releases WHERE target = 'nrf-light' AND retired = 0 AND channel = 'stable'
+      `SELECT id, version, size FROM releases WHERE target = 'nrf-light' AND retired = 0 AND channel = ?3
          AND version > ?1 AND size <= ?2 ORDER BY version DESC LIMIT 1`,
-    ).bind(num(b.fw), LIGHT_STAGING).first<{ id: number; version: number; size: number }>();
+    ).bind(num(b.fw), LIGHT_STAGING, devTx ? "dev" : "stable").first<{ id: number; version: number; size: number }>();
     // only a board the admin marked "research" (research.ts): bit rates and the capture to send
     const research = await checkinBlock(env, uid);
+    // only a board the admin marked "dev TX": its results stored, the next signed command, the live session
+    const tx = devTx ? await devtx.checkinBlock(env, uid, b, Math.floor(now / 1000)) : null;
     return json({
       commands: [], t: Math.floor(now / 1000),
       ...(readings?.ack !== undefined ? { ack: readings.ack } : {}),
       ...(rel ? { update: { id: rel.id, v: rel.version, size: rel.size } } : {}),
       ...(research ? { research } : {}),
+      ...(tx ? { tx } : {}),
     });
   }
   // commands still valid and above the car's counter (it ignores the rest anyway)
@@ -341,7 +350,8 @@ export async function listBoxes(env: Env): Promise<Response> {
        b.last_cmd_action, b.last_cmd_result,
        EXISTS(SELECT 1 FROM box_keys k WHERE k.uid = b.uid) AS keyed,
        (SELECT COUNT(*) FROM commands c WHERE c.uid = b.uid) AS commands,
-       COALESCE((SELECT r.research FROM research_boxes r WHERE r.uid = b.uid), 0) AS research
+       COALESCE((SELECT r.research FROM research_boxes r WHERE r.uid = b.uid), 0) AS research,
+       COALESCE((SELECT d.dev_tx FROM dev_tx_boxes d WHERE d.uid = b.uid), 0) AS dev_tx
      FROM boxes b ORDER BY b.last_seen DESC LIMIT 200`,
   ).all();
   return json({ boxes: results });
@@ -354,4 +364,5 @@ export async function cleanup(env: Env, now: number): Promise<void> {
     env.DB.prepare("DELETE FROM pairings WHERE expires_at < ?1").bind(now - 86400000),
     env.DB.prepare("DELETE FROM commands WHERE expires_at < ?1").bind(now - 30 * 86400000),
   ]);
+  await devtx.cleanup(env, Math.floor(now / 1000));
 }

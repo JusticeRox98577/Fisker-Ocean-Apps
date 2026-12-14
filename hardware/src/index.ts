@@ -19,6 +19,7 @@
  *
  * SuperNova boxes (box.ts): /api/box/* for cars, car screens and phones; /api/admin/boxes.
  * The research build on the owner's own Nova Light (research.ts): POST /api/box/research; /api/admin/research*.
+ * The dev TX build on the owner's own test Light (devtx.ts): rides on /api/box/checkin; /api/admin/tx*.
  * Car probe reports from the Nova app (probe.ts): POST /api/box/probe; /api/admin/probe*.
  * The app library for the owner's head unit (apps.ts): GET /api/apps*; /api/admin/apps*.
  * Nova releases (releases.ts): GET /api/updates, /api/updates/manifest, /api/updates/file/<id>; /api/admin/releases*.
@@ -43,6 +44,7 @@ import { checkin, checkins, listCerts, register, revoke } from "./dev";
 import * as releases from "./releases";
 import * as box from "./box";
 import * as research from "./research";
+import * as devtx from "./devtx";
 import * as probe from "./probe";
 import * as apps from "./apps";
 import * as appstore from "./appstore";
@@ -247,6 +249,17 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
     if (path.endsWith("/box")) return research.setBox(env, body, now);
     if (path.endsWith("/rates")) return research.setRates(env, body);
     return path.endsWith("/capture") ? research.captureNow(env, body, now) : research.deleteCapture(env, body);
+  }
+  if (path === "/api/admin/tx") return req.method === "GET" ? devtx.get(env, new URL(req.url)) : wrongMethod("GET");
+  if (["/api/admin/tx/box", "/api/admin/tx/queue", "/api/admin/tx/session", "/api/admin/tx/cancel"].includes(path)) {
+    if (req.method !== "POST") return wrongMethod("POST");
+    if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
+    const body = await readJson(req);
+    if (!body || body === "too-big") return badBody();
+    const s = Math.floor(now / 1000);
+    if (path.endsWith("/box")) return devtx.setBox(env, body, s);
+    if (path.endsWith("/queue")) return devtx.queue(env, body, s);
+    return path.endsWith("/session") ? devtx.session(env, body, s) : devtx.cancel(env, body);
   }
   if (path === "/api/admin/preorders") return req.method === "GET" ? preorders.list(env, new URL(req.url), now) : wrongMethod("GET");
   if (path === "/api/admin/tester-signature") {
