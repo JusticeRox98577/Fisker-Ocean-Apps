@@ -1,11 +1,11 @@
 # Ocean Live privacy policy
 
-Last updated: 28 November 2026 (added: Nova pre-orders)
+Last updated: 14 December 2026 (added: Nova reports)
 
 Ocean Live is an independent app for Fisker Ocean owners, made by Ocean Live LLC, a Washington
 company founded by an Ocean owner, Justice MontgomeryWalkup. Ocean Live LLC is responsible for the
 data described here. This policy covers the Android, Wear OS, iPhone and Apple Watch apps,
-the Ocean Live mailing list and the Nova hardware beta sign-up.
+the Ocean Live mailing list, the Nova hardware beta sign-up and the Nova report form.
 
 ## The short version
 
@@ -29,6 +29,9 @@ the Ocean Live mailing list and the Nova hardware beta sign-up.
   fill in (your email address, your top five features and any details you add) so the
   developer can plan Nova and pick testers. Only the developer can read it; the page shows
   totals only. See [Nova hardware beta](#nova-hardware-beta-only-if-you-sign-up).
+* A Nova report sent on oceanlive.org/nova/report goes privately to the Ocean Live team only
+  (stored, and emailed with its photos), and is deleted after 12 months. See
+  [Nova reports](#nova-reports-only-if-you-send-one).
 * Questions (and, unless you turn it off, your car's latest readings) are answered by Claude,
   an AI made by Anthropic, through a small server the developer runs. To answer, Claude can
   also search the web through Anthropic (search terms made from your question go to
@@ -511,6 +514,180 @@ justice@oceanlive.org to have yours deleted, or to ask what is held.
 
 The legal basis in the EU and UK is taking steps at your request before entering into a
 contract, and then performing it.
+
+## Nova reports (only if you send one)
+
+At oceanlive.org/nova/report, owners can send the Ocean Live team a problem, idea or question
+about Nova, the launcher on the Ocean's center screen. It replaced the public GitHub issue form,
+so reports are no longer public.
+
+What is sent and stored: your Discord username, the kind of report, your Nova version and build
+number, your car's software version, how Nova was installed, and whatever else you choose to fill
+in (the ICC app string, other apps you use, a feedback number, what happened, how to make it happen
+again, up to 3 photos or screenshots, and an email address if you want a reply by email). Large
+photos are made smaller in your browser before they are sent. The location (GPS), camera and other
+details hidden inside a photo are removed, in your browser and again on the server, before the
+photo is stored or emailed; HEIC photos that your browser can't convert are not accepted. Please
+don't include your VIN, your car's remote ID, or any keys or passwords, in the text or in a photo.
+
+Who sees it: only the Ocean Live team. Each report is stored privately in Cloudflare R2 (never on
+a public address) and emailed, with its photos, to the team's own mailbox, which may be with an
+outside email provider (for example Gmail or Outlook), so a copy is also kept there. It is not
+posted anywhere public. If you give an email address, replies to the report email go to it; it is
+used for nothing else and never added to the mailing list. To limit abuse, the site counts reports
+and attempts per network for an hour, kept only as a hash of the IP address with a random secret
+salt, and deleted within two days. Your IP address itself is not stored with the report.
+
+Why: to find and fix problems in Nova, to plan what comes next, and to reach you on Discord (or by
+email, if you gave one) with questions about your report. Never sold or shared, and never used for
+anything else.
+
+Who processes it: **Cloudflare** runs the website and stores the report, and the email is
+delivered by **Resend** to the team's mailbox (see above), with a copy in the sending mailbox on
+the Ocean Live mail server. The form sets no cookies.
+
+How long: stored reports and their photos are deleted automatically 12 months after they were
+sent. The emailed copies are deleted from the team's mailboxes by hand, at the latest after the
+same 12 months (each email states the date by which it must be deleted). To have your report
+deleted sooner, or to ask what is held, email justice@oceanlive.org with your report number (for
+example NR-123456).
+
+The legal basis in the EU and UK is your consent, which you can withdraw at any time by
+unsubscribing.
+
+### Invitations for testers
+
+People who test Ocean Live may get **one** email from the developer asking whether they want
+these news emails. To send it, their email address goes to Resend. It creates an unconfirmed
+sign-up like the one above: nothing more is sent unless they press **Confirm my subscription**,
+and if they don't, it is deleted after 7 days like any unconfirmed sign-up.
+
+So that nobody is invited twice, or after leaving the list, the server keeps a SHA-256 hash of
+the address (not the address itself) for everyone who was invited, unsubscribed, was removed,
+or let a sign-up lapse. It is kept with no end date and used for nothing else. A hash can't be
+read back, but someone who already knows an address can check it against the hash, so it still
+counts as personal data. Email justice@oceanlive.org to have it removed (you could then be
+invited again). The legal basis in the EU and UK is legitimate interests: asking testers once,
+and respecting the answer.
+
+## Nova hardware beta (only if you sign up)
+
+At hardware.oceanlive.org you can sign up to beta test Nova, the add-on hardware for the Fisker
+Ocean that the developer is building. It is separate from the app, your account and the mailing
+list: signing up doesn't create an account or add you to the news emails.
+
+What is stored, in a Cloudflare D1 database that only the developer can read:
+
+* your email address, and whatever else you choose to fill in: your name, country or region,
+  which Ocean you have, which phone you use, which Nova products you'd like to test, your five
+  most important features in order, a feature you wrote in, whether you'd install it yourself,
+  and your notes;
+* when you signed up and when you last changed your answer (signing up again with the same
+  address replaces your earlier answer);
+* if you are picked as a tester: that you were picked and when, a hash of the code in your
+  invitation link, and whether and when you said yes or no. Saying yes means signing the
+  first-generation disclosure: the name you type, the signature you draw (as an image), when, and
+  which version are kept as the record of what you agreed to.
+
+To limit abuse, the server counts sign-ups, and tries of invitation links, per network for an
+hour, stored only as a hash of the IP address and deleted within a day. That count is not linked
+to your email address.
+
+What everyone can see: only totals, on hardware.oceanlive.org: how many people signed up, how
+many are interested in each Nova product, and how many test boards are taken. Never your name,
+email address or answers.
+
+Why: to plan Nova (which features matter most) and to pick beta testers and email them about the
+beta. Your answers are never sold or shared, and never used for anything else.
+
+Who processes it: **Cloudflare** stores it and runs the server. If you are picked, the
+invitation email is delivered by **Resend**, so it receives your email address and that email,
+and a copy is kept in the developer's mailbox on the Ocean Live mail server. The sign-up page
+sets no cookies. (Its admin page, for the developer only, sets one strictly necessary sign-in
+cookie.)
+
+How long: until the Nova beta is over, or until you ask for it to be deleted, whichever comes
+first. Email justice@oceanlive.org to have your answer deleted, or to ask what is held.
+
+The legal basis in the EU and UK is your consent, given when you sign up, which you can withdraw
+at any time by asking for your answer to be deleted.
+
+## Nova pre-orders (only if you reserve)
+
+At preorder.oceanlive.org you can reserve Nova hardware (the Nova Light, SuperNova, Nova Flare or Nova Quasar) from Ocean Live LLC.
+Reserving is free and takes no payment details. It is separate from the app, your account, the
+mailing list and the beta sign-up.
+
+What is stored, in the same Cloudflare D1 database as the beta sign-up, which only the developer
+can read: your email address, which product you reserved, the price and deposit when you
+reserved, whatever else you choose to fill in (your name, state, which Ocean you have, your
+notes), the state of your reservation (waiting for confirmation, reserved, deposit asked for or
+paid, the rest asked for or paid, cancelled), when each of those happened, its build batch, and a
+hash of the code in your reservation link. Before reserving you sign the first-generation
+disclosure: the name you type, the signature you draw (as an image), when you signed and which
+version of the disclosure, are kept with your reservation as the record of what you agreed to.
+
+To limit abuse, the server counts reservations and link tries per network for an hour, stored
+only as a hash of the IP address and deleted within a day.
+
+What everyone can see: how many people have reserved each product, its current price, and each
+batch's build progress. Never who.
+
+Why: to know when enough people have reserved a product to build it, to email you about your
+reservation (the confirmation, the deposit request when the batch is built, and shipping), and to
+keep a record of the order. Never sold or shared, and never used for anything else.
+
+Who processes it: **Cloudflare** stores it and runs the server, and the emails are delivered by
+**Resend**, with a copy in the developer's mailbox on the Ocean Live mail server. When you pay a
+deposit or the rest of the price, **Stripe** handles your payment details (card or bank account)
+on its own payment page; Ocean Live never sees your card or account number, only that you paid,
+how much, and Stripe's payment reference. The pre-order pages set no cookies.
+
+How long: a reservation you never confirm is deleted after 7 days. Others are kept while your
+order is open, and afterwards for as long as the law requires for business records. Email
+justice@oceanlive.org to have yours deleted, or to ask what is held.
+
+The legal basis in the EU and UK is taking steps at your request before entering into a
+contract, and then performing it.
+
+## Nova reports (only if you send one)
+
+At oceanlive.org/nova/report, owners can send the Ocean Live team a problem, idea or question
+about Nova, the launcher on the Ocean's center screen. It replaced the public GitHub issue form,
+so reports are no longer public.
+
+What is sent and stored: your Discord username, the kind of report, your Nova version and build
+number, your car's software version, how Nova was installed, and whatever else you choose to fill
+in (the ICC app string, other apps you use, a feedback number, what happened, how to make it happen
+again, up to 3 photos or screenshots, and an email address if you want a reply by email). Large
+photos are made smaller in your browser before they are sent. Please don't include your VIN, your
+car's remote ID, or any keys or passwords, in the text or in a photo.
+
+Who sees it: only the Ocean Live team. Each report is stored privately in Cloudflare R2 (never on
+a public address) and emailed, with its photos, to the team's own mailbox, which may be with an outside
+email provider (for example Gmail or Outlook), so a copy is also kept there. It is not posted anywhere
+public. If you give an email address, replies to the report email go to it; it is used for
+nothing else and never added to the mailing list. To limit abuse, the site counts reports and
+attempts per network for an hour, kept only as a hash of the IP address with a random secret salt,
+and deleted within a day.
+Your IP address itself is not stored with the report.
+
+Why: to find and fix problems in Nova, to plan what comes next, and to reach you on Discord (or by
+email, if you gave one) with questions about your report. Never sold or shared, and never used for
+anything else.
+
+Who processes it: **Cloudflare** runs the website and stores the report, and the email is
+delivered by **Resend** to the team's mailbox (see above), with a copy in the sending mailbox on the Ocean Live
+mail server. The form
+sets no cookies.
+
+How long: stored reports and their photos are deleted automatically 12 months after they were
+sent. The emailed copies are deleted from the team's mailboxes by hand, at the latest after the
+same 12 months (each email states the date by which it must be deleted). To have your report deleted sooner, or to ask what is held, email justice@oceanlive.org with your report
+number (for example NR-123456).
+
+The legal basis in the EU and UK is your consent, given when you send the report, which you can
+withdraw at any time by asking for it to be deleted.
 
 ## Children
 

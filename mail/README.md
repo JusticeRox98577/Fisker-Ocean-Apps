@@ -24,7 +24,11 @@ in.
   they want the news, and are added only if they click its link.
 - **Sending for other Workers:** the `Notify` entry point (`src/notify.ts`), reached only over a service
   binding, sends one email from a mailbox here through the same path as webmail (same limits, copy in
-  Sent). The hardware beta (`hardware/`) uses it for sign-in links and tester invitations.
+  Sent). The hardware beta (`hardware/`) uses it for sign-in links and tester invitations, and the
+  site (`site/`) for the Nova report form, which also passes `replyTo` (the reporter's address) and
+  `attachments` (their photos; at most 5 files, 15 MB together). `NOTICE_PER_DAY` (in `wrangler.jsonc`)
+  gives a sender its own daily cap inside `SEND_PER_DAY` (`nova@oceanlive.org=20` for the report form),
+  so a flood of form reports can't use up the budget the hardware sign-in emails need.
 - **Health check:** `GET /api/health` answers `{ "ok": true, "service": "mail" }` for the status page.
 
 ## Privacy and security

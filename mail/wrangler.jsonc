@@ -42,6 +42,9 @@
     "SEND_PER_HOUR": "30",
     "SEND_PER_DAY": "150",
     "MAX_RECIPIENTS": "50",
+    // Notify (src/notify.ts): senders with their own daily cap, inside SEND_PER_DAY. nova@ sends the site's
+    // Nova report emails; its cap keeps form spam from using up the budget the hardware sign-in emails need.
+    "NOTICE_PER_DAY": "nova@oceanlive.org=20",
     // Days a message stays in Trash before it is deleted for good.
     "TRASH_DAYS": "30",
 

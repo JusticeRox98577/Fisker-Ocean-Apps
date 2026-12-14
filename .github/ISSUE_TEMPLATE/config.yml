@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Nova problem or idea
+    url: https://oceanlive.org/nova/report
+    about: Problems, ideas and questions about Nova on the Ocean's screen. Reports go privately to the Ocean Live team, so photos of your car's screen aren't public.
   - name: Privacy policy
     url: https://github.com/JusticeRox98577/Fisker-Ocean-Apps/blob/main/PRIVACY.md
     about: What Ocean Live does and doesn't do with your data

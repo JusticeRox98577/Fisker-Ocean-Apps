@@ -22,8 +22,15 @@
 //                                   the same under /downloads/preview/ (unlisted); anything else there is a 404
 //   GET  /downloads/nova/OceanLive-Nova.apk, /downloads/nova/latest.json
 //                                -> the Nova launcher for AI boxes and Pulse units, the same way (channel nova)
+//   POST /api/nova/report        -> the Nova report form (src/report.js): stored privately in R2 under
+//                                   private/ (never served), emailed to the secret REPORT_TO
+//   scheduled (daily cron)       -> deletes Nova reports after a year and ended rate-limit counters
 //
-// Plain JS, no dependencies. Tested by tools/worker.test.mjs (node --test).
+// Plain JS, no dependencies. Tested by tools/worker.test.mjs and tools/report.test.mjs (node --test).
+
+import { REPORT_PATH, PRIVATE_PREFIX, handleReport, cleanReports } from "./report.js";
+// The Nova report form's rate limits (a Durable Object, binding REPORT_LIMITS in wrangler.jsonc).
+export { ReportLimits } from "./report-limits.js";
 
 const PUBLIC = new Set(["/api/list/subscribe", "/api/list/confirm", "/api/list/unsubscribe"]);
 const MAX_BODY = 16 * 1024;
@@ -254,6 +261,10 @@ const CHANNEL_APKS = {
 // The only objects ever served: one build's folder in the same channel, and the requested file.
 // tools/downloads-lib.mjs writes keys of exactly this form.
 const DOWNLOAD_OBJECT = /^(stable|preview|nova)\/b\d{1,9}-[0-9a-f]{7,8}\/(OceanLive-(?:Android|Wear|Nova)\.apk)$/;
+// The same bucket holds private data under private/ (the Nova reports, src/report.js). The patterns above
+// can't name such a key; this is the second lock: every key read for a download passes through it.
+export const servableDownloadKey = (key) =>
+  typeof key === "string" && !key.startsWith(PRIVATE_PREFIX) && (DOWNLOAD_OBJECT.test(key) || /^(stable|preview|nova)\/latest\.json$/.test(key));
 const APK_TYPE = "application/vnd.android.package-archive";
 const MAX_LATEST = 64 * 1024;
 const DOWNLOAD_UNAVAILABLE = "This download isn't available right now. Try again later.";
@@ -324,6 +335,7 @@ async function download(request, env, url) {
   if (file !== "latest.json" && !CHANNEL_APKS[channel].includes(file)) return notFound(env, url);
   if (!env.DOWNLOADS) return downloadFromAssets(request, env, channel, file);
   let latest, raw;
+  if (!servableDownloadKey(`${channel}/latest.json`)) return notFound(env, url);
   try {
     latest = await env.DOWNLOADS.get(`${channel}/latest.json`);
     if (latest && latest.size <= MAX_LATEST) raw = await latest.text();
@@ -356,6 +368,7 @@ async function download(request, env, url) {
 }
 
 async function downloadApk(request, bucket, channel, key, size, name, head) {
+  if (!servableDownloadKey(key)) return downloadUnavailable(channel);
   const fixed = { "Content-Type": APK_TYPE, "Content-Disposition": `attachment; filename="${name}"`, "Accept-Ranges": "bytes" };
   const ifMatch = request.headers.get("If-Match");
   const ifNoneMatch = request.headers.get("If-None-Match");
@@ -406,8 +419,14 @@ export default {
     if (url.pathname.startsWith("/downloads/")) return download(request, env, url);
     if (url.pathname === "/community" || url.pathname.startsWith("/community/") || url.pathname === "/community.html") return community(request, env, url);
     if (url.pathname === ROADMAP) return roadmap(request, env);
+    if (url.pathname === REPORT_PATH) return handleReport(request, env);
     if (PUBLIC.has(url.pathname)) return proxy(request, env, url);
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return json({ error: "Not found." }, 404);
     return env.ASSETS.fetch(request);
+  },
+
+  // Daily (wrangler.jsonc "triggers"): Nova reports are kept for a year; ended rate-limit counters go.
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(cleanReports(env).then((r) => console.log(`nova reports clean-up: ${r.deleted} object(s) deleted`)));
   },
 };

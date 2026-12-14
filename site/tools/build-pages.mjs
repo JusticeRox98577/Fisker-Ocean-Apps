@@ -23,12 +23,12 @@ page({
   description: "How Ocean Live, the independent Fisker Ocean companion app, handles your data: what stays on your phone, what an account holds (including its balance and rewards), what &quot;Any questions?&quot; sends, the email list, and how to have it deleted.",
   canonical: "https://oceanlive.org/privacy",
   body: `
-${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 28 November 2026 (added: Nova pre-orders)")}
+${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 14 December 2026 (added: Nova reports)")}
 
 <article class="doc">
   <div class="wrap narrow">
     <div class="sheet">
-    <p>Ocean Live is an independent app for Fisker Ocean owners, made by Ocean Live LLC, a Washington company founded by an Ocean owner, Justice MontgomeryWalkup. Ocean Live LLC is responsible for the data described here. This policy covers the Android, Wear OS, iPhone and Apple Watch apps, the Ocean Live mailing list and the Nova hardware beta sign-up.</p>
+    <p>Ocean Live is an independent app for Fisker Ocean owners, made by Ocean Live LLC, a Washington company founded by an Ocean owner, Justice MontgomeryWalkup. Ocean Live LLC is responsible for the data described here. This policy covers the Android, Wear OS, iPhone and Apple Watch apps, the Ocean Live mailing list, the Nova hardware beta sign-up and the Nova report form.</p>
 
     <ul class="toc" aria-label="Sections">
       <li><a href="#short">The short version</a></li>
@@ -48,6 +48,7 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 28 Novem
       <li><a href="#mailing-list">Mailing list</a></li>
       <li><a href="#nova-beta">Nova hardware beta</a></li>
       <li><a href="#preorders">Nova pre-orders</a></li>
+      <li><a href="#nova-reports">Nova reports</a></li>
       <li><a href="#children">Children</a></li>
       <li><a href="#changes">Changes</a></li>
       <li><a href="#contact">Contact</a></li>
@@ -64,6 +65,7 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 28 Novem
         <li>Data leaves your phone only when you sign in or manage your account (opening the account settings checks it with the server), when you ask a question in "Any questions?" or report an answer, when the app claims a pre-registration or pre-order reward for your account, or if you turn on live data to A Better Route Planner (ABRP) yourself.</li>
         <li>The mailing list on oceanlive.org is separate from the app and only for people who sign up and confirm. It keeps your email address and language until you unsubscribe. Testers may be asked once by email whether they want to join. See <a href="#mailing-list">Mailing list</a>.</li>
         <li>The Nova hardware beta sign-up at hardware.oceanlive.org is separate too. It keeps what you fill in (your email address, your top five features and any details you add) so the developer can plan Nova and pick testers. Only the developer can read it; the page shows totals only. See <a href="#nova-beta">Nova hardware beta</a>.</li>
+        <li>A Nova report sent on <a href="/nova/report">oceanlive.org/nova/report</a> goes privately to the Ocean Live team only (stored, and emailed with its photos), and is deleted after 12 months. See <a href="#nova-reports">Nova reports</a>.</li>
         <li>Questions (and, unless you turn it off, your car's latest readings) are answered by Claude, an AI made by Anthropic, through a small server the developer runs. To answer, Claude can also search the web through Anthropic (search terms made from your question go to Anthropic's search provider) and read Ocean Live's public GitHub. See <a href="#web-search">Web search and GitHub</a>. For research, the developer keeps each question, its answer, the readings sent with it and a random install ID for 90 days, then deletes them. If you report an answer, the report is kept with that question and deleted with it.</li>
         <li>If you share a fault code meaning, a fix, a car fact or feedback about the app in "Any questions?", it is stored for an admin to review. Only approved notes are used: in answers for everyone and on <a href="/community">oceanlive.org/community</a>, without your name or anything linking them to you. See <a href="#sharing">Sharing what you know</a>.</li>
       </ul>
@@ -214,6 +216,15 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 28 Novem
     <p>Who processes it: <strong>Cloudflare</strong> stores it and runs the server, and the emails are delivered by <strong>Resend</strong>, with a copy in the developer's mailbox on the Ocean Live mail server. When you pay a deposit or the rest of the price, <strong>Stripe</strong> handles your payment details (card or bank account) on its own payment page; Ocean Live never sees your card or account number, only that you paid, how much, and Stripe's payment reference. The pre-order pages set no cookies.</p>
     <p>How long: a reservation you never confirm is deleted after 7 days. Others are kept while your order is open, and afterwards for as long as the law requires for business records. Email <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a> to have yours deleted, or to ask what is held.</p>
     <p>The legal basis in the EU and UK is taking steps at your request before entering into a contract, and then performing it.</p>
+
+    <h2 id="nova-reports">Nova reports (only if you send one)</h2>
+    <p>At <a href="/nova/report">oceanlive.org/nova/report</a>, owners can send the Ocean Live team a problem, idea or question about Nova, the launcher on the Ocean's center screen. It replaced the public GitHub issue form, so reports are no longer public.</p>
+    <p>What is sent and stored: your Discord username, the kind of report, your Nova version and build number, your car's software version, how Nova was installed, and whatever else you choose to fill in (the ICC app string, other apps you use, a feedback number, what happened, how to make it happen again, up to 3 photos or screenshots, and an email address if you want a reply by email). Large photos are made smaller in your browser before they are sent. The location (GPS), camera and other details hidden inside a photo are removed, in your browser and again on the server, before the photo is stored or emailed; HEIC photos that your browser can't convert are not accepted. Please don't include your VIN, your car's remote ID, or any keys or passwords, in the text or in a photo.</p>
+    <p>Who sees it: only the Ocean Live team. Each report is stored privately in Cloudflare R2 (never on a public address) and emailed, with its photos, to the team's own mailbox, which may be with an outside email provider (for example Gmail or Outlook), so a copy is also kept there. It is not posted anywhere public. If you give an email address, replies to the report email go to it; it is used for nothing else and never added to the mailing list. To limit abuse, the site counts reports and attempts per network for an hour, kept only as a hash of the IP address with a random secret salt, and deleted within two days. Your IP address itself is not stored with the report.</p>
+    <p>Why: to find and fix problems in Nova, to plan what comes next, and to reach you on Discord (or by email, if you gave one) with questions about your report. Never sold or shared, and never used for anything else.</p>
+    <p>Who processes it: <strong>Cloudflare</strong> runs the website and stores the report, and the email is delivered by <strong>Resend</strong> to the team's mailbox (see above), with a copy in the sending mailbox on the Ocean Live mail server. The form sets no cookies.</p>
+    <p>How long: stored reports and their photos are deleted automatically 12 months after they were sent. The emailed copies are deleted from the team's mailboxes by hand, at the latest after the same 12 months (each email states the date by which it must be deleted). To have your report deleted sooner, or to ask what is held, email <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a> with your report number (for example NR-123456).</p>
+    <p>The legal basis in the EU and UK is your consent, given when you send the report, which you can withdraw at any time by asking for it to be deleted.</p>
 
     <h2 id="children">Children</h2>
     <p>Ocean Live is meant for vehicle owners and is not directed at children.</p>

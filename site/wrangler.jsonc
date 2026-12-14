@@ -25,10 +25,39 @@
   // changes that use it reach main (Cloudflare builds and deploys the site from main).
   // The public roadmap (/api/roadmap) comes from the app server (ask-proxy/, ocean-live-ask):
   // deploy it with its /roadmap endpoint before site changes that use it reach main.
+  // NOTIFY: the mail Worker's Notify entry point (mail/src/notify.ts), which emails each Nova report
+  // (src/report.js) with its photos and a Reply-To. Deploy the mail Worker with replyTo/attachments support
+  // first; an older one sends the email without them.
   "services": [
     { "binding": "MAIL", "service": "ocean-live-mail" },
+    { "binding": "NOTIFY", "service": "ocean-live-mail", "entrypoint": "Notify" },
     { "binding": "ASK", "service": "ocean-live-ask" }
   ],
+  // The Nova report form's rate limits and duplicate check (src/report-limits.js): one Durable Object with
+  // SQLite storage, so counts are atomic. Created by the migration below on the next deploy; nothing to
+  // set up by hand.
+  "durable_objects": {
+    "bindings": [{ "name": "REPORT_LIMITS", "class_name": "ReportLimits" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ReportLimits"] }],
+  // Every day at 05:17 UTC: delete Nova reports older than a year and ended rate-limit counters (src/report.js).
+  "triggers": { "crons": ["17 5 * * *"] },
+  "vars": {
+    // Sender of the Nova report emails: must be a mailbox in webmail (mail.oceanlive.org), or nothing is
+    // emailed (reports are still stored). Copies land in its Sent folder.
+    "REPORT_FROM": "nova@oceanlive.org",
+    // Nova reports allowed per network (hashed IP) per hour, and in total per UTC day (over it: refused).
+    "REPORTS_PER_IP_HOUR": "5",
+    "REPORTS_PER_DAY": "100",
+    // Form posts per network per hour, valid or not (counted before the body is read).
+    "REPORT_TRIES_PER_IP_HOUR": "20",
+    // Report emails per UTC day. Over it, reports are still stored but not emailed, so the form can never
+    // use more than this of the mail Worker's shared sending budget (SEND_PER_DAY in mail/wrangler.jsonc).
+    "REPORT_EMAILS_PER_DAY": "20"
+  },
+  // Secret, set with `npx wrangler secret put REPORT_TO` (from site/), never written here: the address the
+  // Nova reports are emailed to. Not set: reports are stored, not emailed. (The hashed per-network counter
+  // needs no secret: the Durable Object makes and keeps its own random salt.)
   "routes": [
     { "pattern": "oceanlive.org", "custom_domain": true },
     { "pattern": "www.oceanlive.org", "custom_domain": true }

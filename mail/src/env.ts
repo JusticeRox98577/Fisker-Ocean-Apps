@@ -8,6 +8,8 @@ export interface Env {
   SEND_PER_HOUR: string;
   SEND_PER_DAY: string;
   MAX_RECIPIENTS: string;
+  /** Optional per-sender daily caps for Notify, e.g. "nova@oceanlive.org=20" (src/notify.ts). */
+  NOTICE_PER_DAY?: string;
   TRASH_DAYS: string;
   /** Mailing list: the public site (links in emails), sender, reply address, postal address for the footer. */
   LIST_SITE: string;

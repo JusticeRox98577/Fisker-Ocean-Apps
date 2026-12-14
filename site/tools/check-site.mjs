@@ -87,7 +87,8 @@ for (const f of files.filter((f) => f.endsWith(".html"))) {
 }
 
 // JS modules: static imports, dynamic imports, fetch and loaded scripts.
-const workerSrc = readFileSync(fileURLToPath(new URL("../src/worker.js", import.meta.url)), "utf8");
+// src/report.js holds the Nova report endpoint that src/worker.js routes to.
+const workerSrc = ["worker.js", "report.js"].map((f) => readFileSync(fileURLToPath(new URL(`../src/${f}`, import.meta.url)), "utf8")).join("\n");
 const importMap = JSON.parse(readFileSync(join(ROOT, "index.html"), "utf8").match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
 function resolveSpecifier(spec, from) {
   if (spec.startsWith("/")) return join(ROOT, spec);

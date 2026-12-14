@@ -7,8 +7,9 @@ It is plain HTML, CSS and JavaScript ES modules, with no frameworks, no cookies,
 and no third-party requests: fonts, scripts, the 3D model and the downloads are all served from
 oceanlive.org. A small Cloudflare Worker serves the files and passes the mailing list's public
 endpoints on to the mail Worker (`mail/`) and the public roadmap on to the app server
-(`ask-proxy/`), fills the community notes pages from the app server and serves the APK
-downloads from Cloudflare R2, so the pages only ever talk to oceanlive.org.
+(`ask-proxy/`), fills the community notes pages from the app server, serves the APK
+downloads from Cloudflare R2 and takes the Nova report form, so the pages only ever talk to
+oceanlive.org.
 
 ## Pages
 
@@ -34,6 +35,7 @@ downloads from Cloudflare R2, so the pages only ever talk to oceanlive.org.
 | `/launcher` | SuperNova launcher demo: the home screen prototype with sample data, upright or sideways. A page of its own that does not load `styles.css` (`launcher.css`, `js/launcher.js`) |
 | `/nova-launcher` | The Nova launcher download for AI boxes and Pulse units (`js/nova-launcher.js`) |
 | `/nova-guide` | The Nova user guide: install, every tab, voice commands, settings and troubleshooting |
+| `/nova/report` | The Nova report form: owners send a problem, idea or question (with up to 3 photos). Stored privately and emailed to the team; see [Nova reports](#nova-reports) (`js/nova-report.js`, `src/report.js`) |
 | `/site-index` | Every page, grouped |
 
 The fault code, module and glossary pages are made only from the public owner guide
@@ -48,8 +50,64 @@ The fault code, module and glossary pages are made only from the public owner gu
 | `public/js/` | Page modules: the mailing list forms, the fault code search, the calculators, the roadmap and the 3D blueprint (`js/scene/`) |
 | `public/data/ocean-codes.json` | The data behind `/codes` |
 | `src/worker.js` | The Worker script for `/api/*` (the mailing list and the roadmap), the community notes pages and the APK downloads |
+| `src/report.js` | The Nova report form's endpoint (`POST /api/nova/report`) and its daily clean-up; `src/report-limits.js` (its rate limits, a Durable Object) and `src/image-clean.js` (removes photos' hidden data) |
 | `tools/` | Node scripts that write the generated pages, the code data, the 3D model and the blueprint drawing, and check the site |
 | `design-system/` | The site's design notes |
+
+## Nova reports
+
+`/nova/report` replaced the GitHub issue form for Nova, so photos of a car's screen and owners'
+contact details are no longer public. `POST /api/nova/report` (`src/report.js`) checks every field
+(known fields only, lengths, choices, a honeypot named `hp_nr`, photos sniffed as JPEG, PNG or WebP,
+5 MB each and 12 MB together; HEIC is refused because its location data can't be removed on the
+server, and the page converts HEIC to JPEG where the browser can), removes each photo's hidden data
+(`src/image-clean.js`: Exif with GPS, XMP, comments, text chunks, anything after the picture's end),
+stores the report and gives the owner a number like `NR-123456` to quote on Discord. Then it emails
+the report, photos attached, with the reporter's Discord name in the subject and Reply-To set to
+their email when they gave one.
+
+- **Limits** (`src/report-limits.js`): a Durable Object, `ReportLimits` (binding `REPORT_LIMITS`,
+  SQLite storage, created by the `migrations` entry in `wrangler.jsonc` on deploy), counts
+  atomically, so requests sent all at once can't slip past a limit. Knobs in `wrangler.jsonc` `vars`:
+  - `REPORT_TRIES_PER_IP_HOUR` (20): form posts per network per hour, valid or not, counted before
+    the body is read.
+  - `REPORTS_PER_IP_HOUR` (5): reports per network per hour.
+  - `REPORTS_PER_DAY` (100): reports per UTC day in total; over it the form is closed until tomorrow.
+  - `REPORT_EMAILS_PER_DAY` (20): report emails per UTC day; over it reports are stored but not
+    emailed (`not-emailed.txt` says `daily_email_limit`). The mail Worker also caps `nova@` at 20
+    notices a day (`NOTICE_PER_DAY` in `mail/wrangler.jsonc`), so form spam can't use up the shared
+    `SEND_PER_DAY` budget that the hardware beta's sign-in emails need.
+
+  The network (IPv4 address or IPv6 /64) is kept only as a SHA-256 hash with a random salt the
+  Durable Object makes and keeps itself: there is no salt secret to set. The page also sends a random
+  token per report, so a retry after a dropped connection (or a double tap) gets the same number
+  instead of a second report.
+- **Storage:** the existing R2 bucket `ocean-live-downloads` (binding `DOWNLOADS`), under
+  `private/nova-reports/<number>/` (`report.json`, `photo-N.<ext>`, and `not-emailed.txt` when the
+  email didn't go out). The bucket has no public r2.dev address and no custom domain (checked
+  14 December 2026; keep it that way): the only way in is `/downloads/`, which serves only the
+  download keys and refuses anything under `private/` (`servableDownloadKey` in `src/worker.js`).
+  Read reports in the Cloudflare dashboard (R2, ocean-live-downloads, `private/nova-reports/`) or with
+  `npx wrangler r2 object get`.
+- **Retention:** the daily cron (`triggers` in `wrangler.jsonc`, `scheduled()` in `src/worker.js`)
+  deletes reports 365 days after they were sent, and ended counters and tokens in the Durable Object
+  (which also drops them on every request). Emailed copies (in `REPORT_TO`'s inbox, which may be
+  with an outside provider, and the sender's Sent folder in webmail) are not deleted automatically:
+  each email says the date by which it must be deleted, and the privacy policy promises it.
+- **Email:** through the mail Worker's `Notify` entry point (binding `NOTIFY`), which needs the
+  mail Worker deployed with `replyTo`, `attachments` and `NOTICE_PER_DAY` support first
+  (`mail/src/notify.ts`; an older one sends the email without the photos and Reply-To). It is sent
+  from `REPORT_FROM` (`nova@oceanlive.org`), which **must be created as a mailbox in webmail**
+  (mail.oceanlive.org, add mailbox), or the mail Worker refuses to send and the report is only
+  stored. Copies land in that mailbox's Sent folder. To use an existing mailbox instead, set
+  `REPORT_FROM` to it (for example `support@oceanlive.org`) and change `NOTICE_PER_DAY` to match.
+  Mail errors are logged with every address blanked out, so `REPORT_TO` never reaches the logs.
+- **Secret** (from `site/`, never in this repository):
+  `npx wrangler secret put REPORT_TO`: the address the reports are emailed to. Not set: reports are
+  stored but not emailed (the form still works).
+
+Tests: `node --test tools/report.test.mjs` (with `tools/worker.test.mjs` and
+`tools/downloads.test.mjs`: `node --test tools/*.test.mjs`).
 
 The 3D blueprint only starts with WebGL 2, and never with reduced motion or Save-Data; those
 visitors see a static drawing instead.

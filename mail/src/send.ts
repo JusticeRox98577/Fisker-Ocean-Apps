@@ -54,7 +54,16 @@ export function textToHtml(text: string): string {
   return `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.5">${out}</div>`;
 }
 
-export async function sendMail(req: Request, env: Env, session: Session, now = Date.now()): Promise<Response> {
+/** Only for other Workers through Notify (src/notify.ts), never from the webmail form. */
+export interface SendExtras {
+  /** One address replies go to, already checked with isValidAddress. */
+  replyTo?: string;
+  /** Files to attach, already checked by sendNotice. Passed as bytes, not through the form, so a large
+   * notice isn't copied into a FormData and parsed again. */
+  files?: { filename: string; contentType: string; bytes: Uint8Array }[];
+}
+
+export async function sendMail(req: Request, env: Env, session: Session, now = Date.now(), extras: SendExtras = {}): Promise<Response> {
   if (!env.RESEND_API_KEY && !env.RESEND_FETCH) return fail(503, "Sending isn't set up yet: the RESEND_API_KEY secret is missing.");
   let form: FormData;
   try {
@@ -104,6 +113,7 @@ export async function sendMail(req: Request, env: Env, session: Session, now = D
       if (obj) files.push({ filename: a.filename, contentType: a.content_type, bytes: new Uint8Array(await obj.arrayBuffer()) });
     }
   }
+  for (const f of extras.files ?? []) files.push(f);
   for (const f of form.getAll("attachments")) {
     if (typeof f === "string" || !f.size) continue;
     files.push({
@@ -138,6 +148,7 @@ export async function sendMail(req: Request, env: Env, session: Session, now = D
     // every email from an oceanlive.org address gets the Ocean Live look (src/letter.ts)
     html: letterHtml(text, subject || "(no subject)", String(form.get("label") ?? "").slice(0, 40)),
     headers: Object.keys(headers).length ? headers : undefined,
+    reply_to: extras.replyTo && isValidAddress(extras.replyTo) ? [extras.replyTo] : undefined,
     attachments: files.length
       ? files.map((f) => ({ filename: f.filename, content: toBase64(f.bytes), content_type: f.contentType }))
       : undefined,

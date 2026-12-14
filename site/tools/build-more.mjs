@@ -1,4 +1,4 @@
-// Writes /calculators, /roadmap, /community (shells), /about and /press, and copies the press kit files into
+// Writes /calculators, /roadmap, /nova/report, /community (shells), /about and /press, and copies the press kit files into
 // public/press/. Facts come from the owner guide (ask-proxy/knowledge/ocean-guide.md), the site's
 // own colours and fonts (public/styles.css) and the committed README; the calculators only do
 // arithmetic on what the visitor types and say what they assume.
@@ -155,6 +155,133 @@ write({
     </div>
     <p class="calc-nojs">The roadmap list needs JavaScript. What's already shipped is on <a href="/releases">Releases</a>.</p>
     <p class="file-meta">Items and vote counts come from the Ocean Live server. Plans can change. What's already out: <a href="/releases">Releases</a>.</p>`),
+});
+
+// ── /nova/report: the Nova report form (src/report.js stores and emails each report; js/nova-report.js sends it) ──
+// It replaced the GitHub issue form, so photos of a car's screen and contact details stay private.
+const opts = (list) => list.map(([v, label]) => `<option value="${v}">${label}</option>`).join("");
+write({
+  file: "nova/report.html",
+  title: "Report a Nova problem or idea · Ocean Live",
+  description: "Tell the Ocean Live team about a problem, an idea or a question about Nova, the launcher on the Fisker Ocean's center screen. Reports are private.",
+  canonical: "https://oceanlive.org/nova/report",
+  scripts: '<script type="module" src="/js/nova-report.js"></script>',
+  body: docPage(docHero("Nova", "Report a Nova problem or idea", "Something not working, an idea, or a question about Nova on your Ocean's screen? Tell us here."), `
+    ${crumbs([["/", "Home"], ["/nova-guide", "Nova guide"], [null, "Report a problem or idea"]])}
+    <div class="summary-box" id="privacy-note">
+      <h2>Before you start</h2>
+      <ul>
+        <li><strong>Only the Ocean Live team sees your report.</strong> It isn't posted anywhere public. It's emailed to the team and kept for 12 months, then deleted.</li>
+        <li><strong>Please don't include your VIN, your car's remote ID, or any keys or passwords</strong>, in the text or in a photo.</li>
+        <li>Your Discord username lets us find you on the Ocean Live Discord to ask follow-up questions. An email address is optional: add one only if you'd like a reply by email.</li>
+        <li>Details are in the <a href="/privacy#nova-reports">privacy policy</a>.</li>
+      </ul>
+    </div>
+
+    <form class="report-form" data-report novalidate aria-label="Nova report">
+      <fieldset>
+        <legend>About you</legend>
+        <div class="report-field">
+          <label class="list-label" for="r-discord">Your Discord username <span class="report-req">required</span></label>
+          <input class="list-input" id="r-discord" name="discord" type="text" required minlength="2" maxlength="40" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="oceanfan42" aria-describedby="r-discord-help">
+          <p class="report-help" id="r-discord-help">So we can find you on Discord and ask follow-up questions.</p>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-email">Email for a reply (optional)</label>
+          <input class="list-input" id="r-email" name="email" type="email" maxlength="254" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" aria-describedby="r-email-help">
+          <p class="report-help" id="r-email-help">Only if you'd like an answer by email. It's used for nothing else.</p>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Your report</legend>
+        <div class="report-field">
+          <label class="list-label" for="r-kind">What kind of report? <span class="report-req">required</span></label>
+          <select class="list-input report-select" id="r-kind" name="kind" required>
+            <option value="">Choose…</option>${opts([["problem", "Something doesn't work"], ["idea", "Idea or request"], ["question", "Question"]])}
+          </select>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-what">What happened, or what would you like? <span class="report-req">required</span></label>
+          <textarea class="list-input report-text" id="r-what" name="what" required minlength="10" maxlength="5000" rows="6" aria-describedby="r-what-help"></textarea>
+          <p class="report-help" id="r-what-help">What did you expect, and what happened instead?</p>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-steps">How to make it happen again (optional)</label>
+          <textarea class="list-input report-text" id="r-steps" name="steps" maxlength="3000" rows="4" placeholder="1. Start the car&#10;2. Open Media on Nova&#10;3. …"></textarea>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-photos">Photos or screenshots (optional)</label>
+          <input class="report-file" id="r-photos" name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" aria-describedby="r-photos-help">
+          <p class="report-help" id="r-photos-help">Up to 3 pictures (JPEG, PNG, WebP or HEIC), 5 MB each. A photo of the screen is fine. Large photos are made smaller before sending, and the location and camera details hidden in a photo are removed.</p>
+          <ul class="report-files" aria-live="polite"></ul>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Your setup</legend>
+        <div class="report-grid">
+          <div class="report-field">
+            <label class="list-label" for="r-version">Nova version <span class="report-req">required</span></label>
+            <select class="list-input report-select" id="r-version" name="version" required aria-describedby="r-version-help">
+              <option value="">Choose…</option>${opts([["1.0.0", "1.0.0 (public)"], ["0.1.x", "0.1.x (test build)"], ["unsure", "Not sure"]])}
+            </select>
+            <p class="report-help" id="r-version-help">At the bottom of Nova's Settings, for example "1.0.0 (build 72)".</p>
+          </div>
+          <div class="report-field">
+            <label class="list-label" for="r-build">Build number <span class="report-req">required</span></label>
+            <input class="list-input" id="r-build" name="build" type="text" required maxlength="7" inputmode="numeric" pattern="[0-9]+" autocomplete="off" placeholder="72" aria-describedby="r-build-help">
+            <p class="report-help" id="r-build-help">The number in brackets after the version.</p>
+          </div>
+          <div class="report-field">
+            <label class="list-label" for="r-os">Car software (OS) version <span class="report-req">required</span></label>
+            <select class="list-input report-select" id="r-os" name="os" required aria-describedby="r-os-help">
+              <option value="">Choose…</option>${opts([["2.1", "2.1"], ["2.2", "2.2"], ["2.2.3", "2.2.3"], ["2.5", "2.5"], ["2.5.2", "2.5.2"], ["2.6", "2.6"], ["2.6.1", "2.6.1"], ["2.7", "2.7"], ["other", "Other or not sure"]])}
+            </select>
+            <p class="report-help" id="r-os-help">Settings, then About, on the car's screen.</p>
+          </div>
+          <div class="report-field">
+            <label class="list-label" for="r-installed">How did you install Nova? <span class="report-req">required</span></label>
+            <select class="list-input report-select" id="r-installed" name="installed" required>
+              <option value="">Choose…</option>${opts([["adb", "adb from a computer"], ["coastplay", "CoastPlay"], ["autokit", "AutoKit"], ["usb_key", "Nova Setup USB key / Nova Pico"], ["someone_else", "Someone else installed it"], ["unsure", "Not sure"]])}
+            </select>
+          </div>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-icc">ICC app string (optional)</label>
+          <input class="list-input" id="r-icc" name="icc_app" type="text" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ICC390D51-APK-1.1.51-RC193" aria-describedby="r-icc-help">
+          <p class="report-help" id="r-icc-help">From the car's debug menu, if you know it.</p>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-others">Other apps you use with Nova (optional)</label>
+          <input class="list-input" id="r-others" name="others" type="text" maxlength="300" autocomplete="off" placeholder="CoastPlay 26.12.13, CarPlay" aria-describedby="r-others-help">
+          <p class="report-help" id="r-others-help">For example CoastPlay and its version, CarPlay or Android Auto, Pulse.</p>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-feedback">Feedback or report number (optional)</label>
+          <input class="list-input" id="r-feedback" name="feedback_no" type="text" maxlength="20" autocomplete="off" placeholder="263" aria-describedby="r-feedback-help">
+          <p class="report-help" id="r-feedback-help">If an app gave you a number when you sent feedback.</p>
+        </div>
+      </fieldset>
+
+      <div class="list-hp" aria-hidden="true">
+        <label for="r-hp">Leave this empty</label>
+        <input id="r-hp" name="hp_nr" type="text" tabindex="-1" autocomplete="off">
+      </div>
+      <div class="report-send">
+        <button class="btn btn-primary" type="submit">Send report</button>
+        <p class="list-consent">Sent only to the Ocean Live team. No VIN, keys or passwords, please. <a href="/privacy#nova-reports">Privacy policy</a>.</p>
+      </div>
+      <p class="list-status" role="status" aria-live="polite" tabindex="-1"></p>
+    </form>
+
+    <div class="report-done callout" data-report-done hidden tabindex="-1">
+      <h2>Thanks, your report is in</h2>
+      <p>Your report number is <strong class="report-number" data-report-number></strong>.</p>
+      <p>If you talk about it on the Ocean Live Discord, quote this number so we can match it to your report. We may reach out there with questions.</p>
+      <p><a href="/nova/report" data-report-again>Send another report</a> · <a href="/nova-guide">Nova user guide</a></p>
+    </div>
+    <p class="list-nojs">The report form needs JavaScript. Without it, ask on the Ocean Live Discord instead.</p>`),
 });
 
 // ── /community and /community/<id>: owner notes approved on admin.oceanlive.org ──

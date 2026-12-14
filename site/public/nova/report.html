@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Report a Nova problem or idea · Ocean Live</title>
+<meta name="description" content="Tell the Ocean Live team about a problem, an idea or a question about Nova, the launcher on the Fisker Ocean's center screen. Reports are private.">
+<link rel="canonical" href="https://oceanlive.org/nova/report">
+<meta property="og:url" content="https://oceanlive.org/nova/report">
+<meta name="theme-color" content="#0B2545">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ocean Live">
+<meta property="og:title" content="Report a Nova problem or idea · Ocean Live">
+<meta property="og:description" content="Tell the Ocean Live team about a problem, an idea or a question about Nova, the launcher on the Fisker Ocean's center screen. Reports are private.">
+<meta property="og:image" content="https://oceanlive.org/icons/icon-512.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:image:alt" content="The Ocean Live app icon">
+<meta name="twitter:card" content="summary">
+<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script src="/app.js" defer></script>
+<script type="module" src="/js/nova-report.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="paper" aria-hidden="true"></div>
+<div class="progress" aria-hidden="true"><i></i></div>
+
+<header class="site-header" id="top">
+  <nav class="wrap nav" aria-label="Main">
+    <a class="brand" href="/" aria-label="Ocean Live home">
+      <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+      Ocean Live
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <ul class="nav-links" id="nav-links">
+      <li><a href="/#features">Features</a></li>
+      <li><a href="/help">Help</a></li>
+      <li><a href="/codes">Fault codes</a></li>
+      <li><a href="/calculators">Calculators</a></li>
+      <li><a href="/releases">Releases</a></li>
+      <li><a href="/roadmap">Roadmap</a></li>
+      <li><a href="/site-index">All pages</a></li>
+      <li class="nav-menu-only"><a href="/#download">Downloads</a></li>
+    </ul>
+    <a class="btn btn-primary btn-small nav-cta" href="/#download">Downloads</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="doc-hero">
+  <div class="wrap narrow">
+    <div class="lightbar" aria-hidden="true"></div>
+    <div class="eyebrow">Nova</div>
+    <h1>Report a Nova problem or idea</h1>
+    <p>Something not working, an idea, or a question about Nova on your Ocean's screen? Tell us here.</p>
+  </div>
+</section>
+
+<article class="doc">
+  <div class="wrap narrow">
+    <div class="sheet">
+<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/nova-guide">Nova guide</a></li><li aria-current="page">Report a problem or idea</li></ol></nav>
+    <div class="summary-box" id="privacy-note">
+      <h2>Before you start</h2>
+      <ul>
+        <li><strong>Only the Ocean Live team sees your report.</strong> It isn't posted anywhere public. It's emailed to the team and kept for 12 months, then deleted.</li>
+        <li><strong>Please don't include your VIN, your car's remote ID, or any keys or passwords</strong>, in the text or in a photo.</li>
+        <li>Your Discord username lets us find you on the Ocean Live Discord to ask follow-up questions. An email address is optional: add one only if you'd like a reply by email.</li>
+        <li>Details are in the <a href="/privacy#nova-reports">privacy policy</a>.</li>
+      </ul>
+    </div>
+
+    <form class="report-form" data-report novalidate aria-label="Nova report">
+      <fieldset>
+        <legend>About you</legend>
+        <div class="report-field">
+          <label class="list-label" for="r-discord">Your Discord username <span class="report-req">required</span></label>
+          <input class="list-input" id="r-discord" name="discord" type="text" required minlength="2" maxlength="40" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="oceanfan42" aria-describedby="r-discord-help">
+          <p class="report-help" id="r-discord-help">So we can find you on Discord and ask follow-up questions.</p>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-email">Email for a reply (optional)</label>
+          <input class="list-input" id="r-email" name="email" type="email" maxlength="254" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" aria-describedby="r-email-help">
+          <p class="report-help" id="r-email-help">Only if you'd like an answer by email. It's used for nothing else.</p>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Your report</legend>
+        <div class="report-field">
+          <label class="list-label" for="r-kind">What kind of report? <span class="report-req">required</span></label>
+          <select class="list-input report-select" id="r-kind" name="kind" required>
+            <option value="">Choose…</option><option value="problem">Something doesn't work</option><option value="idea">Idea or request</option><option value="question">Question</option>
+          </select>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-what">What happened, or what would you like? <span class="report-req">required</span></label>
+          <textarea class="list-input report-text" id="r-what" name="what" required minlength="10" maxlength="5000" rows="6" aria-describedby="r-what-help"></textarea>
+          <p class="report-help" id="r-what-help">What did you expect, and what happened instead?</p>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-steps">How to make it happen again (optional)</label>
+          <textarea class="list-input report-text" id="r-steps" name="steps" maxlength="3000" rows="4" placeholder="1. Start the car&#10;2. Open Media on Nova&#10;3. …"></textarea>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-photos">Photos or screenshots (optional)</label>
+          <input class="report-file" id="r-photos" name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" aria-describedby="r-photos-help">
+          <p class="report-help" id="r-photos-help">Up to 3 pictures (JPEG, PNG, WebP or HEIC), 5 MB each. A photo of the screen is fine. Large photos are made smaller before sending, and the location and camera details hidden in a photo are removed.</p>
+          <ul class="report-files" aria-live="polite"></ul>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Your setup</legend>
+        <div class="report-grid">
+          <div class="report-field">
+            <label class="list-label" for="r-version">Nova version <span class="report-req">required</span></label>
+            <select class="list-input report-select" id="r-version" name="version" required aria-describedby="r-version-help">
+              <option value="">Choose…</option><option value="1.0.0">1.0.0 (public)</option><option value="0.1.x">0.1.x (test build)</option><option value="unsure">Not sure</option>
+            </select>
+            <p class="report-help" id="r-version-help">At the bottom of Nova's Settings, for example "1.0.0 (build 72)".</p>
+          </div>
+          <div class="report-field">
+            <label class="list-label" for="r-build">Build number <span class="report-req">required</span></label>
+            <input class="list-input" id="r-build" name="build" type="text" required maxlength="7" inputmode="numeric" pattern="[0-9]+" autocomplete="off" placeholder="72" aria-describedby="r-build-help">
+            <p class="report-help" id="r-build-help">The number in brackets after the version.</p>
+          </div>
+          <div class="report-field">
+            <label class="list-label" for="r-os">Car software (OS) version <span class="report-req">required</span></label>
+            <select class="list-input report-select" id="r-os" name="os" required aria-describedby="r-os-help">
+              <option value="">Choose…</option><option value="2.1">2.1</option><option value="2.2">2.2</option><option value="2.2.3">2.2.3</option><option value="2.5">2.5</option><option value="2.5.2">2.5.2</option><option value="2.6">2.6</option><option value="2.6.1">2.6.1</option><option value="2.7">2.7</option><option value="other">Other or not sure</option>
+            </select>
+            <p class="report-help" id="r-os-help">Settings, then About, on the car's screen.</p>
+          </div>
+          <div class="report-field">
+            <label class="list-label" for="r-installed">How did you install Nova? <span class="report-req">required</span></label>
+            <select class="list-input report-select" id="r-installed" name="installed" required>
+              <option value="">Choose…</option><option value="adb">adb from a computer</option><option value="coastplay">CoastPlay</option><option value="autokit">AutoKit</option><option value="usb_key">Nova Setup USB key / Nova Pico</option><option value="someone_else">Someone else installed it</option><option value="unsure">Not sure</option>
+            </select>
+          </div>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-icc">ICC app string (optional)</label>
+          <input class="list-input" id="r-icc" name="icc_app" type="text" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ICC390D51-APK-1.1.51-RC193" aria-describedby="r-icc-help">
+          <p class="report-help" id="r-icc-help">From the car's debug menu, if you know it.</p>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-others">Other apps you use with Nova (optional)</label>
+          <input class="list-input" id="r-others" name="others" type="text" maxlength="300" autocomplete="off" placeholder="CoastPlay 26.12.13, CarPlay" aria-describedby="r-others-help">
+          <p class="report-help" id="r-others-help">For example CoastPlay and its version, CarPlay or Android Auto, Pulse.</p>
+        </div>
+        <div class="report-field">
+          <label class="list-label" for="r-feedback">Feedback or report number (optional)</label>
+          <input class="list-input" id="r-feedback" name="feedback_no" type="text" maxlength="20" autocomplete="off" placeholder="263" aria-describedby="r-feedback-help">
+          <p class="report-help" id="r-feedback-help">If an app gave you a number when you sent feedback.</p>
+        </div>
+      </fieldset>
+
+      <div class="list-hp" aria-hidden="true">
+        <label for="r-hp">Leave this empty</label>
+        <input id="r-hp" name="hp_nr" type="text" tabindex="-1" autocomplete="off">
+      </div>
+      <div class="report-send">
+        <button class="btn btn-primary" type="submit">Send report</button>
+        <p class="list-consent">Sent only to the Ocean Live team. No VIN, keys or passwords, please. <a href="/privacy#nova-reports">Privacy policy</a>.</p>
+      </div>
+      <p class="list-status" role="status" aria-live="polite" tabindex="-1"></p>
+    </form>
+
+    <div class="report-done callout" data-report-done hidden tabindex="-1">
+      <h2>Thanks, your report is in</h2>
+      <p>Your report number is <strong class="report-number" data-report-number></strong>.</p>
+      <p>If you talk about it on the Ocean Live Discord, quote this number so we can match it to your report. We may reach out there with questions.</p>
+      <p><a href="/nova/report" data-report-again>Send another report</a> · <a href="/nova-guide">Nova user guide</a></p>
+    </div>
+    <p class="list-nojs">The report form needs JavaScript. Without it, ask on the Ocean Live Discord instead.</p>
+    </div>
+  </div>
+</article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="/">
+          <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+          Ocean Live
+        </a>
+        <p>Battery, 12V, trips and fault codes for the Fisker Ocean, read from the car through a Bluetooth OBD adapter.</p>
+      </div>
+      <div>
+        <h2>App</h2>
+        <ul>
+          <li><a href="/#download">Download</a></li>
+          <li><a href="/releases">Releases</a></li>
+          <li><a href="/roadmap">Roadmap</a></li>
+          <li><a href="/help">Help</a></li>
+          <li><a href="/codes">Fault codes</a></li>
+          <li><a href="/glossary">Glossary</a></li>
+          <li><a href="/calculators">Calculators</a></li>
+          <li><a href="/news">News by email</a></li>
+          <li><a href="/#faq">FAQ</a></li>
+          <li><a href="/site-index">All pages</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/about">About</a></li>
+          <li><a href="/press">Press kit</a></li>
+          <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps" rel="noopener">GitHub</a></li>
+          <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/blob/main/LICENSE" rel="noopener">License</a></li>
+          <li><a href="/credits">Credits</a></li>
+          <li><a href="https://status.oceanlive.org/" rel="noopener">Service status</a></li>
+          <li><a href="mailto:justice@oceanlive.org">Contact</a></li>
+          <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/issues/new/choose" rel="noopener">Report a bug</a></li>
+          <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/security/advisories/new" rel="noopener">Report a vulnerability</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Privacy</h2>
+        <ul>
+          <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="https://account.oceanlive.org/" rel="noopener">Your account</a></li>
+          <li><a href="/delete-account">Delete your account</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="disclaimer">
+      <p>Ocean Live is an independent, owner-made app. It is not affiliated with or endorsed by Fisker Inc. "Fisker" and "Fisker Ocean" are trademarks of their respective owners and are used only to describe the vehicle the app works with. Other names are trademarks of their owners.</p>
+      <p>3D model: <a href="https://sketchfab.com/3d-models/fisker-ocean-low-poly-f506bfe876864c04b68bdfc59070739a" rel="noopener">"Fisker Ocean (low-poly)"</a> by <a href="https://sketchfab.com/LagzDesign" rel="noopener">LagzDesign</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, changed: drawn as lines, compressed, doors separated. <a href="/credits">All credits</a>.</p>
+      <p>Use at your own risk. Values shown by the app are not a dealer diagnosis. © 2026 Ocean Live LLC.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
