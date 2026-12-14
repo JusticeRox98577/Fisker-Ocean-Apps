@@ -155,8 +155,8 @@ function okValhalla(points: LatLon[]) {
     if (url.pathname === "/route") return Response.json(valhallaRoute(points, req.units));
     if (url.pathname === "/trace_attributes") {
       return Response.json({ edges: [
-        { speed_limit: 50, length: 1 }, { speed_limit: 50, length: 1 }, { speed_limit: 0, length: 0.5 },
-        { speed_limit: 100, length: 2 }, { speed_limit: "unlimited", length: 2 },
+        { speed_limit: 50, speed: 48, length: 1 }, { speed_limit: 50, speed: 51, length: 1 }, { speed_limit: 0, speed: 30, length: 0.5 },
+        { speed_limit: 100, speed: 97, length: 2 }, { speed_limit: "unlimited", length: 2 },
       ] });
     }
     return new Response("no", { status: 404 });
@@ -231,7 +231,9 @@ describe("helpers", () => {
     const r = { from: { lat: 52.520011, lon: 13.40496 }, to: { lat: 48.1371, lon: 11.5754 }, via: [], units: "km", locale: "en-US", alternates: 0, speed: true };
     expect(keys.route(r)).toBe(keys.route({ ...r, from: { lat: 52.52003, lon: 13.40502 } }));
     expect(keys.route(r)).not.toBe(keys.route({ ...r, units: "mi" }));
-    expect(keys.route(r)).toBe("route/v2/52.5200,13.4050/48.1371,11.5754/-/km/en-us/0/1/-");
+    expect(keys.route(r)).toBe("route/v3/fastest/52.5200,13.4050/48.1371,11.5754/-/km/en-us/0/1/-");
+    expect(keys.route({ ...r, profile: "eco" })).toBe("route/v3/eco/52.5200,13.4050/48.1371,11.5754/-/km/en-us/0/1/-");
+    expect(keys.route({ ...r, profile: "fastest" })).toBe(keys.route(r));
     // heading in 15 degree buckets
     expect(keys.route({ ...r, heading: 92 })).toBe(keys.route({ ...r, heading: 88 }));
     expect(keys.route({ ...r, heading: 92 })).not.toBe(keys.route(r));
@@ -466,6 +468,13 @@ describe("POST /api/maps/route", () => {
     ]);
     const trace = JSON.parse(calls.find((c) => c.url.pathname === "/trace_attributes")!.body);
     expect(trace).toMatchObject({ encoded_polyline: b.polyline, shape_match: "edge_walk" });
+    expect(trace.filters.attributes).toContain("edge.speed");
+    // speeds: per maneuver (2 km in 150 s = 48 km/h, 3 km in 200 s = 54, 1.8 km in 190 s = 34), edge speeds in 5 km/h steps
+    expect(b.profile).toBe("fastest");
+    expect(b.speeds).toEqual([{ km_from_start: 0, kmh: 48 }, { km_from_start: 2, kmh: 54 }, { km_from_start: 5, kmh: 34 }]);
+    expect(b.edge_speeds).toEqual([{ km_from_start: 0, kmh: 50 }, { km_from_start: 2, kmh: 30 }, { km_from_start: 2.5, kmh: 95 }, { km_from_start: 4.5, kmh: null }]);
+    expect(JSON.parse(route.body).costing_options).toBeUndefined();
+    expect(b.alternates_skipped).toBeUndefined();
     // ~6.8 km line: a point every km plus the end
     expect(b.elevation.step_km).toBe(1);
     expect(b.elevation.m).toHaveLength(8);
@@ -545,6 +554,7 @@ describe("POST /api/maps/route", () => {
       { from: { lat: 1, lon: 1 }, to: { lat: 1, lon: 2 }, costing: "bicycle" },
       { from: { lat: 1, lon: 1 }, to: { lat: 1, lon: 2 }, via: new Array(6).fill({ lat: 1, lon: 1 }) },
       { from: { lat: 1, lon: 1 }, to: { lat: 1, lon: 2 }, alternates: 3 },
+      { from: { lat: 1, lon: 1 }, to: { lat: 1, lon: 2 }, profile: "shortest" },
     ];
     for (const body of bads) {
       const r = await call("/api/maps/route", { body });
@@ -620,6 +630,71 @@ describe("POST /api/maps/route", () => {
     expect(r.body.elevation).toBeNull();
     expect(r.headers.get("Cache-Control")).toBe("private, max-age=60");
     expect(calls.some((c) => c.url.hostname === "api.open-meteo.com")).toBe(false);
+  });
+
+  it("profile eco: asks Valhalla for an energy-friendly auto route, cached apart from fastest", async () => {
+    const pts = line(44, 9, 9.1);
+    handlers["valhalla1.openstreetmap.de"] = okValhalla(pts);
+    handlers["api.open-meteo.com"] = okMeteo;
+    const body = { from: { lat: 44, lon: 9 }, to: { lat: 44, lon: 9.1 } };
+    const fast = await call("/api/maps/route", { body });
+    expect(fast.status).toBe(200);
+    expect(fast.body.profile).toBe("fastest");
+    const eco = await call("/api/maps/route", { body: { ...body, profile: "eco" } });
+    expect(eco.status).toBe(200);
+    expect(eco.headers.get("X-Cache")).toBe("miss");
+    expect(eco.body.profile).toBe("eco");
+    const routes = calls.filter((c) => c.url.pathname === "/route").map((c) => JSON.parse(c.body));
+    expect(routes).toHaveLength(2);
+    expect(routes[0].costing_options).toBeUndefined();
+    expect(routes[1]).toMatchObject({ costing: "auto", costing_options: { auto: { top_speed: 105, use_highways: 0.3 } } });
+    expect(routes[1].costing_options.auto.use_hills).toBeUndefined();
+    // each answer from its own cache entry
+    expect((await call("/api/maps/route", { body: { ...body, profile: "eco" } })).headers.get("X-Cache")).toBe("hit");
+    expect((await call("/api/maps/route", { body: { ...body, profile: "fastest" } })).headers.get("X-Cache")).toBe("hit");
+  });
+
+  it("gives every alternate its own polyline, maneuvers, legs, speeds and elevation", async () => {
+    const main = line(43, 10, 10.1);
+    const alt = line(43.01, 10, 10.1);
+    handlers["valhalla1.openstreetmap.de"] = (url, body) => {
+      const req = JSON.parse(body);
+      if (url.pathname === "/route") {
+        const a = valhallaRoute(alt, req.units).trip;
+        return Response.json({ ...valhallaRoute(main, req.units), alternates: [{ trip: { ...a, summary: { length: 7.5, time: 480 } } }] });
+      }
+      return okValhalla(main)(url, body);
+    };
+    handlers["api.open-meteo.com"] = okMeteo;
+    const r = await call("/api/maps/route", { body: { from: { lat: 43, lon: 10 }, to: { lat: 43, lon: 10.1 }, alternates: 1, profile: "eco" } });
+    expect(r.status).toBe(200);
+    expect(JSON.parse(calls.find((c) => c.url.pathname === "/route")!.body)).toMatchObject({ alternates: 1, costing_options: { auto: { top_speed: 105 } } });
+    expect(r.body.alternates).toHaveLength(1);
+    const a = r.body.alternates[0];
+    expect(decodePolyline(a.polyline)).toEqual(alt);
+    expect(a).toMatchObject({ km: 7.5, min: 8 });
+    expect(a.maneuvers).toHaveLength(4);
+    expect(a.legs).toHaveLength(1);
+    expect(a.speeds[0]).toEqual({ km_from_start: 0, kmh: 48 });
+    expect(a.elevation.m.length).toBeGreaterThan(5);
+    expect(a.points).toBeUndefined();
+    // two Open-Meteo elevation calls: main + alternate
+    expect(calls.filter((c) => c.url.pathname === "/v1/elevation")).toHaveLength(2);
+  });
+
+  it("says alternates were skipped with via points (Valhalla has none for multipoint routes)", async () => {
+    const pts = line(42, 11, 11.1);
+    handlers["valhalla1.openstreetmap.de"] = okValhalla(pts);
+    handlers["api.open-meteo.com"] = okMeteo;
+    const r = await call("/api/maps/route", {
+      body: { from: { lat: 42, lon: 11 }, via: [{ lat: 42, lon: 11.05 }], to: { lat: 42, lon: 11.1 }, alternates: 2, profile: "eco" },
+    });
+    expect(r.status).toBe(200);
+    const sent = JSON.parse(calls.find((c) => c.url.pathname === "/route")!.body);
+    expect(sent.alternates).toBeUndefined();
+    expect(sent.locations.map((l: any) => l.type)).toEqual(["break", "break", "break"]);
+    expect(sent.costing_options.auto).toEqual({ top_speed: 105, use_highways: 0.3 });
+    expect(r.body).toMatchObject({ profile: "eco", alternates: [], alternates_skipped: "via" });
   });
 
   it("counts a {query} destination against the search cap", async () => {

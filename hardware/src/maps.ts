@@ -7,7 +7,8 @@
  *
  *   POST /api/maps/route           { from:{lat,lon}, to:{lat,lon}|{query}, via?:[{lat,lon}] (stops, up to 5),
  *                                    heading?:0..359 (the car's heading at "from"), costing:"auto",
- *                                    units:"km"|"mi", locale?, alternates?:0..2 (only without via) }
+ *                                    units:"km"|"mi", locale?, alternates?:0..2 (only without via),
+ *                                    profile?:"fastest"|"eco" (default "fastest"; "Routing profiles" below) }
  *   GET  /api/maps/geocode         ?q=&near=lat,lon&limit=1..5&lang=     place search: addresses through Nominatim,
  *                                  businesses through the smart search ("Place search" below)
  *   GET  /api/maps/reverse         ?lat=&lon=&lang=                      address of a point (Nominatim)
@@ -107,6 +108,18 @@
  * back with smart_unavailable: "<reason>". Each result carries km, far, source ("smart" | "address"), confidence
  * (0..1) and address (one line); smart ones may carry phone and why. The answer's mode says which search it was.
  * Nova shows the list and the owner picks one: it never routes to the first result by itself.
+ *
+ * Routing profiles (POST /api/maps/route "profile"). "fastest" is Valhalla's plain auto costing. "eco" asks for an
+ * energy-friendly route with auto costing_options ECO_COSTING: top_speed 105 km/h (Valhalla's range 10..252, auto
+ * default 140; it also caps the speeds Valhalla times the route with, so an eco route's min assumes driving at most
+ * 105) and use_highways 0.3 (range 0..1, default 0.5). Valhalla has no hill option for auto (use_hills is bicycle /
+ * motor_scooter / pedestrian only), so hills are left to the car: every route (the main one and each alternate) comes
+ * with its own elevation profile and speeds (per maneuver, km/h from Valhalla's length and time), and the main route
+ * also with edge_speeds (Valhalla's edge speeds from the same /trace_attributes calls as the speed limits). Nova scores
+ * each candidate with its own consumption model and decides which one to label Eco. Valhalla can't give alternates for
+ * a route with via points ("not yet supported on multipoint routes"): then alternates is [] and alternates_skipped is
+ * "via"; asking for profile "fastest" and "eco" separately still gives two candidates. The profile is part of the cache
+ * key. The answer echoes profile.
  *
  * Privacy: nothing is logged or stored. Positions only go to the upstreams above; the counters hold hashes.
  * Map data © OpenStreetMap contributors (ODbL); every answer carries the attribution for Nova to show.
@@ -477,8 +490,8 @@ const headingBucket = (h: number | null) => (h === null ? null : (Math.round(h /
 
 export const keys = {
   auth: (tokenHash: string) => `auth/v1/${tokenHash}`,
-  route: (o: { from: LatLon; to: LatLon; via: LatLon[]; units: string; locale: string; alternates: number; speed: boolean; heading?: number | null }) =>
-    `route/v2/${fix(o.from.lat, 4)},${fix(o.from.lon, 4)}/${fix(o.to.lat, 4)},${fix(o.to.lon, 4)}/` +
+  route: (o: { from: LatLon; to: LatLon; via: LatLon[]; units: string; locale: string; alternates: number; speed: boolean; heading?: number | null; profile?: RouteProfile }) =>
+    `route/v3/${o.profile ?? "fastest"}/${fix(o.from.lat, 4)},${fix(o.from.lon, 4)}/${fix(o.to.lat, 4)},${fix(o.to.lon, 4)}/` +
     `${o.via.map((p) => `${fix(p.lat, 4)},${fix(p.lon, 4)}`).join(";") || "-"}/${o.units}/${encodeURIComponent(o.locale.toLowerCase())}/${o.alternates}/${o.speed ? 1 : 0}/` +
     `${headingBucket(o.heading ?? null) ?? "-"}`,
   geocode: (q: string, near: LatLon | null, limit: number, lang: string) =>
@@ -1352,6 +1365,28 @@ async function reverse(env: Env, ctx: ExecutionContext, p: LatLon, lang: string,
 
 // ── Routing (Valhalla) ───────────────────────────────────────────
 
+export type RouteProfile = "fastest" | "eco";
+/**
+ * Valhalla auto costing_options for profile "eco" (names and ranges per Valhalla's route API reference: top_speed
+ * 10..252 km/h, auto default 140; use_highways 0..1, default 0.5). No use_hills: Valhalla supports it only for
+ * bicycle, motor_scooter and pedestrian.
+ */
+export const ECO_COSTING = { top_speed: 105, use_highways: 0.3 } as const;
+
+/** A speed along the route: from km_from_start on, about kmh (null: unknown). */
+export type SpeedStep = { km_from_start: number; kmh: number | null };
+
+/** Average speed of each maneuver (Valhalla's length / time), as changes along the route. Always available. */
+export function maneuverSpeeds(maneuvers: Maneuver[]): SpeedStep[] {
+  const out: SpeedStep[] = [];
+  for (const m of maneuvers) {
+    if (m.km <= 0) continue;
+    const kmh = m.min > 0 ? Math.round(m.km / (m.min / 60)) : null;
+    if (!out.length || out[out.length - 1].kmh !== kmh) out.push({ km_from_start: m.km_from_start, kmh });
+  }
+  return out;
+}
+
 /** Valhalla maneuver types (odin/maneuver.h), as words the car can switch on. */
 const MANEUVER_TYPES = [
   "none", "start", "start_right", "start_left", "destination", "destination_right", "destination_left", "becomes",
@@ -1585,10 +1620,14 @@ type SpeedLimit = { km_from_start: number; kmh: number | null | "none" };
  * /trace_attributes call per piece of the route. partial: some pieces failed or weren't asked (time ran out); their
  * stretch reads as unknown. null when no piece worked.
  */
-async function speedLimits(env: Env, points: LatLon[], deadline: Deadline): Promise<{ limits: SpeedLimit[]; partial: boolean } | null> {
+async function speedLimits(env: Env, points: LatLon[], deadline: Deadline): Promise<{ limits: SpeedLimit[]; speeds: SpeedStep[]; partial: boolean } | null> {
   const cum = cumulativeKm(points);
   const pieces = traceChunks(points);
   const out: SpeedLimit[] = [];
+  const speeds: SpeedStep[] = [];
+  const pushSpeed = (km: number, kmh: number | null) => {
+    if (!speeds.length || speeds[speeds.length - 1].kmh !== kmh) speeds.push({ km_from_start: round(km, 3), kmh });
+  };
   const push = (km: number, kmh: SpeedLimit["kmh"]) => {
     if (!out.length || out[out.length - 1].kmh !== kmh) out.push({ km_from_start: round(km, 3), kmh });
   };
@@ -1598,6 +1637,7 @@ async function speedLimits(env: Env, points: LatLon[], deadline: Deadline): Prom
     if (i >= TRACE_MAX_PIECES || deadline.left() < 3000) {
       partial = true;
       push(cum[s], null);
+      pushSpeed(cum[s], null);
       break;
     }
     try {
@@ -1606,22 +1646,25 @@ async function speedLimits(env: Env, points: LatLon[], deadline: Deadline): Prom
         shape_match: "edge_walk",
         costing: "auto",
         units: "kilometers",
-        filters: { attributes: ["edge.speed_limit", "edge.length"], action: "include" },
+        filters: { attributes: ["edge.speed_limit", "edge.speed", "edge.length"], action: "include" },
       }, deadline);
       if (status !== 200 || !Array.isArray(data?.edges)) throw new Error("trace");
       let km = cum[s];
-      for (const edge of data.edges as { speed_limit?: unknown; length?: unknown }[]) {
+      for (const edge of data.edges as { speed_limit?: unknown; speed?: unknown; length?: unknown }[]) {
         const raw = edge.speed_limit;
         push(km, raw === "unlimited" ? "none" : Number(raw) > 0 ? Math.round(Number(raw)) : null);
+        // edge speeds in 5 km/h steps, so a long route stays a short list
+        pushSpeed(km, Number(edge.speed) > 0 ? Math.round(Number(edge.speed) / 5) * 5 : null);
         km += Number(edge.length ?? 0);
       }
       worked++;
     } catch {
       partial = true;
       push(cum[s], null);
+      pushSpeed(cum[s], null);
     }
   }
-  return worked ? { limits: out, partial } : null;
+  return worked ? { limits: out, speeds, partial } : null;
 }
 
 /** Elevation (m) every step_km along the line (MAPS_ELEVATION: Open-Meteo, our own Valhalla's /height, or off). */
@@ -1670,6 +1713,8 @@ async function route(env: Env, ctx: ExecutionContext, body: Record<string, unkno
   const lang = locale(body.locale);
   const alternates = body.alternates === undefined ? 0 : Number(body.alternates);
   if (!Number.isInteger(alternates) || alternates < 0 || alternates > 2) bad("alternates is 0, 1 or 2.");
+  const profile: RouteProfile =
+    body.profile === undefined || body.profile === null || body.profile === "fastest" ? "fastest" : body.profile === "eco" ? "eco" : bad('profile is "fastest" or "eco".');
   const viaRaw = body.via === undefined ? [] : body.via;
   if (!Array.isArray(viaRaw) || viaRaw.length > 5) bad("via is a list of up to 5 points.");
   const via = (viaRaw as unknown[]).map((v, i) => roundPoint(latLon(v, `via[${i}]`)));
@@ -1696,15 +1741,16 @@ async function route(env: Env, ctx: ExecutionContext, body: Record<string, unkno
 
   const speed = env.MAPS_SPEED_LIMITS !== "false";
   const ttl = n(env.ROUTE_CACHE_SECONDS, 900);
-  const key = keys.route({ from, to, via, units, locale: lang, alternates, speed, heading });
-  const degraded = (d: { speed_limits: unknown; speed_limits_partial: boolean; elevation: unknown }) =>
-    (speed && (d.speed_limits === null || d.speed_limits_partial)) || d.elevation === null;
+  const key = keys.route({ from, to, via, units, locale: lang, alternates, speed, heading, profile });
+  const degraded = (d: { speed_limits: unknown; speed_limits_partial: boolean; elevation: unknown; alternates: { elevation: unknown }[] }) =>
+    (speed && (d.speed_limits === null || d.speed_limits_partial)) || d.elevation === null || d.alternates.some((a) => a.elevation === null);
   const got = await cached(env, ctx, key, ttl, async () => {
     const start: Record<string, unknown> = { lat: from.lat, lon: from.lon, type: "break" };
     if (heading !== null) Object.assign(start, { heading, heading_tolerance: 45 });
     const { status, data } = await valhalla(env, "/route", {
       locations: [start, ...via.map((p) => ({ lat: p.lat, lon: p.lon, type: "break" })), { lat: to.lat, lon: to.lon, type: "break" }],
       costing: "auto",
+      ...(profile === "eco" ? { costing_options: { auto: { ...ECO_COSTING } } } : {}),
       units: units === "mi" ? "miles" : "kilometers",
       language: lang,
       directions_type: "instructions",
@@ -1721,16 +1767,26 @@ async function route(env: Env, ctx: ExecutionContext, body: Record<string, unkno
     }
     if (status !== 200 || !data?.trip) unavailable();
     const main = compactTrip(data.trip, units);
-    const [limits, elev] = await Promise.all([speed ? speedLimits(env, main.points, deadline) : Promise.resolve(null), elevation(env, main.points, deadline)]);
-    const alts = (Array.isArray(data.alternates) ? data.alternates : [])
+    const altTrips: CompactTrip[] = (Array.isArray(data.alternates) ? data.alternates : [])
       .map((a: { trip?: ValhallaTrip }) => compactTrip(a.trip, units))
-      .map(({ points: _p, ...rest }: CompactTrip) => rest);
+      .filter((t: CompactTrip) => t.points.length >= 2);
+    const [limits, elev, altElev] = await Promise.all([
+      speed ? speedLimits(env, main.points, deadline) : Promise.resolve(null),
+      elevation(env, main.points, deadline),
+      Promise.all(altTrips.map((t) => elevation(env, t.points, deadline))),
+    ]);
+    // each candidate with what the car needs to score its energy: polyline, maneuvers, legs, elevation, speeds
+    const alts = altTrips.map(({ points: _p, ...rest }, i) => ({ ...rest, speeds: maneuverSpeeds(rest.maneuvers), elevation: altElev[i] }));
     const { points: _points, ...rest } = main;
     return {
-      units, ...rest,
+      units, profile, ...rest,
+      speeds: maneuverSpeeds(rest.maneuvers),
+      edge_speeds: limits?.speeds ?? null,
       speed_limits: limits?.limits ?? null,
       speed_limits_partial: limits?.partial ?? false,
-      elevation: elev, alternates: alts, attribution: ATTRIBUTION,
+      elevation: elev, alternates: alts,
+      ...(alternates > 0 && via.length > 0 ? { alternates_skipped: "via" } : {}),
+      attribution: ATTRIBUTION,
     };
   }, (d) => (degraded(d) ? DEGRADED_TTL : ttl));
   return { data: { ...got.data, destination }, hit: got.hit, ttl: got.ttl };
