@@ -181,6 +181,127 @@ describe("releases", () => {
     expect((await withKey("app-icc", "x".repeat(40))).status).toBe(401);
   });
 
+  describe("the private app-icc target (OWNER_CHANNEL_KEY_SHA256)", () => {
+    const ownerKey = "owner-key-" + "a1B2_c3D4-".repeat(4);
+    const hashOf = async (k: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(k)))]
+      .map((b) => b.toString(16).padStart(2, "0")).join("");
+    const apk = Uint8Array.from({ length: 4000 }, (_, i) => (i === 0 ? 0x50 : i === 1 ? 0x4b : (i * 3) & 255));
+    /** A request with or without the lock and the key. */
+    async function get(path: string, lock: string | undefined, key?: string, extra: Record<string, string> = {}) {
+      const headers: Record<string, string> = { ...extra };
+      if (key !== undefined) headers["X-Nova-Owner-Key"] = key;
+      const ctx = createExecutionContext();
+      const res = await worker.fetch(new Request(`${ORIGIN}${path}`, { headers }), { ...testEnv(), OWNER_CHANNEL_KEY_SHA256: lock }, ctx);
+      await waitOnExecutionContext(ctx);
+      return res;
+    }
+    async function publish() {
+      const cookie = await signIn();
+      const up = (q: string) => call(`/api/admin/releases?${q}`, { method: "POST", body: apk, cookie });
+      const own = ((await (await up("target=app-icc&version=101029&label=0.1.1 (build 29) t")).json()) as any).id as number;
+      const pub = ((await (await up("target=app-icc-public&version=10000036&label=1.0.0 (build 36) t")).json()) as any).id as number;
+      return { own, pub };
+    }
+
+    it("changes nothing while the secret is unset", async () => {
+      const { own } = await publish();
+      for (const lock of [undefined, "", "  "]) {
+        const c = await get("/api/updates?target=app-icc&have=0", lock);
+        expect(((await c.json()) as any).update.id).toBe(own);
+        expect(c.headers.get("Cache-Control")).toBe("public, max-age=300");
+        const m = await get("/api/updates/manifest?target=app-icc", lock);
+        expect([m.status, m.headers.get("Cache-Control")]).toEqual([200, "public, max-age=300"]);
+        const f = await get(`/api/updates/file/${own}`, lock);
+        expect([f.status, f.headers.get("Cache-Control")]).toEqual([200, "public, max-age=31536000, immutable"]);
+        expect(new Uint8Array(await f.arrayBuffer())).toEqual(apk);
+      }
+    });
+
+    it("hides app-icc from callers without the right key", async () => {
+      const { own } = await publish();
+      const lock = await hashOf(ownerKey);
+      for (const key of [undefined, "", "short", ownerKey + "x", "z".repeat(ownerKey.length), ownerKey.toUpperCase()]) {
+        const c = await get("/api/updates?target=app-icc&have=0", lock, key);
+        expect(c.status).toBe(200);
+        expect(((await c.json()) as any).update).toBeNull();
+        expect(c.headers.get("Cache-Control")).toBe("private, no-store");
+        expect(c.headers.get("Vary")).toBe("X-Nova-Owner-Key");
+        const m = await get("/api/updates/manifest?target=app-icc&channel=beta", lock, key);
+        expect([m.status, ((await m.json()) as any).error, m.headers.get("Cache-Control")]).toEqual([404, "No release yet.", "private, no-store"]);
+        // a locked app-icc file answers exactly like an id that doesn't exist, headers included
+        const missing = await get(`/api/updates/file/${own + 1000}`, lock, key);
+        const f = await get(`/api/updates/file/${own}`, lock, key);
+        expect([f.status, ((await f.json()) as any).error, f.headers.get("Cache-Control")]).toEqual([404, "Not found.", "no-store"]);
+        expect([...f.headers]).toEqual([...missing.headers]);
+        expect(await missing.text()).toBe(JSON.stringify({ error: "Not found." }));
+        const part = await get(`/api/updates/file/${own}`, lock, key, { Range: "bytes=0-99" });
+        expect([part.status, part.headers.get("Cache-Control"), part.headers.get("Vary")]).toEqual([404, "no-store", null]);
+      }
+    });
+
+    it("takes several hashes, so the key can be changed with an overlap", async () => {
+      const { own } = await publish();
+      const next = "next-key-" + "Z9y8_x7W6-".repeat(4);
+      const lock = `${await hashOf(ownerKey)}, ${await hashOf(next)}`;
+      for (const key of [ownerKey, next]) {
+        const c = await get("/api/updates?target=app-icc&have=0", lock, key);
+        expect(((await c.json()) as any).update.id).toBe(own);
+        expect((await get(`/api/updates/file/${own}`, lock, key)).status).toBe(200);
+      }
+      expect(((await (await get("/api/updates?target=app-icc&have=0", lock, "other-".repeat(8))).json()) as any).update).toBeNull();
+      // a malformed entry is ignored, the good one still opens it
+      const c = await get("/api/updates?target=app-icc&have=0", `junk,${await hashOf(next)}`, next);
+      expect(((await c.json()) as any).update.id).toBe(own);
+    });
+
+    it("serves app-icc to the owner key, privately", async () => {
+      const { own } = await publish();
+      const lock = (await hashOf(ownerKey)).toUpperCase(); // hex in either case
+      const c = await get("/api/updates?target=app-icc&have=0", lock, ownerKey);
+      expect(((await c.json()) as any).update).toMatchObject({ id: own, target: "app-icc", version: 101029 });
+      expect([c.headers.get("Cache-Control"), c.headers.get("Vary")]).toEqual(["private, no-store", "X-Nova-Owner-Key"]);
+      expect(((await (await get("/api/updates?target=app-icc&have=101029", lock, ownerKey)).json()) as any).update).toBeNull();
+      const m = await get("/api/updates/manifest?target=app-icc", lock, ownerKey);
+      const man = (await m.json()) as any;
+      expect([m.status, man.target, man.versionCode, man.url]).toEqual([200, "app-icc", 101029, `${ORIGIN}/api/updates/file/${own}`]);
+      expect(m.headers.get("Cache-Control")).toBe("private, no-store");
+      const f = await get(`/api/updates/file/${own}`, lock, ownerKey);
+      expect([f.status, f.headers.get("Cache-Control"), f.headers.get("Vary")]).toEqual([200, "private, no-store", "X-Nova-Owner-Key"]);
+      expect(new Uint8Array(await f.arrayBuffer())).toEqual(apk);
+      const part = await get(`/api/updates/file/${own}`, lock, ownerKey, { Range: "bytes=100-199" });
+      expect([part.status, part.headers.get("Content-Range"), part.headers.get("Cache-Control")]).toEqual([206, "bytes 100-199/4000", "private, no-store"]);
+      expect(new Uint8Array(await part.arrayBuffer())).toEqual(apk.slice(100, 200));
+      const past = await get(`/api/updates/file/${own}`, lock, ownerKey, { Range: "bytes=5000-" });
+      expect([past.status, past.headers.get("Cache-Control")]).toEqual([416, "private, no-store"]);
+      // a malformed secret locks the target and no key opens it
+      expect(((await (await get("/api/updates?target=app-icc&have=0", "not-a-hash", ownerKey)).json()) as any).update).toBeNull();
+    });
+
+    it("leaves app-icc-public and the other targets as they were", async () => {
+      const { pub } = await publish();
+      const lock = await hashOf(ownerKey);
+      for (const key of [undefined, "wrong-".repeat(8)]) {
+        const c = await get("/api/updates?target=app-icc-public&have=0", lock, key);
+        expect(((await c.json()) as any).update.id).toBe(pub);
+        expect([c.headers.get("Cache-Control"), c.headers.get("Vary")]).toEqual(["public, max-age=300", null]);
+        const m = await get("/api/updates/manifest?target=app-icc-public", lock, key);
+        expect([m.status, ((await m.json()) as any).versionCode, m.headers.get("Cache-Control")]).toEqual([200, 10000036, "public, max-age=300"]);
+        const part = await get(`/api/updates/file/${pub}`, lock, key, { Range: "bytes=0-9" });
+        expect([part.status, part.headers.get("Cache-Control")]).toEqual([206, "public, max-age=31536000, immutable"]);
+        expect(new Uint8Array(await part.arrayBuffer())).toEqual(apk.slice(0, 10));
+        const other = await get("/api/updates?target=supervisor&have=0", lock, key);
+        expect([other.status, other.headers.get("Cache-Control")]).toEqual([200, "public, max-age=300"]);
+      }
+    });
+
+    it("keeps the release list behind admin sign-in", async () => {
+      await publish();
+      const lock = await hashOf(ownerKey);
+      expect((await get("/api/admin/releases", lock, ownerKey)).status).toBe(401);
+      expect((await get("/api/admin/releases", lock, undefined, { Authorization: `Bearer ${ownerKey}` })).status).toBe(401);
+    });
+  });
+
   it("registers an Android OTA from R2 and finds its payload", async () => {
     const cookie = await signIn();
     const payload = Uint8Array.from({ length: 3000 }, (_, i) => i & 255);

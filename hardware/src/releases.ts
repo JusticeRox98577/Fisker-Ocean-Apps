@@ -10,6 +10,9 @@
  *        https link to the maintainer's own download (then Nova fetches it from there and checks size and SHA-256).
  *        -> { update: null } or { update: { id, target, version, label, size, sha256, url, payload? } }
  *   GET  /api/updates/file/<id>         the file, with HTTP Range support (Android's update_engine streams)
+ * app-icc is the owner's own test builds: once the secret OWNER_CHANNEL_KEY_SHA256 is set, check, manifest and file
+ * answer for it only to requests whose X-Nova-Owner-Key header hashes to it (anyone else: no update, 404), and
+ * those answers are never cached publicly. Without the secret, app-icc is served like every other target.
  * Admin:
  *   GET  /api/admin/releases
  *   POST /api/admin/releases?target=&version=&label=&channel=&notes=   body: the file (up to 90 MB)
@@ -32,7 +35,7 @@ import { ed25519 } from "@noble/curves/ed25519";
 import { blake2b } from "@noble/hashes/blake2b";
 import { hex, unhex } from "./dev";
 import type { Env } from "./env";
-import { json } from "./util";
+import { json, sha256 as sha256Text } from "./util";
 
 const eddsa = twistedEdwards({ ...ed25519.CURVE, hash: (m: Uint8Array | string) => blake2b(m, { dkLen: 64 }) });
 export const TARGETS = ["supervisor", "card", "app", "app-icc", "app-icc-public", "android", "nrf-light", "nrf-nova",
@@ -105,17 +108,55 @@ function update(r: ReleaseRow) {
   };
 }
 
+/** The target only the owner's own builds get, once OWNER_CHANNEL_KEY_SHA256 is set. */
+export const PRIVATE_TARGET = "app-icc";
+/** The header that carries the owner key. */
+export const OWNER_KEY_HEADER = "X-Nova-Owner-Key";
+/** Answers about the private target: for this caller only, never kept by a shared cache. */
+const PRIVATE = { "Cache-Control": "private, no-store", Vary: OWNER_KEY_HEADER };
+
+/** Whether the private target is locked (the secret is set). */
+function locked(env: Env): boolean {
+  return (env.OWNER_CHANNEL_KEY_SHA256 ?? "").trim() !== "";
+}
+
+/**
+ * Whether the request's X-Nova-Owner-Key hashes to OWNER_CHANNEL_KEY_SHA256 (constant-time compare). The secret may
+ * hold several hashes, separated by commas or spaces, so a new key can be added before the old one is removed.
+ */
+export async function ownerKeyOk(env: Env, req: Request): Promise<boolean> {
+  const wants = (env.OWNER_CHANNEL_KEY_SHA256 ?? "").toLowerCase().split(/[\s,]+/).filter((w) => w.length === 64);
+  const key = req.headers.get(OWNER_KEY_HEADER) ?? "";
+  if (wants.length === 0 || key.length < 32) return false;
+  const got = await sha256Text(key);
+  let ok = false;
+  for (const want of wants) {
+    let diff = 0;
+    for (let i = 0; i < 64; i++) diff |= got.charCodeAt(i) ^ want.charCodeAt(i);
+    ok = ok || diff === 0;
+  }
+  return ok;
+}
+
+/** null: serve as usual; otherwise whether this caller may have the private target (its answers are then private). */
+async function privateAccess(env: Env, req: Request, target: string): Promise<boolean | null> {
+  if (target !== PRIVATE_TARGET || !locked(env)) return null;
+  return ownerKeyOk(env, req);
+}
+
 /** GET /api/updates */
-export async function check(env: Env, url: URL): Promise<Response> {
+export async function check(env: Env, req: Request, url: URL): Promise<Response> {
   const target = url.searchParams.get("target") ?? "";
   const have = Number(url.searchParams.get("have") ?? "0");
   const beta = url.searchParams.get("channel") === "beta";
   if (!(TARGETS as readonly string[]).includes(target) || !Number.isFinite(have)) return json({ error: "target and have, please." }, 400);
+  const access = await privateAccess(env, req, target);
+  if (access === false) return json({ update: null }, 200, PRIVATE);
   const r = await env.DB.prepare(
     `SELECT * FROM releases WHERE target = ?1 AND retired = 0 AND (version > ?2 OR r2_key LIKE 'follow:%')
      AND (channel = 'stable' OR (?3 AND channel = 'beta')) ORDER BY (r2_key LIKE 'follow:%') DESC, version DESC LIMIT 1`,
   ).bind(target, have, beta ? 1 : 0).first<ReleaseRow>();
-  return json({ update: r ? update(r) : null }, 200, { "Cache-Control": "public, max-age=300" });
+  return json({ update: r ? update(r) : null }, 200, access ? PRIVATE : { "Cache-Control": "public, max-age=300" });
 }
 
 /**
@@ -152,16 +193,18 @@ export function novaManifest(r: ReleaseRow, channel: string, origin: string) {
 }
 
 /** GET /api/updates/manifest?target=app-icc|app-icc-public&channel=stable|beta: the newest Nova build. */
-export async function manifest(env: Env, url: URL): Promise<Response> {
+export async function manifest(env: Env, req: Request, url: URL): Promise<Response> {
   const target = url.searchParams.get("target") ?? "";
   const channel = url.searchParams.get("channel") === "beta" ? "beta" : "stable";
   if (!(target in NOVA_MANIFEST_TARGETS)) return json({ error: "target is app-icc or app-icc-public." }, 400);
+  const access = await privateAccess(env, req, target);
+  if (access === false) return json({ error: "No release yet." }, 404, PRIVATE);
   const r = await env.DB.prepare(
     `SELECT * FROM releases WHERE target = ?1 AND retired = 0 AND r2_key NOT LIKE 'follow:%'
      AND (channel = 'stable' OR (?2 AND channel = 'beta')) ORDER BY version DESC LIMIT 1`,
   ).bind(target, channel === "beta" ? 1 : 0).first<ReleaseRow>();
-  if (!r) return json({ error: "No release yet." }, 404);
-  return json(novaManifest(r, channel, url.origin), 200, { "Cache-Control": "public, max-age=300" });
+  if (!r) return json({ error: "No release yet." }, 404, access ? PRIVATE : {});
+  return json(novaManifest(r, channel, url.origin), 200, access ? PRIVATE : { "Cache-Control": "public, max-age=300" });
 }
 
 const APP_TARGETS = new Set(["app", "app-icc", "app-icc-public", ...COMPANION_TARGETS]);
@@ -188,27 +231,35 @@ function fileHeaders(r: { target: string; version: number; label: string }): Rec
 export async function file(env: Env, req: Request, id: number): Promise<Response> {
   const r = await env.DB.prepare("SELECT * FROM releases WHERE id = ?1").bind(id).first<ReleaseRow>();
   if (!r) return json({ error: "Not found." }, 404);
-  if (r.r2_key.startsWith(EXT)) return Response.redirect(r.r2_key.slice(EXT.length), 302);
-  if (r.r2_key.startsWith(FOLLOW)) return Response.redirect(r.r2_key.slice(FOLLOW.length), 302);
-  if (!env.RELEASES) return json({ error: "Not found." }, 404);
+  const access = await privateAccess(env, req, r.target);
+  // Exactly the answer for an id that doesn't exist (no-store, nothing else), so ids can't be told apart.
+  if (access === false) return json({ error: "Not found." }, 404);
+  const own = access ? PRIVATE : {};
+  const cache = access ? PRIVATE : { "Cache-Control": "public, max-age=31536000, immutable" };
+  for (const prefix of [EXT, FOLLOW]) {
+    if (!r.r2_key.startsWith(prefix)) continue;
+    const to = r.r2_key.slice(prefix.length);
+    // (an external link is public at its own address whatever the lock says: upload app-icc builds as files)
+    return access ? new Response(null, { status: 302, headers: { Location: to, ...PRIVATE } }) : Response.redirect(to, 302);
+  }
+  if (!env.RELEASES) return json({ error: "Not found." }, 404, own);
   const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get("Range") ?? "");
   if (m) {
     const start = Number(m[1]);
     const end = m[2] ? Math.min(Number(m[2]), r.size - 1) : r.size - 1;
-    if (start > end || start >= r.size) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${r.size}` } });
+    if (start > end || start >= r.size) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${r.size}`, ...own } });
     const obj = await env.RELEASES.get(r.r2_key, { range: { offset: start, length: end - start + 1 } });
-    if (!obj) return json({ error: "Not found." }, 404);
+    if (!obj) return json({ error: "Not found." }, 404, own);
     return new Response(obj.body, {
       status: 206,
       headers: { "Content-Range": `bytes ${start}-${end}/${r.size}`, "Content-Length": String(end - start + 1),
-        "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=31536000, immutable", ...fileHeaders(r) },
+        "Accept-Ranges": "bytes", ...cache, ...fileHeaders(r) },
     });
   }
   const obj = await env.RELEASES.get(r.r2_key);
-  if (!obj) return json({ error: "Not found." }, 404);
+  if (!obj) return json({ error: "Not found." }, 404, own);
   return new Response(obj.body, {
-    headers: { "Content-Length": String(r.size), "Accept-Ranges": "bytes",
-      "Cache-Control": "public, max-age=31536000, immutable", ...fileHeaders(r) },
+    headers: { "Content-Length": String(r.size), "Accept-Ranges": "bytes", ...cache, ...fileHeaders(r) },
   });
 }
 

@@ -235,6 +235,35 @@ server, and with the optional secret `ROUTING_KEY_HOST` only to that host.
    Worker has no key of its own. Each email is sent from `MAIL_FROM` (justice@oceanlive.org), and a
    copy is kept in that mailbox's Sent folder in webmail.
 
+## Secrets
+
+Set with `npx wrangler secret put <NAME>`; none are in `wrangler.jsonc` or in git.
+
+- `LEASE_KEY`: signs developer lease renewals and revocations (contents of lease.key).
+- `RELEASE_KEY_SHA256`: SHA-256 (hex) of the key a build machine uses to upload the ICC builds of the Nova app.
+- `OWNER_CHANNEL_KEY_SHA256`: SHA-256 (hex) of the owner key. While it is set, the `app-icc` update target
+  (the owner's own test builds) answers only requests whose `X-Nova-Owner-Key` header is that key: anyone else
+  gets no update and 404 for its manifest and files (the same 404 as an id that doesn't exist), and those answers
+  are never cached publicly. Unset, `app-icc` is served like every other target. Other targets (`app-icc-public`
+  included) are not affected. It may hold several hashes separated by commas, so a new key can be added, the
+  builds moved to it, and only then the old hash removed.
+
+  Things to know before turning it on:
+  - The key is inside every build that carries it, so such a build must never be served while the lock is off:
+    anyone who downloads it can read the key out. Turn the lock on first, then put the first build with the key on
+    the device by hand (adb or USB); from then on it updates itself through the locked target. If a build with
+    the key was ever served while the lock was off, treat the key as known: make a new one and replace the hash.
+  - Every build published to `app-icc` from then on must carry the key (the Nova repo's ICC publish script
+    refuses to build it without one). A build without it that gets installed can't update any more, and only a
+    manual install brings it back.
+  - Only requests to this Worker are checked. Upload `app-icc` builds as files, not as external links (a link is
+    public at its own address), and keep the `nova-releases` R2 bucket without public access (no r2.dev URL and
+    no custom domain), or its objects can be fetched around the lock.
+  - Anything that fetches `app-icc` for the device without the key (another app that relays updates offline, for
+    example) gets nothing: the owner's device then updates only over its own internet connection.
+- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`: pre-order payments.
+- `MAPS_ACCOUNTS`, `ROUTING_KEY`, `ROUTING_KEY_HOST`, `OPEN_METEO_KEY`: the map gateway (above).
+
 ## Privacy
 
 The page sets no cookies and loads nothing from other sites. What's kept is what people type in. To

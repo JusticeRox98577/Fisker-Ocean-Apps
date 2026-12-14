@@ -38,6 +38,11 @@ export interface Env extends MapsEnv {
   STRIPE_WEBHOOK_SECRET?: string;
   /** Secret: SHA-256 (hex) of the key a build machine uses to upload app-icc releases (index.ts releaseKeyOk). */
   RELEASE_KEY_SHA256?: string;
+  /**
+   * Secret: SHA-256 (hex) of the owner key that unlocks the app-icc update target (the owner's own test builds),
+   * sent by those builds as X-Nova-Owner-Key (releases.ts ownerKeyOk). Unset: app-icc is served to everyone.
+   */
+  OWNER_CHANNEL_KEY_SHA256?: string;
   /** Seconds the public counters are reused (0: never). */
   STATS_CACHE_SECONDS?: string;
 }

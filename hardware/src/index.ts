@@ -414,10 +414,10 @@ export default {
           return await box.status(env, url, now);
         case "/api/updates":
           if (req.method !== "GET" && req.method !== "HEAD") return wrongMethod("GET, HEAD");
-          return await releases.check(env, url);
+          return await releases.check(env, req, url);
         case "/api/updates/manifest":
           if (req.method !== "GET" && req.method !== "HEAD") return wrongMethod("GET, HEAD");
-          return await releases.manifest(env, url);
+          return await releases.manifest(env, req, url);
         case "/api/dev/checkin": {
           // From the Nova app on a box with a developer certificate (no browser, no cookies).
           if (req.method !== "POST") return wrongMethod("POST");
