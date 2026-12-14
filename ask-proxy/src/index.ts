@@ -41,8 +41,9 @@ import { accountRoadmap, isAccountRoadmapPath, isPublicRoadmapPath, publicRoadma
 import { handleRewards, type RewardsEnv } from "./rewards";
 import { handleStt, type SttEnv } from "./stt";
 import { handleTts, type TtsEnv } from "./tts";
+import { handleProfile, type ProfilesEnv } from "./profiles";
 
-export interface Env extends RewardsEnv, ReportsEnv, AdminEnv, GithubEnv, CopilotEnv, SttEnv, TtsEnv, PlacesEnv {
+export interface Env extends RewardsEnv, ReportsEnv, AdminEnv, GithubEnv, CopilotEnv, SttEnv, TtsEnv, PlacesEnv, ProfilesEnv {
   ANTHROPIC_API_KEY: string;
   /** "false" turns the web search and web fetch tools off. Default on (for signed-in accounts only). */
   WEB_TOOLS?: string;
@@ -257,6 +258,8 @@ export default {
     if (url.pathname === "/copilot/stt") return handleStt(request, env, ctx);
     // Its natural voice (tts.ts): accounts only, off unless COPILOT_TTS and COPILOT are "true".
     if (url.pathname === "/copilot/tts") return handleTts(request, env, ctx);
+    // Nova's driver profiles saved to the account (profiles.ts): any signed-in account.
+    if (url.pathname === "/nova/profile") return handleProfile(request, env);
     // Smart place search for Nova's map (places.ts) is deliberately not here: only the map gateway reaches it, through
     // the `Places` entrypoint below, so its MAPS_ACCOUNTS list and caps can't be skipped.
     if (url.pathname !== "/ask") return json({ error: "not_found" }, 404);

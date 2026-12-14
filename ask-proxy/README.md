@@ -61,7 +61,7 @@ Apple says is verified links to an existing account with the same address.
 
 Deleting an account removes the account, its sign-in methods, every session (so all devices are
 signed out), its logged questions and their reports, its balance, ledger and badges, what it shared in the chat that
-wasn't approved, its app feedback, its roadmap votes, and any personal question limit.
+wasn't approved, its app feedback, its roadmap votes, its Nova driver profile, and any personal question limit.
 Only the hashed reference of a store reward it claimed is kept, so that purchase can't be claimed
 again. Car data is never on the
 server.
@@ -176,6 +176,44 @@ or when the server says no, Nova speaks with its offline voice instead.
   server's time and the status.
 * **On:** `COPILOT_TTS = "true"` in `wrangler.toml`. Tests mock Workers AI.
 
+## Nova's driver profiles
+
+A Nova profile remembers one driver's look and layout (theme, dock tabs and position, floating
+buttons, map day/night, units), places and routes (home, work, favourites, recents, route planner
+settings) and media choices (preferred source, pinned app). Voice and copilot settings are not in
+it; they stay with the car. A profile the driver links to an Ocean Live account (the same
+email-code sign-in as the copilot) is saved on the server, so it survives a reinstall and follows
+the driver to another Ocean with Nova. Unlinked profiles never leave the car.
+[`src/profiles.ts`](src/profiles.ts), table `nova_profiles`.
+
+* **Who:** any signed-in account (`Authorization: Bearer <session token>`); `COPILOT_ACCOUNTS`
+  does not apply. One profile per account: the profile is the driver's.
+* **Read:** `GET /nova/profile` gives `200 {version, updated, saved, data}` with `ETag: "<version>"`,
+  or `404 {"error":"no_profile"}`. With `If-None-Match: "<version>"` and no change since, `304`.
+* **Save:** `PUT /nova/profile`, `Content-Type: application/json`, body
+  `{"version": 3, "updated": "<ISO 8601>", "data": {"name", "look", "places", "routes", "media"}}`.
+  `version` is the server version the edit started from (0 for a new profile); an `If-Match: "3"`
+  header, when sent, wins over it. `updated` is when the driver last changed it (a time in the
+  future, or none, becomes the server's time; so does a section's own `_updated` time in the future,
+  which Nova uses to merge two cars' copies). The answer is `200 {version, updated, saved}` with
+  the new version (+1). When the server holds another version (another car saved in between),
+  `409 {"error":"conflict","profile":{...the server copy...}}`: Nova merges or picks and sends again
+  with that version. `profile` is null when the server has none: a profile Nova never saved sends
+  again with version 0, but one it had saved was removed from the account on another car, and Nova
+  then unlinks it on that car instead of putting it back (a 404 on read means the same). Saves are
+  atomic, so of two saves from the same version only one wins.
+* **Remove:** `DELETE /nova/profile` gives `200 {"deleted": true|false}` (the driver unlinked it).
+* **Checks:** `data` is a JSON object of at most 64 KB; `look`, `places`, `routes` and `media` must
+  be objects when present and `name` a string of at most 60 characters. Other top-level keys are kept
+  (so a newer Nova can add settings), at most 16 of them and 4 KB each. Keys at most 64 characters,
+  nesting at most 12 levels. Errors: `400 bad_request {reason}` (`json`, `body`, `version`,
+  `updated`, `data`, `section`, `name`, `key`, `depth`), `401 signin_required`, `405 method`,
+  `413 too_large`, `429 rate_limited {reason: "daily_limit"}`, `503 profiles_unavailable`.
+* **Limit:** `NOVA_PROFILE_DAILY_WRITES` saves and deletes per account per day (120), counted in
+  `copilot_counters`; refused writes count too. Reads are not limited.
+* **Privacy:** the profile's contents are never logged. Each request writes one log line with the
+  account ID, method, size, version and status. Deleting the account deletes its profile.
+
 ## Endpoints
 
 | Method and path | What it does |
@@ -185,6 +223,7 @@ or when the server says no, Nova speaks with its offline voice instead.
 | `POST /copilot` | Nova's voice copilot: one call to Claude per request, tools run on the car, signed conversation state. Signed-in accounts only; off unless `COPILOT = "true"` and the secret `COPILOT_STATE_KEY` is set |
 | `POST /copilot/stt` | Nova's speech-to-text: a 16 kHz mono PCM16 WAV (at most 30 s) in, `{text, ms}` out (Workers AI Whisper). Signed-in accounts only; off unless `COPILOT_STT = "true"` (and `COPILOT`) |
 | `POST /copilot/tts` | Nova's natural voice: `{text, voice?}` (at most 600 characters) in, an MP3 out (Workers AI Deepgram Aura 2; short replies cached 30 days). Signed-in accounts only; off unless `COPILOT_TTS = "true"` (and `COPILOT`) |
+| `GET`, `PUT`, `DELETE /nova/profile` | Nova's driver profile saved to the account: `{version, updated, data}` with optimistic versions (409 with the server copy when stale). Any signed-in account |
 | `GET /health` | `{"ok":true,"service":"api","time":...}`, no auth, never cached. Used by the status page |
 | `GET /auth/config` | Which sign-in methods are set up |
 | `POST /auth/email/start`, `POST /auth/email/verify` | Email a 6-digit code, then sign in with it |
@@ -201,6 +240,7 @@ or when the server says no, Nova speaks with its offline voice instead.
 * [`src/copilot.ts`](src/copilot.ts): `POST /copilot` (Nova's "Hey Nova" copilot): tools, system prompt, state, limits, log (`copilot_log`).
 * [`src/stt.ts`](src/stt.ts): `POST /copilot/stt` (Nova's speech-to-text): WAV check, limits, Workers AI Whisper.
 * [`src/tts.ts`](src/tts.ts): `POST /copilot/tts` (Nova's natural voice): limits, cache, Workers AI Aura 2.
+* [`src/profiles.ts`](src/profiles.ts): `/nova/profile` (Nova's driver profiles saved to the account): checks, versions, limit.
 * [`src/auth.ts`](src/auth.ts): sign-in, sessions (bearer and cookie) and the account endpoints.
 * [`src/email.ts`](src/email.ts): the sign-in code email.
 * [`src/reports.ts`](src/reports.ts): reporting an answer.

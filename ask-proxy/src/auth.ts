@@ -281,7 +281,7 @@ async function accountInfo(db: D1Database, a: Account) {
 
 /**
  * Removes the account, its sign-ins, sessions, pending email codes, logged questions and their reports, balance, ledger, badges,
- * pending and rejected knowledge suggestions, app feedback, roadmap votes and any hand-set question limit. Only the hashed references of store rewards it claimed stay (reward_claims),
+ * pending and rejected knowledge suggestions, app feedback, roadmap votes, Nova driver profile and any hand-set question limit. Only the hashed references of store rewards it claimed stay (reward_claims),
  * so the same store purchase can't be claimed again.
  */
 async function deleteAccount(env: AuthEnv, id: string) {
@@ -301,8 +301,10 @@ async function deleteAccount(env: AuthEnv, id: string) {
     db.prepare("DELETE FROM copilot_log WHERE account_id = ?").bind(id),
     // Its copilot counters (copilot.ts copilotCounterKeys: questions, rounds and cost per day; stt.ts sttCounterKeys:
     // speech-to-text requests per day; tts.ts ttsCounterKeys: speech requests per day; places.ts placesCounterKeys:
-    // smart place searches per day).
-    db.prepare("DELETE FROM copilot_counters WHERE key LIKE ? OR key LIKE ? OR key LIKE ? OR key LIKE ? OR key LIKE ? OR key LIKE ?").bind(`q:a:${id}:%`, `r:a:${id}:%`, `m:a:${id}:%`, `s:a:${id}:%`, `t:a:${id}:%`, `p:a:${id}:%`),
+    // smart place searches per day; profiles.ts profileCounterKeys: Nova profile saves per day).
+    db.prepare("DELETE FROM copilot_counters WHERE key LIKE ? OR key LIKE ? OR key LIKE ? OR key LIKE ? OR key LIKE ? OR key LIKE ? OR key LIKE ?").bind(`q:a:${id}:%`, `r:a:${id}:%`, `m:a:${id}:%`, `s:a:${id}:%`, `t:a:${id}:%`, `p:a:${id}:%`, `n:a:${id}:%`),
+    // Its Nova driver profile (profiles.ts).
+    db.prepare("DELETE FROM nova_profiles WHERE account_id = ?").bind(id),
     // Its pending and rejected knowledge suggestions and its app feedback; approved notes stay, unlinked (knowledge.ts).
     // Its roadmap votes, and the link from a roadmap item to its feedback (before the feedback goes).
     ...deleteAccountRoadmap(db, id),

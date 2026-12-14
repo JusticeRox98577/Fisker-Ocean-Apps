@@ -161,6 +161,9 @@ COPILOT_TTS_IP_DAILY = "2000"
 # Characters sent to the model per calendar month (UTC), across accounts (cache hits don't count). Then 503
 # tts_unavailable until the next month and Nova uses its offline voice.
 COPILOT_TTS_MONTHLY_CHARS = "300000"
+# Nova's driver profiles saved to the account (GET/PUT/DELETE /nova/profile, src/profiles.ts): saves and deletes per
+# account per day (UTC). Any signed-in account; the profile's contents are never logged.
+NOVA_PROFILE_DAILY_WRITES = "120"
 # Smart place search for Nova's map (POST /places/resolve, src/places.ts): for business-like searches the map gateway
 # (hardware, through its PLACES_API service binding to this Worker's `Places` entrypoint; not on the public routes)
 # asks Claude with web search for the actual businesses near the car (name + street address); the gateway geocodes
