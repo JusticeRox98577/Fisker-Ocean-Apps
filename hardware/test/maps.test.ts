@@ -18,11 +18,14 @@ import {
   rankPlaces,
   type Place,
   corridorTiles,
+  dcCandidate,
   decodePolyline,
   encodePolyline,
   keys,
   laneIndications,
   network,
+  ocmCharger,
+  ocmSocket,
   parseKw,
   routingHeaders,
   traceChunks,
@@ -876,6 +879,70 @@ describe("POST /api/maps/chargers-along", () => {
     const wide = await call("/api/maps/chargers-along", { body: { polyline: encodePolyline(line(50, 0, 9)), corridor_km: 25 } });
     expect(wide.status).toBe(413);
     expect(upstreamCalls()).toEqual([]);
+  });
+
+  it("dc_only drops AC-only stations but keeps ones with no power or sockets tagged", async () => {
+    const ac = line(58.1, 9.1, 9.3);
+    handlers["overpass-api.de"] = () => Response.json({ elements: [
+      el(21, 58.1, 9.12, { name: "Hotel AC", "socket:type2": "2", "socket:type2:output": "11 kW" }),
+      el(22, 58.1, 9.15, { name: "Electrify America" }),
+      el(23, 58.1, 9.18, { name: "Small DC", "socket:chademo": "1", "socket:chademo:output": "25 kW" }),
+      el(24, 58.1, 9.2, { name: "Big", "charging_station:output": "350 kW" }),
+    ] });
+    const r = await call("/api/maps/chargers-along", { body: { polyline: encodePolyline(ac), dc_only: true } });
+    expect(r.status).toBe(200);
+    expect(r.body.chargers.map((c: any) => c.name)).toEqual(["Electrify America", "Small DC", "Big"]);
+    expect(r.body.dc_only).toBe(true);
+    expect(r.body.sources).toEqual({ osm: "ok", ocm: "off" });
+    expect((await call("/api/maps/chargers-along", { body: { polyline: encodePolyline(ac), dc_only: "yes" } })).status).toBe(400);
+  });
+
+  it("merges Open Charge Map's sites when the server has a key, and answers with them when Overpass is down", async () => {
+    const wa = line(47.1, -120.9, -120.7);
+    const ocmSites = [
+      // the same site as OSM's untagged Electrify America (within 60 m): fills its power and sockets
+      { ID: 501, AddressInfo: { Title: "Walmart", Latitude: 47.1002, Longitude: -120.85 }, OperatorInfo: { Title: "Electrify America" },
+        Connections: [{ ConnectionType: { Title: "CCS (Type 1)" }, PowerKW: 350, Quantity: 4 }, { ConnectionType: { Title: "CHAdeMO" }, PowerKW: 50 }] },
+      { ID: 502, AddressInfo: { Title: "EVgo Cle Elum", Latitude: 47.1, Longitude: -120.75 }, OperatorInfo: { Title: "EVgo" },
+        Connections: [{ ConnectionType: { Title: "CCS (Type 1)" }, PowerKW: 100, Quantity: 2 }] },
+    ];
+    let ocmUrl: URL | null = null;
+    handlers["api.openchargemap.io"] = (url) => { ocmUrl = url; return Response.json(ocmSites); };
+    handlers["overpass-api.de"] = () => Response.json({ elements: [el(31, 47.1, -120.85, { name: "Electrify America" })] });
+    const r = await call("/api/maps/chargers-along", { body: { polyline: encodePolyline(wa), dc_only: true }, env: { OPEN_CHARGE_MAP_KEY: "server-key" } });
+    expect(r.status).toBe(200);
+    expect(r.body.chargers.map((c: any) => c.id)).toEqual(["node/31", "ocm/502"]);
+    expect(r.body.chargers[0]).toMatchObject({ kw: 350, plugs: [{ type: "type1_combo", count: 4, kw: 350 }, { type: "chademo", count: 1, kw: 50 }] });
+    expect(r.body.sources).toEqual({ osm: "ok", ocm: 2 });
+    expect(ocmUrl!.searchParams.get("levelid")).toBe("3");
+    expect(ocmUrl!.searchParams.get("key")).toBeNull();                                // the key goes in a header
+    expect(calls.find((c) => c.url.hostname === "api.openchargemap.io")!.headers.get("X-API-Key")).toBe("server-key");
+    expect(decodePolyline(ocmUrl!.searchParams.get("polyline")!, 5).length).toBeGreaterThan(1);
+
+    // every Overpass mirror down: OCM's sites alone, partial
+    const other = line(46.6, -118.5, -118.3);
+    handlers["api.openchargemap.io"] = () => Response.json([{ ID: 601, AddressInfo: { Title: "Ritzville", Latitude: 46.6, Longitude: -118.4 },
+      Connections: [{ ConnectionType: { Title: "CCS (Type 1)" }, PowerKW: 150 }] }]);
+    handlers["overpass-api.de"] = () => new Response("down", { status: 504 });
+    const down = await call("/api/maps/chargers-along", { body: { polyline: encodePolyline(other), dc_only: true }, env: { OPEN_CHARGE_MAP_KEY: "server-key" } });
+    expect(down.status).toBe(200);
+    expect(down.body.partial).toBe(true);
+    expect(down.body.sources).toEqual({ osm: "failed", ocm: 1 });
+    expect(down.body.chargers.map((c: any) => c.id)).toEqual(["ocm/601"]);
+  });
+
+  it("maps OCM connections to sockets and decides what dc_only keeps", () => {
+    expect(ocmSocket("CCS (Type 1)")).toBe("type1_combo");
+    expect(ocmSocket("CCS (Type 2)")).toBe("type2_combo");
+    expect(ocmSocket("NACS / Tesla Supercharger")).toBe("nacs");
+    expect(ocmSocket("J1772")).toBe("type1");
+    expect(ocmSocket("Europlug")).toBeNull();
+    expect(dcCandidate({ kw: null, plugs: [] })).toBe(true);
+    expect(dcCandidate({ kw: 11, plugs: [{ type: "type2", count: 2, kw: 11 }] })).toBe(false);
+    expect(dcCandidate({ kw: null, plugs: [{ type: "type1", count: 2, kw: null }] })).toBe(false);
+    expect(dcCandidate({ kw: 24, plugs: [{ type: "chademo", count: 1, kw: 24 }] })).toBe(true);
+    expect(dcCandidate({ kw: 150, plugs: [] })).toBe(true);
+    expect(ocmCharger({ ID: 1, AddressInfo: { Latitude: "x" } })).toBeNull();
   });
 
   it("refuses bad polylines and corridors", async () => {

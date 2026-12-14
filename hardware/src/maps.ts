@@ -12,7 +12,7 @@
  *   GET  /api/maps/geocode         ?q=&near=lat,lon&limit=1..5&lang=     place search: addresses through Nominatim,
  *                                  businesses through the smart search ("Place search" below)
  *   GET  /api/maps/reverse         ?lat=&lon=&lang=                      address of a point (Nominatim)
- *   POST /api/maps/chargers-along  { polyline (precision 6), corridor_km?:0.5..25 (5), min_kw? }   (Overpass)
+ *   POST /api/maps/chargers-along  { polyline (precision 6), corridor_km?:0.5..25 (5), min_kw?, dc_only? }   (Overpass, OCM)
  *   GET  /api/maps/weather         ?lat=&lon=&units=metric|imperial      now + next 12 hours (Open-Meteo)
  *   GET  /api/maps/tiles           the map style list, Ocean Live's own style first (public, no sign-in; "Tiles" below)
  *   GET  /api/maps/tiles/v1/{z}/{x}/{y}.mvt, /api/maps/tiles/v1.json, /api/maps/styles/oceanlive-dark.json
@@ -59,6 +59,12 @@
  *   Chargers  OVERPASS_URLS (comma list, tried in order on 429/5xx/timeout; OVERPASS_TIMEOUT_MS 20000). One query
  *             covers up to 16 tiles of 0.25 degrees, at most 48 tiles per request; results are cached per tile for a
  *             day. If time runs out or a query fails, the chargers found so far come back with partial: true.
+ *             dc_only: true keeps stations with 40 kW or more, a DC socket, or no power and no sockets tagged (US
+ *             DC networks are often mapped with a name only), before the MAX_CHARGERS cut. With the secret
+ *             OPEN_CHARGE_MAP_KEY, Open Charge Map's DC (level 3) sites along the same line are asked at the same time
+ *             (one polyline query, cached a day; OCM_URL) and merged: a site within 60 m of an OSM one fills its power
+ *             and sockets, the rest are added as "ocm/<id>". The answer's sources says what each gave. The car's own
+ *             OCM key is never sent here.
  *             Overpass asks apps for the general public to run their own server; plan one (or a charger dataset)
  *             before the fleet grows.
  *   Weather   OPEN_METEO_URL. The free tier is non-commercial only (10 000 calls/day); for commercial use set the
@@ -152,6 +158,9 @@ export interface MapsEnv {
   GEOCODE_URL?: string;
   /** Comma-separated Overpass interpreter URLs, tried in order. */
   OVERPASS_URLS?: string;
+  /** Secret: Ocean Live's own Open Charge Map key; with it chargers-along also asks OCM (sent only to OCM_URL). */
+  OPEN_CHARGE_MAP_KEY?: string;
+  OCM_URL?: string;
   OVERPASS_TIMEOUT_MS?: string;
   OPEN_METEO_URL?: string;
   /** Secret: Open-Meteo's commercial API key (sent as apikey, only to *.open-meteo.com). */
@@ -211,7 +220,10 @@ const DEFAULTS = {
   ACCOUNTS_URL: "https://api.oceanlive.org",
   ROUTING_URL: "https://valhalla1.openstreetmap.de",
   GEOCODE_URL: "https://nominatim.openstreetmap.org",
-  OVERPASS_URLS: "https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter",
+  OVERPASS_URLS:
+    "https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter," +
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter,https://overpass.kumi.systems/api/interpreter",
+  OCM_URL: "https://api.openchargemap.io",
   OPEN_METEO_URL: "https://api.open-meteo.com",
   OPEN_METEO_PAID_URL: "https://customer-api.open-meteo.com",
   TILES_URL: "https://tiles.openfreemap.org",
@@ -1965,6 +1977,106 @@ function nearestOnLine(p: LatLon, line: LatLon[], cum: number[], segs: number[])
   return best;
 }
 
+/** Socket types (OSM socket:<type>, and OCM's mapped to them) that are DC fast charging. */
+const DC_SOCKETS = new Set(["type2_combo", "type1_combo", "ccs", "chademo", "tesla_supercharger", "tesla_supercharger_ccs", "nacs", "j3400"]);
+
+/**
+ * dc_only: 40 kW or more, any DC socket, or neither power nor sockets tagged (a DC network's site mapped with a name
+ * only is kept; the car decides). A station with only AC sockets, or a known power under 40 kW and no DC socket, goes.
+ */
+export function dcCandidate(c: Pick<Charger, "kw" | "plugs">): boolean {
+  if (c.kw !== null && c.kw >= 40) return true;
+  if (c.plugs.some((p) => DC_SOCKETS.has(p.type))) return true;
+  return c.kw === null && c.plugs.length === 0;
+}
+
+/** Open Charge Map's connection title as an OSM socket type, or null for ones the car can't use or doesn't list. */
+export function ocmSocket(title: unknown): string | null {
+  const t = typeof title === "string" ? title.toLowerCase() : "";
+  if (t.includes("ccs") && t.includes("type 2")) return "type2_combo";
+  if (t.includes("ccs") || t.includes("combo")) return "type1_combo";
+  if (t.includes("chademo")) return "chademo";
+  if (t.includes("nacs") || t.includes("j3400") || t.includes("tesla")) return "nacs";
+  if (t.includes("type 2") || t.includes("mennekes")) return "type2";
+  if (t.includes("j1772") || t.includes("type 1")) return "type1";
+  return null;
+}
+
+/** An Open Charge Map /v3/poi site (compact=false) as a gateway charger ("ocm/<id>"), or null. */
+export function ocmCharger(p: any): Charger | null {
+  const a = p?.AddressInfo;
+  const lat = Number(a?.Latitude);
+  const lon = Number(a?.Longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(Number(p?.ID))) return null;
+  const byType = new Map<string, { type: string; count: number | null; kw: number | null }>();
+  for (const c of Array.isArray(p.Connections) ? p.Connections : []) {
+    const type = ocmSocket(c?.ConnectionType?.Title);
+    if (!type) continue;
+    const kw = Number(c?.PowerKW);
+    const q = Number(c?.Quantity);
+    const prev = byType.get(type);
+    const k = Number.isFinite(kw) && kw > 0 && kw < 2000 ? round(kw, 1) : null;
+    byType.set(type, {
+      type,
+      count: (prev?.count ?? 0) + (Number.isFinite(q) && q > 0 ? q : 1),
+      kw: prev?.kw != null && (k === null || prev.kw > k) ? prev.kw : k,
+    });
+  }
+  const plugs = [...byType.values()].sort((x, y) => (y.kw ?? 0) - (x.kw ?? 0) || x.type.localeCompare(y.type));
+  const kws = plugs.map((x) => x.kw).filter((x): x is number => x !== null);
+  const op = typeof p.OperatorInfo?.Title === "string" && !p.OperatorInfo.Title.startsWith("(Unknown") ? p.OperatorInfo.Title : null;
+  const points = Number(p.NumberOfPoints);
+  return {
+    id: `ocm/${Number(p.ID)}`,
+    name: typeof a.Title === "string" && a.Title ? a.Title : op,
+    operator: op,
+    network: null,
+    lat: round(lat, 6),
+    lon: round(lon, 6),
+    kw: kws.length ? Math.max(...kws) : null,
+    plugs,
+    capacity: Number.isFinite(points) && points > 0 ? points : null,
+    fee: null,
+    hours: null,
+  };
+}
+
+/**
+ * Open Charge Map's DC sites within [corridorKm] of the line, when OPEN_CHARGE_MAP_KEY is set: one polyline query
+ * (the line thinned to ~300 points, precision 5, as OCM reads it), cached a day. Never throws: state "off" (no key),
+ * "failed" or the number of sites.
+ */
+async function ocmAlong(env: Env, ctx: ExecutionContext, points: LatLon[], km: number, corridorKm: number, deadline: Deadline):
+    Promise<{ list: Charger[] | null; state: number | "off" | "failed" }> {
+  const key = env.OPEN_CHARGE_MAP_KEY?.trim();
+  if (!key) return { list: null, state: "off" };
+  try {
+    const line = sampleAlong(points, Math.max(1, km / 300));
+    const url = `${(env.OCM_URL?.trim() || DEFAULTS.OCM_URL).replace(/\/+$/, "")}/v3/poi?output=json&compact=false&verbose=false` +
+      `&maxresults=1000&levelid=3&distanceunit=KM&distance=${round(corridorKm, 1)}&polyline=${encodeURIComponent(encodePolyline(line, 5))}`;
+    const ttl = n(env.CHARGERS_CACHE_SECONDS, 24 * 3600);
+    const cacheKey = cacheUrl(env, `chargers/ocm/v1/${(await sha256(url)).slice(0, 40)}`);
+    const hit = ttl > 0 ? await caches.default.match(cacheKey) : undefined;
+    if (hit) {
+      const list = (await hit.json()) as Charger[];
+      return { list, state: list.length };
+    }
+    const res = await upstream(url, { headers: { "X-API-Key": key }, timeoutMs: Math.min(15_000, deadline.left() - 1000), deadline });
+    if (!res.ok) return { list: null, state: "failed" };
+    const data = (await res.json().catch(() => null)) as unknown;
+    if (!Array.isArray(data)) return { list: null, state: "failed" };
+    const list = data.map(ocmCharger).filter((c): c is Charger => c !== null);
+    if (ttl > 0) {
+      ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(list), {
+        headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` },
+      })).catch(() => {}));
+    }
+    return { list, state: list.length };
+  } catch {
+    return { list: null, state: "failed" };
+  }
+}
+
 async function chargersAlong(env: Env, ctx: ExecutionContext, body: Record<string, unknown>, deadline: Deadline) {
   if (typeof body.polyline !== "string" || body.polyline.length < 4 || body.polyline.length > 200_000) bad("Give the route as polyline (precision 6).");
   let points: LatLon[];
@@ -1978,6 +2090,8 @@ async function chargersAlong(env: Env, ctx: ExecutionContext, body: Record<strin
   if (!Number.isFinite(corridor) || corridor < 0.5 || corridor > 25) bad("corridor_km is 0.5 to 25.");
   const minKw = body.min_kw === undefined || body.min_kw === null ? null : Number(body.min_kw);
   if (minKw !== null && (!Number.isFinite(minKw) || minKw < 0 || minKw > 1000)) bad("min_kw is 0 to 1000.");
+  if (body.dc_only !== undefined && typeof body.dc_only !== "boolean") bad("dc_only is true or false.");
+  const dcOnly = body.dc_only === true;
 
   // Bound the work before any sampling: a crafted line zig-zagging across the globe would otherwise make millions of points.
   const tooLong = () => new HttpError(413, "That route is too long for one charger search. Ask for it in parts.", { code: "too_long" });
@@ -1987,6 +2101,8 @@ async function chargersAlong(env: Env, ctx: ExecutionContext, body: Record<strin
   const tiles = corridorTiles(points, corridor);
   if (tiles.length > MAX_CHARGER_TILES) throw tooLong();
 
+  // Open Charge Map (when configured) at the same time as Overpass
+  const ocmPromise = ocmAlong(env, ctx, points, cum[cum.length - 1], corridor, deadline);
   // Per tile from the cache; the rest in Overpass queries of up to 16 tiles, while time lasts.
   const ttl = n(env.CHARGERS_CACHE_SECONDS, 24 * 3600);
   const byTile = new Map<string, Charger[]>();
@@ -2024,7 +2140,26 @@ async function chargersAlong(env: Env, ctx: ExecutionContext, body: Record<strin
       }
     }
   }
-  if (partial && byTile.size === 0) throw failure;
+  const ocm = await ocmPromise;
+  const osmTiles = byTile.size;
+  // nothing from Overpass at all: OCM's sites alone are still an answer (partial), else the failure
+  if (partial && byTile.size === 0 && !ocm.list?.length) throw failure;
+  if (ocm.list?.length) {
+    const osmAll = [...byTile.values()].flat();
+    for (const o of ocm.list) {
+      const twin = osmAll.find((c) => haversineKm(c, o) * 1000 <= 60);
+      if (twin) {
+        // the same site: OSM kept, OCM fills what it lacks
+        if (twin.kw === null) twin.kw = o.kw;
+        if (!twin.plugs.length) twin.plugs = o.plugs;
+        if (!twin.operator) twin.operator = o.operator;
+        continue;
+      }
+      const id = tileId(tileOf(o.lat, o.lon));
+      if (!byTile.has(id)) byTile.set(id, []);
+      byTile.get(id)!.push(o);
+    }
+  }
 
   // Segments of the route by tile, so each charger is checked only against the road near it (the decoded points,
   // not a resampled chord, so winding roads measure true).
@@ -2043,6 +2178,7 @@ async function chargersAlong(env: Env, ctx: ExecutionContext, body: Record<strin
       if (seen.has(c.id)) continue;
       seen.add(c.id);
       if (minKw !== null && (c.kw === null || c.kw < minKw)) continue;
+      if (dcOnly && !dcCandidate(c)) continue;
       const segs = segsByTile.get(tileId(tileOf(c.lat, c.lon)));
       if (!segs) continue;
       const { off, along } = nearestOnLine(c, points, cum, segs);
@@ -2052,8 +2188,10 @@ async function chargersAlong(env: Env, ctx: ExecutionContext, body: Record<strin
   found.sort((a, b) => a.km_from_start - b.km_from_start);
   return {
     data: {
-      corridor_km: corridor, min_kw: minKw, count: found.length, truncated: found.length > MAX_CHARGERS, partial,
-      chargers: found.slice(0, MAX_CHARGERS), attribution: ATTRIBUTION,
+      corridor_km: corridor, min_kw: minKw, dc_only: dcOnly, count: found.length, truncated: found.length > MAX_CHARGERS, partial,
+      chargers: found.slice(0, MAX_CHARGERS),
+      sources: { osm: partial ? (osmTiles ? "partial" : "failed") : "ok", ocm: ocm.state },
+      attribution: ocm.list?.length ? `${ATTRIBUTION}; Open Charge Map (CC BY 4.0)` : ATTRIBUTION,
     },
     hit: missing.length === 0,
     ttl: partial ? 0 : Math.min(ttl, 3600),
