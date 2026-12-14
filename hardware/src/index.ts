@@ -22,7 +22,8 @@
  * The dev TX build on the owner's own test Light (devtx.ts): rides on /api/box/checkin; /api/admin/tx*.
  * Car probe reports from the Nova app (probe.ts): POST /api/box/probe; /api/admin/probe*.
  * The app library for the owner's head unit (apps.ts): GET /api/apps*; /api/admin/apps*.
- * Nova releases (releases.ts): GET /api/updates, /api/updates/manifest, /api/updates/file/<id>; /api/admin/releases*.
+ * Nova releases (releases.ts): GET /api/updates, /api/updates/manifest, /api/updates/file/<id>; /api/admin/releases*
+ *   (/api/admin/releases/devices: the devices that checked the private app-icc target with a device hash).
  * Developer access to Nova boxes (dev.ts): POST /api/dev/checkin from boxes, /api/admin/dev* for the owner.
  *
  * Pre-orders (preorders.ts): /api/preorder*, /api/reservation*; /api/admin/preorders*; /api/stripe/webhook
@@ -202,6 +203,7 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
     if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
     return releases.upload(env, req, now);
   }
+  if (path === "/api/admin/releases/devices") return req.method === "GET" ? releases.devices(env, now) : wrongMethod("GET");
   if (path === "/api/admin/releases/register" || path === "/api/admin/releases/retire") {
     if (req.method !== "POST") return wrongMethod("POST");
     if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
@@ -414,7 +416,7 @@ export default {
           return await box.status(env, url, now);
         case "/api/updates":
           if (req.method !== "GET" && req.method !== "HEAD") return wrongMethod("GET, HEAD");
-          return await releases.check(env, req, url);
+          return await releases.check(env, req, url, now);
         case "/api/updates/manifest":
           if (req.method !== "GET" && req.method !== "HEAD") return wrongMethod("GET, HEAD");
           return await releases.manifest(env, req, url);
@@ -495,9 +497,16 @@ export default {
   },
 
   async scheduled(_event: ScheduledController, env: Env): Promise<void> {
-    await cleanup(env.DB, Date.now());
-    await box.cleanup(env, Date.now());
-    await preorders.cleanup(env, Date.now());
-    await shop.cleanup(env, Date.now());
+    // Each cleanup on its own: one that fails (a missing table, say) doesn't stop the others.
+    const jobs: [string, () => Promise<void>][] = [
+      ["counters", () => cleanup(env.DB, Date.now())],
+      ["box", () => box.cleanup(env, Date.now())],
+      ["preorders", () => preorders.cleanup(env, Date.now())],
+      ["shop", () => shop.cleanup(env, Date.now())],
+      ["releases", () => releases.cleanup(env, Date.now())],
+    ];
+    for (const [name, job] of jobs) {
+      try { await job(); } catch (e) { console.error(`scheduled cleanup ${name} failed: ${e instanceof Error ? e.message : String(e)}`); }
+    }
   },
 };

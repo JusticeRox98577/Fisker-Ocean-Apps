@@ -261,6 +261,47 @@ Set with `npx wrangler secret put <NAME>`; none are in `wrangler.jsonc` or in gi
     no custom domain), or its objects can be fetched around the lock.
   - Anything that fetches `app-icc` for the device without the key (another app that relays updates offline, for
     example) gets nothing: the owner's device then updates only over its own internet connection.
+- `OWNER_DEVICE_IDS`: device hashes (64 hex digits each, separated by commas or spaces) that keep the `app-icc`
+  target. Newer `app-icc` builds send `X-Nova-Device`: a SHA-256 the app makes from its device id (the id itself is
+  never sent). Every `app-icc` check with that header is recorded (the hash, the version it has, whether the owner
+  key was right, first and last seen) and listed in `/admin` under Releases, which is the only place to find a
+  device's hash: there is nothing to compute by hand. At most 1000 devices are kept, and a device not seen for 90
+  days is deleted by the daily cleanup.
+
+  With it set:
+  - Lock off (`OWNER_CHANNEL_KEY_SHA256` unset): a check whose `X-Nova-Device` is not listed gets
+    `{ "update": null, "switch": { "manifest": … } }`, where `manifest` is the newest stable `app-icc-public` build
+    (1.0.0 or later), exactly as `/api/updates/manifest?target=app-icc-public` gives it, so the app can offer to
+    move to it. No `switch` is sent while there is no such build. Listed devices, and checks without the header
+    (older builds), are answered as before. Manifest and file downloads are unchanged.
+  - Lock on: `app-icc` (check, manifest and files) is served only to requests with the owner key **and** a listed
+    `X-Nova-Device`. A check with the owner key but a hash that isn't listed gets the `switch` answer above;
+    everything else gets what the lock already gave (no update, 404).
+
+  All `app-icc` answers are then private (`private, no-store`, `Vary: X-Nova-Owner-Key, X-Nova-Device`).
+  Unset, device hashes change nothing (they are still recorded and listed). Other targets are not affected.
+
+  Things to know before setting it:
+  - Find your own device's row by its device ID, not by time: other devices on the same build show the same version
+    and the owner key. The app shows the first 12 characters of its hash (the device ID) next to the update channel;
+    tap Check now there, then pick the row in `/admin` with that device ID and a matching last check. After setting
+    the secret, refresh `/admin`: your row must say Listed and nothing may be "not seen here".
+  - Set it only after your own device has checked in with a build that sends the header. With the lock on, a build
+    that doesn't send the header can't get `app-icc` updates once this is set, so your own device must already run
+    such a build.
+  - With the lock on, devices that still run a build without the header get nothing at all, so they never reach a
+    build that offers the switch. Leave the lock off for some weeks after setting this list (until no older builds
+    check in), so those devices first update to a build that sends the header.
+  - The hash is tied to the app's signing key, the device and its Android user: a factory reset, a new system image
+    that wipes user data, a new Android user, or a build signed with another key gives a new hash, and the device
+    then gets the switch answer instead of updates (the app then says its updates are paused). After any of these,
+    open the app once, tap Check now, find the new device ID in `/admin` and add it (the list may hold several)
+    before removing the old one. `/admin` flags a listed device that hasn't checked in for 7 days.
+  - Recording: with the lock on, only checks with the owner key are recorded; one network can add at most 20 new
+    devices a day; listed devices are never dropped by the 1000-row cap or the 90-day cleanup.
+  - Deploy: migration `0018_icc_devices.sql` must be applied before this code runs (`npm run cf:deploy` applies
+    migrations first). Until it is, checks still work, but `/admin` can't list devices.
+  - Keep it a secret (`wrangler secret put`), never in `wrangler.jsonc` or in git.
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`: pre-order payments.
 - `MAPS_ACCOUNTS`, `ROUTING_KEY`, `ROUTING_KEY_HOST`, `OPEN_METEO_KEY`: the map gateway (above).
 

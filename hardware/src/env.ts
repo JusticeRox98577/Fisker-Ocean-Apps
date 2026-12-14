@@ -43,6 +43,12 @@ export interface Env extends MapsEnv {
    * sent by those builds as X-Nova-Owner-Key (releases.ts ownerKeyOk). Unset: app-icc is served to everyone.
    */
   OWNER_CHANNEL_KEY_SHA256?: string;
+  /**
+   * Secret: the device hashes (64 hex each, separated by commas or spaces) that keep the app-icc target. Newer app-icc
+   * builds send their hash as X-Nova-Device; one that isn't listed is offered the public build instead
+   * (releases.ts iccAccess). Unset: device hashes change nothing (they are still recorded for /admin).
+   */
+  OWNER_DEVICE_IDS?: string;
   /** Seconds the public counters are reused (0: never). */
   STATS_CACHE_SECONDS?: string;
 }

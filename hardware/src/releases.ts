@@ -13,6 +13,11 @@
  * app-icc is the owner's own test builds: once the secret OWNER_CHANNEL_KEY_SHA256 is set, check, manifest and file
  * answer for it only to requests whose X-Nova-Owner-Key header hashes to it (anyone else: no update, 404), and
  * those answers are never cached publicly. Without the secret, app-icc is served like every other target.
+ * Newer app-icc builds also send X-Nova-Device (a one-way hash of the device id). With the secret OWNER_DEVICE_IDS
+ * set (a list of those hashes), only the listed devices keep app-icc; a device that sends a hash not on the list gets
+ * { update: null, switch: { manifest } } from the check instead: the newest app-icc-public build, so the app can
+ * offer to move to it (iccAccess below has the rules). Each app-icc check with a device hash is recorded
+ * (icc_devices, recordDevice) and listed in /admin, so the owner can find their own device's hash.
  * Admin:
  *   GET  /api/admin/releases
  *   POST /api/admin/releases?target=&version=&label=&channel=&notes=   body: the file (up to 90 MB)
@@ -25,6 +30,7 @@
  *        download only when it is signed with the certificate whose SHA-256 is [signer] and newer than the one installed.
  *        Offered whatever version the box has ({ update: { follow: true, url, signer, … } }).
  *   POST /api/admin/releases/retire { id }
+ *   GET  /api/admin/releases/devices   the devices that checked app-icc with a device hash (icc_devices)
  *
  * Supervisor and card images must be owner-signed .nova files: checked here against OWNER_PUB before they
  * are offered (the boxes check them again). Developer-signed images are refused: developers install their
@@ -35,7 +41,7 @@ import { ed25519 } from "@noble/curves/ed25519";
 import { blake2b } from "@noble/hashes/blake2b";
 import { hex, unhex } from "./dev";
 import type { Env } from "./env";
-import { json, sha256 as sha256Text } from "./util";
+import { bump, json, sha256 as sha256Text } from "./util";
 
 const eddsa = twistedEdwards({ ...ed25519.CURVE, hash: (m: Uint8Array | string) => blake2b(m, { dkLen: 64 }) });
 export const TARGETS = ["supervisor", "card", "app", "app-icc", "app-icc-public", "android", "nrf-light", "nrf-nova",
@@ -112,12 +118,32 @@ function update(r: ReleaseRow) {
 export const PRIVATE_TARGET = "app-icc";
 /** The header that carries the owner key. */
 export const OWNER_KEY_HEADER = "X-Nova-Owner-Key";
+/** The header that carries the device hash (64 hex digits: SHA-256 of a prefix and the device id, made on the device). */
+export const DEVICE_HEADER = "X-Nova-Device";
 /** Answers about the private target: for this caller only, never kept by a shared cache. */
-const PRIVATE = { "Cache-Control": "private, no-store", Vary: OWNER_KEY_HEADER };
+const PRIVATE = { "Cache-Control": "private, no-store", Vary: `${OWNER_KEY_HEADER}, ${DEVICE_HEADER}` };
+/** The public target a device that isn't listed is offered instead (switch). */
+const SWITCH_TARGET = "app-icc-public";
+/** The lowest versionCode a switch may point at (1.0.0). */
+const SWITCH_MIN_VERSION = 10000000;
+/** Rows kept in icc_devices, and for how long a device not seen is kept. */
+export const DEVICE_ROWS = 1000;
+const DEVICE_DAYS = 90;
 
 /** Whether the private target is locked (the secret is set). */
 function locked(env: Env): boolean {
   return (env.OWNER_CHANNEL_KEY_SHA256 ?? "").trim() !== "";
+}
+
+/** Pure: the well-formed SHA-256 hashes (lowercase hex) in a secret, separated by commas or spaces. */
+export function hashList(value: string | undefined): string[] {
+  return (value ?? "").toLowerCase().split(/[\s,]+/).filter((w) => /^[0-9a-f]{64}$/.test(w));
+}
+
+/** Pure: the request's device hash (lowercase), or null when it has none or a malformed one. */
+export function deviceOf(req: Request): string | null {
+  const d = (req.headers.get(DEVICE_HEADER) ?? "").trim().toLowerCase();
+  return /^[0-9a-f]{64}$/.test(d) ? d : null;
 }
 
 /**
@@ -138,25 +164,141 @@ export async function ownerKeyOk(env: Env, req: Request): Promise<boolean> {
   return ok;
 }
 
-/** null: serve as usual; otherwise whether this caller may have the private target (its answers are then private). */
-async function privateAccess(env: Env, req: Request, target: string): Promise<boolean | null> {
-  if (target !== PRIVATE_TARGET || !locked(env)) return null;
-  return ownerKeyOk(env, req);
+/** What one app-icc request may have. */
+export interface IccAccess {
+  /** check, manifest and file answer as usual (otherwise: no update, 404). */
+  serve: boolean;
+  /** the check answers { update: null, switch } instead. */
+  offerSwitch: boolean;
+  /** answers are private, no-store, and vary on both headers. */
+  private: boolean;
+}
+
+/**
+ * Pure: the rules for the private target.
+ * - Lock off (no OWNER_CHANNEL_KEY_SHA256): everything is served as before. With OWNER_DEVICE_IDS set, a request
+ *   whose device hash isn't listed is offered the switch by the check (files and manifest stay as before); a request
+ *   without a device hash (older builds) is answered as before.
+ * - Lock on: served only with the owner key and, when OWNER_DEVICE_IDS is set, a listed device hash. With the key but
+ *   a device hash that isn't listed, the check offers the switch. Everything else: no update, 404. That includes the
+ *   key without a device hash (builds that don't send one yet): they are not served, so they can't climb to a build
+ *   that would get the switch. Keep the lock off until those have updated (README, OWNER_DEVICE_IDS).
+ */
+export function iccAccess(o: { locked: boolean; keyOk: boolean; owners: string[]; device: string | null }): IccAccess {
+  const listed = o.device !== null && o.owners.includes(o.device);
+  if (!o.locked) {
+    const offerSwitch = o.owners.length > 0 && o.device !== null && !listed;
+    return { serve: true, offerSwitch, private: o.owners.length > 0 };
+  }
+  const serve = o.keyOk && (o.owners.length === 0 || listed);
+  return { serve, offerSwitch: !serve && o.keyOk && o.device !== null, private: true };
+}
+
+/** null: serve as usual (not the private target); otherwise what this caller may have. */
+async function privateAccess(env: Env, req: Request, target: string): Promise<(IccAccess & { keyOk: boolean }) | null> {
+  if (target !== PRIVATE_TARGET) return null;
+  const keyOk = await ownerKeyOk(env, req);
+  const a = iccAccess({ locked: locked(env), keyOk, owners: hashList(env.OWNER_DEVICE_IDS), device: deviceOf(req) });
+  return { ...a, keyOk };
+}
+
+/** The newest stable public build, as /api/updates/manifest gives it, if it is one a switch may point at. */
+async function switchManifest(env: Env, origin: string) {
+  const r = await env.DB.prepare(
+    `SELECT * FROM releases WHERE target = ?1 AND retired = 0 AND r2_key NOT LIKE 'follow:%' AND r2_key NOT LIKE 'ext:%'
+     AND channel = 'stable' ORDER BY version DESC LIMIT 1`,
+  ).bind(SWITCH_TARGET).first<ReleaseRow>();
+  return r && r.version >= SWITCH_MIN_VERSION ? novaManifest(r, "stable", origin) : null;
+}
+
+/** New devices one network may add to icc_devices per day; beyond that its new hashes aren't recorded. */
+export const DEVICE_NEW_PER_NETWORK_DAY = 20;
+/** A listed device not seen for this long is flagged in /admin (its hash may have changed: reset, new user). */
+export const DEVICE_QUIET_MS = 7 * 86400000;
+
+/**
+ * Keeps a device's last app-icc check (never the device id itself: the hash the device sent). A known device costs one
+ * write. A new one is counted per network first ([ip]; DEVICE_NEW_PER_NETWORK_DAY), so one network can't flood the
+ * table, and the table is trimmed after it.
+ */
+export async function recordDevice(env: Env, device: string, version: number, keyOk: boolean, now: number, ip: string | null = null): Promise<void> {
+  const v = Number.isSafeInteger(version) && version >= 0 ? version : 0;
+  const known = await env.DB.prepare(
+    "UPDATE icc_devices SET version = ?2, key_ok = ?3, checks = checks + 1, last_seen = ?4 WHERE device = ?1",
+  ).bind(device, v, keyOk ? 1 : 0, now).run();
+  if ((known.meta?.changes ?? 0) > 0) return;
+  if (ip && (await bump(env.DB, `iccdev:${await sha256Text(`hardware:${ip}`)}`, 86400000, now)) > DEVICE_NEW_PER_NETWORK_DAY) return;
+  await env.DB.prepare(
+    `INSERT INTO icc_devices (device, version, key_ok, checks, first_seen, last_seen) VALUES (?1, ?2, ?3, 1, ?4, ?4)
+     ON CONFLICT(device) DO UPDATE SET version = excluded.version, key_ok = excluded.key_ok, checks = checks + 1,
+     last_seen = excluded.last_seen`,
+  ).bind(device, v, keyOk ? 1 : 0, now).run();
+  await trimDevices(env);
+}
+
+/**
+ * At most DEVICE_ROWS rows. Devices listed in OWNER_DEVICE_IDS are never trimmed; then devices with the owner key are
+ * kept first, then the most recently seen.
+ */
+async function trimDevices(env: Env): Promise<void> {
+  await env.DB.prepare(
+    `DELETE FROM icc_devices WHERE device IN
+     (SELECT device FROM icc_devices ORDER BY (device IN (SELECT value FROM json_each(?2))) DESC, key_ok DESC, last_seen DESC
+      LIMIT -1 OFFSET ?1)
+     AND device NOT IN (SELECT value FROM json_each(?2))`,
+  ).bind(DEVICE_ROWS, JSON.stringify(hashList(env.OWNER_DEVICE_IDS))).run();
+}
+
+/** Daily: forgets devices not seen for 90 days (except listed ones, which /admin flags instead). */
+export async function cleanup(env: Env, now: number): Promise<void> {
+  await env.DB.prepare("DELETE FROM icc_devices WHERE last_seen < ?1 AND device NOT IN (SELECT value FROM json_each(?2))")
+    .bind(now - DEVICE_DAYS * 86400000, JSON.stringify(hashList(env.OWNER_DEVICE_IDS))).run();
+  await trimDevices(env);
+}
+
+/** GET /api/admin/releases/devices */
+export async function devices(env: Env, now = Date.now()): Promise<Response> {
+  const owners = hashList(env.OWNER_DEVICE_IDS);
+  const { results } = await env.DB.prepare(
+    "SELECT device, version, key_ok, checks, first_seen, last_seen FROM icc_devices ORDER BY last_seen DESC LIMIT ?1",
+  ).bind(DEVICE_ROWS).all<{ device: string; last_seen: number }>();
+  const seen = new Map(results.map((r) => [r.device, r.last_seen]));
+  const quiet = (d: string) => owners.includes(d) && now - (seen.get(d) ?? now) > DEVICE_QUIET_MS;
+  return json({
+    devices: results.map((r) => ({ ...r, id: r.device.slice(0, 12), owner: owners.includes(r.device), quiet: quiet(r.device) })),
+    locked: locked(env),
+    owners: owners.length,
+    ownersNotSeen: owners.filter((o) => !seen.has(o)).length,
+    ownersQuiet: owners.filter(quiet).length,
+    quietDays: DEVICE_QUIET_MS / 86400000,
+  });
 }
 
 /** GET /api/updates */
-export async function check(env: Env, req: Request, url: URL): Promise<Response> {
+export async function check(env: Env, req: Request, url: URL, now = Date.now()): Promise<Response> {
   const target = url.searchParams.get("target") ?? "";
   const have = Number(url.searchParams.get("have") ?? "0");
   const beta = url.searchParams.get("channel") === "beta";
   if (!(TARGETS as readonly string[]).includes(target) || !Number.isFinite(have)) return json({ error: "target and have, please." }, 400);
   const access = await privateAccess(env, req, target);
-  if (access === false) return json({ update: null }, 200, PRIVATE);
+  if (access) {
+    const device = deviceOf(req);
+    // With the lock on, only checks with the owner key are recorded (anyone could send a hash).
+    if (device && (!locked(env) || access.keyOk)) {
+      // a failure here must not cost the device its update
+      try { await recordDevice(env, device, have, access.keyOk, now, req.headers.get("CF-Connecting-IP")); } catch { /* not recorded */ }
+    }
+    if (access.offerSwitch) {
+      const m = await switchManifest(env, url.origin);
+      return json(m ? { update: null, switch: { manifest: m } } : { update: null }, 200, PRIVATE);
+    }
+    if (!access.serve) return json({ update: null }, 200, PRIVATE);
+  }
   const r = await env.DB.prepare(
     `SELECT * FROM releases WHERE target = ?1 AND retired = 0 AND (version > ?2 OR r2_key LIKE 'follow:%')
      AND (channel = 'stable' OR (?3 AND channel = 'beta')) ORDER BY (r2_key LIKE 'follow:%') DESC, version DESC LIMIT 1`,
   ).bind(target, have, beta ? 1 : 0).first<ReleaseRow>();
-  return json({ update: r ? update(r) : null }, 200, access ? PRIVATE : { "Cache-Control": "public, max-age=300" });
+  return json({ update: r ? update(r) : null }, 200, access?.private ? PRIVATE : { "Cache-Control": "public, max-age=300" });
 }
 
 /**
@@ -198,13 +340,13 @@ export async function manifest(env: Env, req: Request, url: URL): Promise<Respon
   const channel = url.searchParams.get("channel") === "beta" ? "beta" : "stable";
   if (!(target in NOVA_MANIFEST_TARGETS)) return json({ error: "target is app-icc or app-icc-public." }, 400);
   const access = await privateAccess(env, req, target);
-  if (access === false) return json({ error: "No release yet." }, 404, PRIVATE);
+  if (access && !access.serve) return json({ error: "No release yet." }, 404, PRIVATE);
   const r = await env.DB.prepare(
     `SELECT * FROM releases WHERE target = ?1 AND retired = 0 AND r2_key NOT LIKE 'follow:%'
      AND (channel = 'stable' OR (?2 AND channel = 'beta')) ORDER BY version DESC LIMIT 1`,
   ).bind(target, channel === "beta" ? 1 : 0).first<ReleaseRow>();
-  if (!r) return json({ error: "No release yet." }, 404, access ? PRIVATE : {});
-  return json(novaManifest(r, channel, url.origin), 200, access ? PRIVATE : { "Cache-Control": "public, max-age=300" });
+  if (!r) return json({ error: "No release yet." }, 404, access?.private ? PRIVATE : {});
+  return json(novaManifest(r, channel, url.origin), 200, access?.private ? PRIVATE : { "Cache-Control": "public, max-age=300" });
 }
 
 const APP_TARGETS = new Set(["app", "app-icc", "app-icc-public", ...COMPANION_TARGETS]);
@@ -231,9 +373,10 @@ function fileHeaders(r: { target: string; version: number; label: string }): Rec
 export async function file(env: Env, req: Request, id: number): Promise<Response> {
   const r = await env.DB.prepare("SELECT * FROM releases WHERE id = ?1").bind(id).first<ReleaseRow>();
   if (!r) return json({ error: "Not found." }, 404);
-  const access = await privateAccess(env, req, r.target);
+  const a = await privateAccess(env, req, r.target);
   // Exactly the answer for an id that doesn't exist (no-store, nothing else), so ids can't be told apart.
-  if (access === false) return json({ error: "Not found." }, 404);
+  if (a && !a.serve) return json({ error: "Not found." }, 404);
+  const access = !!a?.private;
   const own = access ? PRIVATE : {};
   const cache = access ? PRIVATE : { "Cache-Control": "public, max-age=31536000, immutable" };
   for (const prefix of [EXT, FOLLOW]) {

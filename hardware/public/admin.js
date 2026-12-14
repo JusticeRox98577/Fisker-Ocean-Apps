@@ -1300,6 +1300,44 @@ async function loadReleases() {
   }) : [el("li", "muted", out.storage ? "No releases yet." : "The RELEASES R2 bucket isn't set up yet.")]));
 }
 
+// Devices that checked app-icc with a device hash (releases.ts icc_devices), so the owner can find their own.
+async function loadIccDevices() {
+  const out = await call("/api/admin/releases/devices");
+  if (out.signedOut) return;
+  if (out.error) return say($("dash-status"), out.error, "error");
+  $("icc-dev-n").textContent = String(out.devices.length);
+  const state = out.owners
+    ? `OWNER_DEVICE_IDS lists ${out.owners} device${out.owners === 1 ? "" : "s"}${out.ownersNotSeen ? ` (${out.ownersNotSeen} not seen here)` : ""}: other devices are offered the public build.`
+    : "OWNER_DEVICE_IDS isn't set: device hashes change nothing yet.";
+  const quiet = out.ownersQuiet
+    ? ` Warning: ${out.ownersQuiet} listed device${out.ownersQuiet === 1 ? " hasn't" : "s haven't"} checked in for over ${out.quietDays} days. If that is your car, its hash may have changed (reset, new system image, new user): open Nova on it, tap Check now, find its new row by the device ID Nova shows, and add it.`
+    : "";
+  const lock = out.locked ? "The owner key lock is on." : "The owner key lock is off.";
+  $("icc-devices").replaceChildren(el("li", out.ownersQuiet ? "small" : "muted small", `${state} ${lock}${quiet}`), ...(out.devices.length ? out.devices.map((d) => {
+    const li = el("li", "person panel");
+    const head = el("div", "person-head");
+    const who = el("div");
+    const code = el("code", "small", d.device);
+    code.style.wordBreak = "break-all";
+    who.append(el("h3", "", `Device ID ${d.id} · version ${d.version}`), code,
+      el("span", "small muted", ` · first seen ${when(d.first_seen)} · last seen ${when(d.last_seen)} · ${d.checks} check${d.checks === 1 ? "" : "s"}`));
+    head.append(who, el("span", `pill is-${d.owner && !d.quiet ? "accepted" : "declined"}`,
+      d.owner ? (d.quiet ? "Listed, not seen lately" : "Listed") : d.key_ok ? "Owner key" : "Not listed"));
+    li.append(head);
+    const actions = el("div", "actions");
+    const b = el("button", "btn btn-small btn-ghost", "Copy hash");
+    b.type = "button";
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(d.device); say($("dash-status"), "Hash copied.", "ok"); }
+      catch { say($("dash-status"), "Couldn't copy: select the hash and copy it by hand.", "error"); }
+    });
+    actions.append(b);
+    li.append(actions);
+    return li;
+  }) : [el("li", "muted", "No device has sent a hash yet.")]));
+}
+$("icc-dev-refresh").addEventListener("click", loadIccDevices);
+
 // the two nRF9151 lines: quick picks for the target menu
 for (const [id, target] of [["rel-nrf-light", "nrf-light"], ["rel-nrf-nova", "nrf-nova"]]) {
   $(id).addEventListener("click", () => {
@@ -1545,6 +1583,7 @@ async function load() {
   loadDev();
   loadInbox();
   loadReleases();
+  loadIccDevices();
   loadBoxes();
   loadResearch();
   loadTx();
