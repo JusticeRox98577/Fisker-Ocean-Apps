@@ -7,7 +7,8 @@ It shows whether each part of Ocean Live is working:
 | Service | What is checked |
 |---|---|
 | Website | oceanlive.org answers |
-| App server | the server behind Ask, sign-in and accounts says it is healthy |
+| App server | the server behind Ask, sign-in, accounts and Driftwood driver profiles says it is healthy |
+| Driftwood updates and maps | hardware.oceanlive.org (Driftwood updates, maps and pre-orders) says it is healthy (`/api/health`) |
 | Email | the mail service says it is healthy |
 
 Every 5 minutes a Cloudflare Worker checks each service once (and once more straight away if the

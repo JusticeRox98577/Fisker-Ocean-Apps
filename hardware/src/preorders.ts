@@ -91,7 +91,7 @@ export const PRODUCTS: Record<string, Product> = {
     price: 0,
     deposit: 10000,
     goal: 10,
-    blurb: "everything in one box: Android on the center screen and the driver display, live data, its own LTE, and remote lock and climate, with 3 years of hardware and support",
+    blurb: "everything in one box: Driftwood on the center screen and the driver display, live data, its own LTE, and remote lock and climate once tested, with 3 years of hardware and support",
   },
   flare: {
     name: "Driftwood Flare",

@@ -112,10 +112,14 @@ describe("the parts catalog", () => {
   it("lists the parts, all out of stock until stock is set, the kit never orderable", async () => {
     const r = (await call("/api/shop")).body;
     expect(r).toMatchObject({ open: true, shipping: 700, freeFrom: 7500 });
-    expect(r.items.map((i: any) => i.sku)).toEqual(["hsd-z-05", "hsd-coupler", "lead-power", "lead-can", "lead-wake", "fuse-5a-5", "install-kit"]);
+    expect(r.items.map((i: any) => i.sku)).toEqual(["hsd-z-05", "hsd-coupler", "lead-power", "lead-can", "lead-wake", "fuse-5a-5", "install-kit", "shell-key"]);
     expect(r.items.every((i: any) => !i.inStock)).toBe(true);
     const kit = r.items.find((i: any) => i.sku === "install-kit");
     expect(kit).toMatchObject({ price: 9900, orderable: false, note: "Coming soon: after it's been tested in a car" });
+    // the Shell key is shown without a price and with the do-it-yourself guide, and can't be bought
+    const shell = r.items.find((i: any) => i.sku === "shell-key");
+    expect(shell).toMatchObject({ price: null, orderable: false, note: "Price coming soon" });
+    expect(shell.guide.href).toBe("https://oceanlive.org/driftwood-shell");
 
     await setStock("hsd-z-05", 3);
     await setStock("lead-can", 50);
@@ -139,6 +143,8 @@ describe("the parts catalog", () => {
     await bad("nope", 400, "empty");
     await bad([{ sku: "nope", qty: 1 }], 400, "isn't sold here");
     await bad([{ sku: "install-kit", qty: 1 }], 400, "can't be ordered yet");
+    await setStock("shell-key", 5);
+    await bad([{ sku: "shell-key", qty: 1 }], 400, "can't be ordered yet");
     await bad([{ sku: "hsd-z-05", qty: 0 }], 400, "Choose how many");
     await bad([{ sku: "hsd-z-05", qty: 1.5 }], 400, "Choose how many");
     await bad([{ sku: "hsd-z-05", qty: 5 }], 400, "up to 4");

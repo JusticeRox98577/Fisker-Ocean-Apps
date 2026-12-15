@@ -28,6 +28,7 @@ const allUp = () =>
     [env.SITE_URL]: () => new Response("<html></html>", { status: 200 }),
     [env.API_URL]: healthy,
     [env.MAIL_URL]: healthy,
+    [env.HARDWARE_URL]: healthy,
   });
 
 async function getStatus(): Promise<StatusAnswer> {
@@ -86,7 +87,7 @@ describe("runs and the status answer", () => {
     const s = await getStatus();
     expect(s.overall).toBe("unknown");
     expect(s.checkedAt).toBeNull();
-    expect(s.services.map((x) => x.id)).toEqual(["site", "api", "mail"]);
+    expect(s.services.map((x) => x.id)).toEqual(["site", "api", "hardware", "mail"]);
     for (const x of s.services) {
       expect(x.last24h).toHaveLength(24);
       expect(x.last90d).toHaveLength(90);
@@ -97,7 +98,7 @@ describe("runs and the status answer", () => {
   it("shows everything up after a good run", async () => {
     const f = allUp();
     await run(env, Date.now(), f.fn);
-    expect(f.calls.sort()).toEqual([env.API_URL, env.MAIL_URL, env.SITE_URL].sort());
+    expect(f.calls.sort()).toEqual([env.API_URL, env.HARDWARE_URL, env.MAIL_URL, env.SITE_URL].sort());
     const s = await getStatus();
     expect(s.overall).toBe("up");
     expect(s.stale).toBe(false);
@@ -113,7 +114,7 @@ describe("runs and the status answer", () => {
   it("shows a partial outage and the reason", async () => {
     const now = Date.now();
     await run(env, now - 5 * 60_000, allUp().fn);
-    const f = fakeFetch({ [env.SITE_URL]: () => new Response("x"), [env.MAIL_URL]: healthy });
+    const f = fakeFetch({ [env.SITE_URL]: () => new Response("x"), [env.MAIL_URL]: healthy, [env.HARDWARE_URL]: healthy });
     await run(env, now, f.fn);
     const s = await getStatus();
     expect(s.overall).toBe("partial");

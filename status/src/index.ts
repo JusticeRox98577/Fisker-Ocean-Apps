@@ -1,6 +1,6 @@
 /**
  * Ocean Live Status (status.oceanlive.org).
- * - scheduled(): every 5 minutes, checks the website, the app server and mail, and saves the results.
+ * - scheduled(): every 5 minutes, checks the website, the app server, Driftwood updates and maps, and mail, and saves the results.
  * - fetch(): GET /api/status, the JSON the page reads; everything else is the static page in public/.
  * No cookies, no sign-in, nothing about visitors is stored.
  */

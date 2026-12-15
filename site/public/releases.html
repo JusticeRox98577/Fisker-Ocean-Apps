@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Releases · Ocean Live</title>
-<meta name="description" content="Every Ocean Live release, newest first: what changed in each version of the Fisker Ocean app. The latest is 3.4.0.">
+<meta name="description" content="Every Ocean Live release, newest first: what changed in each version of the Fisker Ocean app (the latest is 3.4.0), and the Driftwood launcher's releases.">
 <link rel="canonical" href="https://oceanlive.org/releases">
 <meta property="og:url" content="https://oceanlive.org/releases">
 <meta name="theme-color" content="#fbf4e6">
@@ -16,7 +16,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ocean Live">
 <meta property="og:title" content="Releases · Ocean Live">
-<meta property="og:description" content="Every Ocean Live release, newest first: what changed in each version of the Fisker Ocean app. The latest is 3.4.0.">
+<meta property="og:description" content="Every Ocean Live release, newest first: what changed in each version of the Fisker Ocean app (the latest is 3.4.0), and the Driftwood launcher's releases.">
 <meta property="og:image" content="https://oceanlive.org/icons/icon-512.png">
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
@@ -84,15 +84,17 @@
       <li><a href="#v3-3-0">3.3.0</a></li>
       <li><a href="#v3-2-0">3.2.0</a></li>
       <li><a href="#v3-1-0">3.1.0</a></li>
+      <li><a href="#driftwood">Driftwood</a></li>
     </ul>
 
     <h2 id="next">Coming next</h2>
     <p>Not released yet: what the changelog lists for the next version.</p>
     <ul class="release-notes">
-      <li>The app opens on a choice: OBD (the dashboard, battery, trips and fault codes through your adapter) or Nova. Back (Android) or Home (iPhone) returns to it</li>
-      <li>Nova: pair your phone with a SuperNova using the code on the car screen (you approve it in the car), then lock, unlock and run the climate from your phone, and see the car's last check-in and 12V. Your phone's key is made on the phone and never leaves it; every command is signed and checked by the car. Waiting for approval survives leaving the page or the app, and a code that runs out says so instead of waiting forever</li>
-      <li>Nova dashboard: once paired, the Nova page shows your car at a glance: online or not and when it last checked in, parked or driving, the 12V and its health, LTE signal, speed and gear, where it is (open it in Maps), big lock, unlock, climate and flash-the-lights buttons, and your recent commands with whether the car did them</li>
-      <li>Nova Light: pair your phone with the 12-letter code printed inside the box (no car screen needed); the dashboard then shows your Light's 12V, signal and data use</li>
+      <li>The apps now use the Driftwood look: Shell and white by day and deep sea at night (following the phone's setting), the Sora and Nunito Sans fonts, a beach header on the Live tab with its text on a panel, clearer status pills and chips, and bigger buttons. The app keeps its name and icon</li>
+      <li>The app opens on a choice: OBD (the dashboard, battery, trips and fault codes through your adapter) or Driftwood Harbor. Back (Android) or Home (iPhone) returns to it</li>
+      <li>Driftwood Harbor: pair your phone with a Driftwood Harbor using the code on the car screen (you approve it in the car). Then, once it is tested on Driftwood Harbor, lock, unlock and run the climate from your phone, and see the car's last check-in and 12V. Your phone's key is made on the phone and never leaves it; every command is signed and checked by the car. Waiting for approval survives leaving the page or the app, and a code that runs out says so instead of waiting forever</li>
+      <li>Driftwood Harbor dashboard: once paired, the Driftwood Harbor page shows your car at a glance: online or not and when it last checked in, parked or driving, the 12V and its health, LTE signal, speed and gear, where it is (open it in Maps), your recent commands with whether the car did them and, once they are tested on Driftwood Harbor, big lock, unlock, climate and flash-the-lights buttons</li>
+      <li>Driftwood Buoy: pair your phone with the 12-letter code printed inside the box (no car screen needed); the dashboard then shows your Buoy's 12V, signal and data use</li>
       <li>News by email: sign up at <a href="/news">oceanlive.org/news</a> (or in the downloads section of the home page) to get an email when there's a new release or an important fix. Nobody is added without confirming by email, and every email has a one-click unsubscribe that deletes your address</li>
       <li>Help on the website: <a href="/help">oceanlive.org/help</a> explains the adapter you need, getting connected, each tab, the 12V watch, car screens and watches, your account and what to do when something doesn't work</li>
       <li>Fault codes on the website: <a href="/codes">oceanlive.org/codes</a> explains how Ocean fault codes are built, lists the codes confirmed on real Ocean cars (search by code or word) and the modules the app scans, and says when clearing codes is safe. It is not a full code table</li>
@@ -159,6 +161,25 @@
       <li>Rebuilt app with the verified battery readings, trips and charging history, fault codes from 39 modules with plain-language descriptions, clearing codes and restarting modules, alerts, Android Auto, CarPlay, Android widget and optional ABRP live data</li>
     </ul>
     <p class="file-meta"><a href="/releases/3-1-0">Page for 3.1.0</a></p>
+
+    <h2 id="driftwood">Driftwood, the car-screen launcher</h2>
+    <p>Driftwood has its own version numbers. Turn-by-turn on the driver display is coming soon. <a href="/driftwood">Get Driftwood</a> · <a href="/driftwood-guide">The guide</a>.</p>
+    <h3 id="driftwood-2-0">Driftwood 2.0: The public release</h3>
+    <ul class="release-notes">
+      <li>Five spaces: <strong>Home</strong>, <strong>Drive</strong>, <strong>Media</strong>, <strong>Car</strong> and <strong>Apps</strong>, all usable while you drive. Chips at the top of each space pick a part of it, such as Navigate, Route and Charge in Drive</li>
+      <li>A new dock on the left with a label under each key and the cabin temperature pinned at the bottom; with the screen upright it becomes a bar along the bottom. Right-hand drive puts Home nearest the driver</li>
+      <li>The Driftwood look: light by day, deep sea at night, with the beach on Home. It's the new default, and the 13 other looks are still there</li>
+      <li>Driftwood's own navigation in Drive → Navigate: the next turn, the turns after it, your battery on arrival and your arrival time</li>
+      <li>Car data from <strong>Both (recommended)</strong>: the car's head unit and a Bluetooth OBD adapter at the same time</li>
+      <li>Test builds (0.1.x) move to the regular Driftwood by themselves: a card in Park, 3 taps, and your layout and favourites come along</li>
+      <li>Install on the centre screen with a Driftwood Shell key (<a href="/driftwood-shell">oceanlive.org/driftwood-shell</a>)</li>
+      <li>Video opens in Park only. The cabin temperature you set is saved; the car's own buttons set it until Driftwood Harbor</li>
+      <li>Report a problem privately at <a href="/driftwood/report">oceanlive.org/driftwood/report</a></li>
+    </ul>
+    <h3 id="driftwood-1-0-0">Driftwood 1.0.0: The first public release, then called Nova</h3>
+    <ul class="release-notes">
+      <li>Driftwood (then Nova) for the Ocean's centre screen, signed with Ocean Live's release key and updating itself</li>
+    </ul>
 
     <h2 id="get">Get it</h2>
     <ul>

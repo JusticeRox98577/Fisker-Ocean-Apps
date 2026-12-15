@@ -31,7 +31,7 @@ async function post(url, data) {
 // EDIT: how each product is installed, for the "What testing involves" list.
 const INSTALL = {
   light: "plugs into the spider port behind the dash trim and takes power from a fuse tap",
-  supernova: "goes behind the center console trim: it plugs into the spider port, takes power from a fuse tap, and goes inline with the center screen's video cable",
+  supernova: "goes behind the center console trim: the ICC connector board plugs in between the car's own connectors, with both video cards on it, so nothing is cut or spliced and unplugging it puts the car back to stock",
   flare: "goes behind the center console trim, inline with the center screen's video cable, and works with a Driftwood Buoy at the spider port",
   quasar: "goes behind the center console trim, inline with the center screen's video cable, and works with a Driftwood Buoy at the spider port",
 };

@@ -46,8 +46,17 @@ function stockLine(item) {
 function card(item) {
   const li = el("li", `panel product shop-item${item.orderable && item.inStock ? "" : " is-unavailable"}`);
   li.append(el("h3", "", item.name), el("p", "price", ""), el("p", "", item.description));
-  li.querySelector(".price").append(el("b", "", money(item.price)));
-  li.append(el("p", `stock${item.orderable && item.inStock ? " is-in" : ""}`, stockLine(item)));
+  // A part without a price yet says so; its note isn't repeated below.
+  if (item.price === null) li.querySelector(".price").append(el("b", "", "Price coming soon"));
+  else li.querySelector(".price").append(el("b", "", money(item.price)));
+  if (item.guide && /^https:\/\//.test(item.guide.href)) {
+    const a = el("a", "", item.guide.text);
+    a.href = item.guide.href;
+    const p = el("p", "small");
+    p.append(a);
+    li.append(p);
+  }
+  if (item.price !== null || item.orderable) li.append(el("p", `stock${item.orderable && item.inStock ? " is-in" : ""}`, stockLine(item)));
   const max = most(item);
   if (!max) return li;
 

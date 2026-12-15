@@ -167,6 +167,9 @@ card on a Stripe Checkout page, shipped to US addresses only.
 
 * **Parts and prices** are in `CATALOG` in `src/shop.ts`; the page only sends part numbers and
   quantities. Shipping is a flat $7, free from $75 (`SHIPPING`, `FREE_FROM`). No sales tax is collected.
+* **The Driftwood Shell install key** (`shell-key`) is listed with `price: null`: the page shows "Price
+  coming soon" and a link to the do-it-yourself guide (oceanlive.org/driftwood-shell), and checkout refuses
+  it. To start selling it, set its price (US cents) and `orderable: true`, then set its stock in /admin.
 * **Stock** is set per part in /admin, Parts shop. Every part starts at 0, so nothing sells until you
   set it. Stock is taken when a payment arrives; if it ran short, the order is kept and the "New parts
   order" email says so.

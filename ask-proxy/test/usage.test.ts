@@ -194,9 +194,11 @@ describe("usage endpoints: who can see them", () => {
     // The tab's count is read as "3 open" (a visually hidden word, not aria-label on a span).
     expect(page).toMatch(/id="reports-badge"[^>]*>.*<span class="sr-only"> open<\/span><\/span><\/button>/);
     expect(js).not.toMatch(/badge\.setAttribute\("aria-label"/);
-    // The count's colours are a token pair (white on #ff8a7a failed contrast in dark mode).
+    // The count's colours are a token pair: white on the Driftwood red (6:1). The page is light only.
     expect(css).toMatch(/\.count \{ background: var\(--count-bg\); color: var\(--count-ink\);/);
-    expect(css).toMatch(/--count-ink: #04223a;/);
+    expect(css).toMatch(/--count-bg: #b0361b;/);
+    expect(css).toMatch(/--count-ink: #ffffff;/);
+    expect(css).not.toMatch(/prefers-color-scheme: dark/);
     // An ended session clears the questions, answers and readings from the page, like Sign out.
     expect(fnSource("signedOut")).toContain("clearData();");
     for (const id of ["recent", "reports", "cards", "ledger"]) expect(fnSource("clearData")).toContain(`"${id}"`);

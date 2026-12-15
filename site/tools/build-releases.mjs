@@ -46,16 +46,41 @@ const getIt = `<h2 id="get">Get it</h2>
 const oldNames = `
     <div class="callout"><p>Before December 2026, Driftwood was called Nova (SuperNova = Driftwood Harbor, Nova Light = Driftwood Buoy). Older entries use the old names.</p></div>`;
 
+// Driftwood, the launcher on the car's centre screen, has its own version numbers and is released from the
+// Oceanlive-nova repository, so its notes are written here rather than in CHANGELOG.md.
+const DRIFTWOOD = [
+  ["2.0", "The public release", [
+    "Five spaces: **Home**, **Drive**, **Media**, **Car** and **Apps**, all usable while you drive. Chips at the top of each space pick a part of it, such as Navigate, Route and Charge in Drive",
+    "A new dock on the left with a label under each key and the cabin temperature pinned at the bottom; with the screen upright it becomes a bar along the bottom. Right-hand drive puts Home nearest the driver",
+    "The Driftwood look: light by day, deep sea at night, with the beach on Home. It's the new default, and the 13 other looks are still there",
+    "Driftwood's own navigation in Drive → Navigate: the next turn, the turns after it, your battery on arrival and your arrival time",
+    "Car data from **Both (recommended)**: the car's head unit and a Bluetooth OBD adapter at the same time",
+    "Test builds (0.1.x) move to the regular Driftwood by themselves: a card in Park, 3 taps, and your layout and favourites come along",
+    "Install on the centre screen with a Driftwood Shell key (oceanlive.org/driftwood-shell)",
+    "Video opens in Park only. The cabin temperature you set is saved; the car's own buttons set it until Driftwood Harbor",
+    "Report a problem privately at oceanlive.org/driftwood/report",
+  ]],
+  ["1.0.0", "The first public release, then called Nova", [
+    "Driftwood (then Nova) for the Ocean's centre screen, signed with Ocean Live's release key and updating itself",
+  ]],
+];
+const driftwoodNotes = `
+    <h2 id="driftwood">Driftwood, the car-screen launcher</h2>
+    <p>Driftwood has its own version numbers. Turn-by-turn on the driver display is coming soon. <a href="/driftwood">Get Driftwood</a> · <a href="/driftwood-guide">The guide</a>.</p>
+${DRIFTWOOD.map(([v, what, bullets]) => `    <h3 id="driftwood-${slug(v)}">Driftwood ${v}: ${what}</h3>
+    ${list(bullets).replace(/\boceanlive\.org\/(driftwood-shell|driftwood\/report)\b/g, '<a href="/$1">oceanlive.org/$1</a>')}`).join("\n")}`;
+
 let count = 0;
 page({
   file: "releases.html",
   title: "Releases · Ocean Live",
-  description: `Every Ocean Live release, newest first: what changed in each version of the Fisker Ocean app. The latest is ${latest}.`,
+  description: `Every Ocean Live release, newest first: what changed in each version of the Fisker Ocean app (the latest is ${latest}), and the Driftwood launcher's releases.`,
   canonical: "https://oceanlive.org/releases",
   body: docPage(docHero("Releases", "What's new in Ocean Live", `Every version, newest first. The latest is ${latest}.`), `
     ${crumbs([["/", "Home"], [null, "Releases"]])}${oldNames}
     <ul class="toc" aria-label="Versions">
 ${upcoming && upcoming.bullets.length ? `      <li><a href="#next">Coming next</a></li>\n` : ""}${releases.map((r) => `      <li><a href="#v${slug(r.title)}">${r.title}</a></li>`).join("\n")}
+      <li><a href="#driftwood">Driftwood</a></li>
     </ul>
 ${upcoming && upcoming.bullets.length ? `
     <h2 id="next">Coming next</h2>
@@ -65,6 +90,7 @@ ${releases.map((r, i) => `
     <h2 id="v${slug(r.title)}"><a href="/releases/${slug(r.title)}">${r.title}</a>${i === 0 ? ' <span class="tag-inline">Latest</span>' : ""}</h2>
     ${list(r.bullets)}
     <p class="file-meta"><a href="/releases/${slug(r.title)}">Page for ${r.title}</a></p>`).join("\n")}
+${driftwoodNotes}
 
     ${getIt}
     <p class="file-meta">Made from the <a href="${REPO}/blob/main/CHANGELOG.md" rel="noopener">changelog</a>. Want an email for each release? <a href="/news">News by email</a>. What's planned: <a href="/roadmap">Roadmap</a>.</p>`),

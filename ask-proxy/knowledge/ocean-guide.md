@@ -201,6 +201,36 @@ Android Auto and CarPlay.
   PRIVACY.md in that repository. Releases for Android are on that page's Releases; the iPhone
   app is in TestFlight.
 
+## Driftwood (the car-screen launcher)
+
+* **What it is:** Driftwood is Ocean Live's launcher for the Ocean's center screen: navigation, music,
+  climate and your apps, laid out calmly for the road. It is made by the developer of the Ocean Live app.
+  It was called Nova until December 2026 (the Driftwood Shell install key was the Nova Pico, the Driftwood
+  Harbor box was the SuperNova and the Driftwood Buoy was the Nova Light). The current release is
+  Driftwood 2.0.
+* **Where it runs:** on the car's own center screen, on Android AI boxes and Pulse units, and on the
+  Driftwood Harbor box (hardware in development; pre-orders at preorder.oceanlive.org).
+* **Installing on the center screen:** with a Driftwood Shell USB key. The owner makes one from a small
+  RP2040 board with the free guide at oceanlive.org/driftwood-shell (a ready-made key will also be sold in
+  the parts shop; its price isn't set yet). In the car, in Park: plug the key in, open it with Files, copy
+  the setup app to the car's Manual folder, install it, then tap Install Driftwood. Driftwood updates
+  itself after that. The key never changes the car by itself.
+* **Test builds (0.1.x):** owners with an old test build don't need a key: in Park, Driftwood offers
+  "Move to the regular Driftwood" and moves over by itself. Layout and favourites carry over; phones need
+  pairing again.
+* **While driving:** everything is usable while driving except video, which only plays in Park.
+* **Car data:** Driftwood reads the car from the head unit (the car's own computer), from a Bluetooth OBD
+  adapter, or from both at the same time (recommended). Readings stay on the car.
+* **Climate:** on the stock screen, Driftwood's temperature control only saves the value; the car's own
+  buttons set the temperature until the car has a Driftwood Harbor.
+* **Driver display:** turn-by-turn directions on the driver display are coming soon; they are not
+  available yet.
+* **Does it change the car?** Driftwood reads car data and never sends anything through the OBD adapter.
+  Its climate tiles press the same buttons the driver would, and it never confirms a car notice by itself.
+* **Problems:** report them at oceanlive.org/driftwood/report (it asks for the Driftwood version and what
+  happened). The guide is at oceanlive.org/driftwood-guide. Details of individual screens and settings
+  may change with updates; when unsure, the assistant points to the guide instead of guessing.
+
 ## What some readings mean
 
 * **Cell spread** (highest minus lowest cell voltage): under 60 mV is normal (the app's

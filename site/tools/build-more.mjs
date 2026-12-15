@@ -163,7 +163,7 @@ const opts = (list) => list.map(([v, label]) => `<option value="${v}">${label}</
 write({
   file: "driftwood/report.html",
   title: "Report a Driftwood problem or idea · Ocean Live",
-  description: "Tell the Ocean Live team about a problem, an idea or a question about Driftwood, the launcher on the Fisker Ocean's center screen. Reports are private.",
+  description: "Tell the Ocean Live team about a problem, an idea or a question about Driftwood, the launcher on the Fisker Ocean's centre screen. Reports are private.",
   canonical: "https://oceanlive.org/driftwood/report",
   scripts: '<script type="module" src="/js/nova-report.js"></script>',
   body: docPage(docHero("Driftwood", "Report a Driftwood problem or idea", "Something not working, an idea, or a question about Driftwood on your Ocean's screen? Tell us here."), `
@@ -224,9 +224,9 @@ write({
           <div class="report-field">
             <label class="list-label" for="r-version">Driftwood version <span class="report-req">required</span></label>
             <select class="list-input report-select" id="r-version" name="version" required aria-describedby="r-version-help">
-              <option value="">Choose…</option>${opts([["1.0.0", "1.0.0 (public)"], ["0.1.x", "0.1.x (test build)"], ["unsure", "Not sure"]])}
+              <option value="">Choose…</option>${opts([["2.0", "2.0 (public)"], ["1.0.0", "1.0.0"], ["0.1.x", "0.1.x (test build)"], ["unsure", "Not sure"]])}
             </select>
-            <p class="report-help" id="r-version-help">At the bottom of Driftwood's Settings, for example "1.0.0 (build 72)".</p>
+            <p class="report-help" id="r-version-help">At the bottom of Driftwood's Settings, for example "2.0 (build 72)".</p>
           </div>
           <div class="report-field">
             <label class="list-label" for="r-build">Build number <span class="report-req">required</span></label>
@@ -243,8 +243,21 @@ write({
           <div class="report-field">
             <label class="list-label" for="r-installed">How did you install Driftwood? <span class="report-req">required</span></label>
             <select class="list-input report-select" id="r-installed" name="installed" required>
-              <option value="">Choose…</option>${opts([["adb", "adb from a computer"], ["coastplay", "CoastPlay"], ["autokit", "AutoKit"], ["usb_key", "Driftwood Setup USB key / Driftwood Shell"], ["someone_else", "Someone else installed it"], ["unsure", "Not sure"]])}
+              <option value="">Choose…</option>${opts([["adb", "adb from a computer"], ["coastplay", "CoastPlay"], ["autokit", "AutoKit"], ["usb_key", "Driftwood Setup USB key / Driftwood Shell"], ["switch", "Moved automatically from a test build (Driftwood Switch)"], ["someone_else", "Someone else installed it"], ["unsure", "Not sure"]])}
             </select>
+          </div>
+          <div class="report-field">
+            <label class="list-label" for="r-platform">Where does Driftwood run? (optional)</label>
+            <select class="list-input report-select" id="r-platform" name="platform">
+              <option value="">Choose…</option>${opts([["centre_screen", "Centre screen"], ["ai_box", "AI box"], ["pulse", "Pulse"], ["harbor", "Driftwood Harbor"]])}
+            </select>
+          </div>
+          <div class="report-field">
+            <label class="list-label" for="r-source">Car data (optional)</label>
+            <select class="list-input report-select" id="r-source" name="source" aria-describedby="r-source-help">
+              <option value="">Choose…</option>${opts([["both", "Both (recommended): head unit and OBD adapter"], ["head_unit", "Head unit"], ["obd", "OBD adapter"], ["demo", "Demo car"]])}
+            </select>
+            <p class="report-help" id="r-source-help">In Driftwood's Settings, under Car data.</p>
           </div>
         </div>
         <div class="report-field">
@@ -331,7 +344,7 @@ write({
       <li><strong>Faults</strong>: fault codes from 39 modules, with descriptions when known. See <a href="/codes">Fault codes</a>.</li>
       <li><strong>"Any questions?"</strong>: ask about your Ocean or the app; answers come from an owner guide, web search and Ocean Live's GitHub, and can be wrong.</li>
     </ul>
-    <p>Ocean Live also makes <a href="/driftwood">Driftwood</a> (formerly Nova), a home screen for the Ocean's center screen, and is building Driftwood hardware: see <a href="/plan">the plan</a>.</p>
+    <p>Ocean Live also makes <a href="/driftwood">Driftwood</a> (formerly Nova), the launcher that runs on the Ocean's centre screen, AI boxes and Pulse units, and Driftwood Harbor, and is building Driftwood hardware: see <a href="/plan">the plan</a>.</p>
     <p>More in <a href="/help">Help</a> and on the <a href="/">home page</a>.</p>
 
     <h2 id="who">Who makes it</h2>
@@ -356,11 +369,11 @@ write({
 const OCEANLIVE = new URL("../../../../OceanLiveV3/", import.meta.url);
 const KIT = [
   ["play-assets/play-icon-512.png", "ocean-live-icon-512.png", "App icon", "512 × 512 PNG"],
-  ["play-assets/feature-graphic-1024x500.png", "ocean-live-feature-graphic-1024x500.png", "Feature graphic", "1024 × 500 PNG"],
-  ["play-assets/feature-graphic.svg", "ocean-live-feature-graphic.svg", "Feature graphic", "SVG"],
   ["badge/early-supporter-badge-512.png", "early-supporter-badge-512.png", "Early supporter badge", "512 × 512 PNG"],
   ["badge/early-supporter-badge.svg", "early-supporter-badge.svg", "Early supporter badge", "SVG"],
 ];
+// Drawn for this site in the Driftwood look and kept in public/press/ (not copied from elsewhere).
+const OWN = ["ocean-live-feature-graphic-1024x500.png", "ocean-live-feature-graphic.svg", "driftwood-mark.svg", "driftwood-mark-shell-512.png", "driftwood-mark-deep-512.png"];
 const PRESS = new URL("press/", PUB);
 mkdirSync(PRESS, { recursive: true });
 for (const [from, to] of KIT) {
@@ -368,26 +381,32 @@ for (const [from, to] of KIT) {
   if (existsSync(src)) copyFileSync(src, new URL(to, PRESS));
   if (!existsSync(new URL(to, PRESS))) throw new Error(`press kit file missing: ${to} (from ${from})`);
 }
+for (const f of OWN) if (!existsSync(new URL(f, PRESS))) throw new Error(`press kit file missing: ${f}`);
 const kb = (f) => Math.round(statSync(new URL(f, PRESS)).size / 1024);
 
 // Colours and fonts from the site's own stylesheet.
 const css = readFileSync(new URL("styles.css", PUB), "utf8");
 const token = (name) => { const m = css.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`)); if (!m) throw new Error(`--${name} not in styles.css`); return m[1].toUpperCase(); };
 // The Driftwood colours (brand/driftwood.md).
-const COLOURS = [["deep", "Deep sea (main colour)"], ["lagoon", "Lagoon (links, selected)"], ["foam", "Sea foam (highlights)"], ["sun", "Sunshine (accent only)"], ["coral", "Coral (warnings)"], ["sand", "Sand (warm panels, footer)"], ["shell", "Shell (background)"], ["ink", "Ink (text)"]]
+const COLOURS = [["deep", "Deep sea (main colour)"], ["lagoon", "Lagoon (links, selected)"], ["foam", "Sea foam (highlights)"], ["sun", "Sunshine (accent only)"], ["coral", "Coral (warnings)"], ["sand", "Sand (warm panels, footer)"], ["shell", "Shell (background)"], ["ink", "Ink (text)"], ["ink-muted", "Muted ink (secondary text, on white or Shell only)"]]
   .map(([n, label]) => ({ label, hex: token(n), cls: `sw-${n}` }));
+// The night (dark) theme, as on the car screen at night (brand/driftwood.md).
+const NIGHT = [["night", "Night ground", "#062A3A"], ["night-card", "Night cards", "#0D3B4F"], ["night-chip", "Night chips", "#145068"], ["night-text", "Night text", "#EAF6F5"], ["night-muted", "Night muted text", "#A9CDD2"]]
+  .map(([n, label, hex]) => ({ label, hex, cls: `sw-${n}` }));
 
 const SHORT = "Battery, 12V, trips and fault codes for the Fisker Ocean, read from the car through a Bluetooth OBD adapter.";
+const DW_SHORT = "Driftwood is the free launcher for the Fisker Ocean's centre screen: five calm spaces for navigation, music, the car and your apps, installed with a USB key and updating itself.";
 write({
   file: "press.html",
   title: "Press kit · Ocean Live",
-  description: "The Ocean Live press kit: app icon, feature graphic, Early supporter badge, Driftwood names, colours, fonts, descriptions and contact.",
+  description: "The Ocean Live press kit: app icon, feature graphic, the Driftwood mark, Early supporter badge, Driftwood names, colours, fonts, descriptions and contact.",
   canonical: "https://oceanlive.org/press",
   body: docPage(docHero("Press", "Press kit", "Logos, artwork, colours, fonts and descriptions for writing about Ocean Live."), `
     ${crumbs([["/", "Home"], ["/about", "About"], [null, "Press kit"]])}
     <ul class="toc" aria-label="Sections">
       <li><a href="#artwork">Artwork</a></li>
       <li><a href="#descriptions">Descriptions</a></li>
+      <li><a href="#driftwood-short">Driftwood descriptions</a></li>
       <li><a href="#colours">Colours</a></li>
       <li><a href="#fonts">Fonts</a></li>
       <li><a href="#contact">Contact</a></li>
@@ -397,11 +416,19 @@ write({
     <div class="press-grid">
       <figure class="press-item">
         <img src="/press/ocean-live-icon-512.png" width="512" height="512" alt="The Ocean Live app icon" loading="lazy" decoding="async">
-        <figcaption>App icon · <a href="/press/ocean-live-icon-512.png" download>PNG, 512 × 512 (${kb("ocean-live-icon-512.png")} KB)</a></figcaption>
+        <figcaption>Ocean Live phone app icon · <a href="/press/ocean-live-icon-512.png" download>PNG, 512 × 512 (${kb("ocean-live-icon-512.png")} KB)</a></figcaption>
       </figure>
       <figure class="press-item wide">
         <img src="/press/ocean-live-feature-graphic-1024x500.png" width="1024" height="500" alt="The Ocean Live feature graphic" loading="lazy" decoding="async">
-        <figcaption>Feature graphic · <a href="/press/ocean-live-feature-graphic-1024x500.png" download>PNG, 1024 × 500 (${kb("ocean-live-feature-graphic-1024x500.png")} KB)</a> · <a href="/press/ocean-live-feature-graphic.svg" download>SVG</a></figcaption>
+        <figcaption>Feature graphic · <a href="/press/ocean-live-feature-graphic-1024x500.png" download>PNG, 1024 × 500 (${kb("ocean-live-feature-graphic-1024x500.png")} KB)</a> · <a href="/press/ocean-live-feature-graphic.svg" download>SVG (${kb("ocean-live-feature-graphic.svg")} KB)</a></figcaption>
+      </figure>
+      <figure class="press-item">
+        <img src="/press/driftwood-mark-shell-512.png" width="512" height="512" alt="The Driftwood mark on Shell" loading="lazy" decoding="async">
+        <figcaption>Driftwood mark on Shell · <a href="/press/driftwood-mark-shell-512.png" download>PNG, 512 × 512 (${kb("driftwood-mark-shell-512.png")} KB)</a> · <a href="/press/driftwood-mark.svg" download>SVG</a></figcaption>
+      </figure>
+      <figure class="press-item">
+        <img src="/press/driftwood-mark-deep-512.png" width="512" height="512" alt="The Driftwood mark on Deep sea" loading="lazy" decoding="async">
+        <figcaption>Driftwood mark on Deep sea · <a href="/press/driftwood-mark-deep-512.png" download>PNG, 512 × 512 (${kb("driftwood-mark-deep-512.png")} KB)</a></figcaption>
       </figure>
       <figure class="press-item">
         <img src="/press/early-supporter-badge.svg" width="512" height="512" alt="The Early supporter badge" loading="lazy" decoding="async">
@@ -419,11 +446,24 @@ write({
       <p>Ocean Live is not affiliated with or endorsed by Fisker Inc.</p>
     </blockquote>
     <p>Name: <strong>Ocean Live</strong> (two words). Platforms: Android, Wear OS, iPhone and Apple Watch. Website: oceanlive.org.</p>
-    <p>The car-screen family is <strong>Driftwood</strong> (capital D, one word), formerly Nova: Driftwood (the home screen app), Driftwood OS, Driftwood Harbor (formerly SuperNova), Driftwood Buoy (formerly Nova Light), Driftwood Shell (the USB install key) and Driftwood Setup.</p>
+    <p>The car-screen family is <strong>Driftwood</strong> (capital D, one word), formerly Nova: Driftwood (the launcher app), Driftwood OS, Driftwood Harbor (formerly SuperNova; its main board is Driftwood Core), Driftwood Buoy (formerly Nova Light), Driftwood Shell (the USB install key, formerly Nova Pico) and Driftwood Setup.</p>
+
+    <h3 id="driftwood-short">Driftwood, short</h3>
+    <blockquote class="guide-quote"><p>${DW_SHORT}</p></blockquote>
+    <h3 id="driftwood-long">Driftwood, long</h3>
+    <blockquote class="guide-quote">
+      <p>Driftwood is Ocean Live's free launcher for the Fisker Ocean's centre screen. It lays the screen out in five calm spaces: Home, Drive, Media, Car and Apps, all usable while you drive. Drive has Driftwood's own navigation, a route planner with charging stops and a charger finder. Media plays music, radio and podcasts; video opens in Park only. Car shows the battery, the 12V and the car's status, reading the car from its head unit and a Bluetooth OBD adapter at the same time.</p>
+      <p>It installs on the car's own screen with a Driftwood Shell USB key, runs on Android AI boxes and Pulse units, and comes built into Driftwood Harbor, Ocean Live's own hardware. It updates itself. Driftwood is not affiliated with or endorsed by Fisker Inc.</p>
+    </blockquote>
 
     <h2 id="colours">Colours</h2>
     <ul class="swatches">
 ${COLOURS.map((c) => `      <li><span class="swatch ${c.cls}" aria-hidden="true"></span><strong>${c.label}</strong> <code>${c.hex}</code></li>`).join("\n")}
+    </ul>
+    <h3 id="night">Night</h3>
+    <p>The dark theme, used at night on the car screen and in the apps. Sunshine and Sea foam stay the same.</p>
+    <ul class="swatches">
+${NIGHT.map((c) => `      <li><span class="swatch ${c.cls}" aria-hidden="true"></span><strong>${c.label}</strong> <code>${c.hex}</code></li>`).join("\n")}
     </ul>
 
     <h2 id="fonts">Fonts</h2>

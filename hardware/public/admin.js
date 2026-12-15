@@ -503,7 +503,7 @@ const SHOP_PILL = { pending: "invited", paid: "invited", shipped: "accepted", ca
 function stockCard(i) {
   const li = el("li", "slot");
   li.append(el("span", "slot-n", i.sku), el("b", "", i.name),
-    el("span", "slot-state", `${usd(i.price)} · up to ${i.max} per order${i.orderable ? "" : " · not for sale (coming soon)"}`));
+    el("span", "slot-state", `${i.price === null ? "price not set" : usd(i.price)} · up to ${i.max} per order${i.orderable ? "" : " · not for sale (coming soon)"}`));
   const row = el("div", "stock-row");
   const qty = el("input", "input");
   qty.type = "number";

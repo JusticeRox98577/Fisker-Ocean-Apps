@@ -11,11 +11,11 @@ import { signInEmail, HEADER_IMAGE, LOGO_IMAGE } from "../src/email.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, "../.email-preview");
-const localHeader = resolve(here, "../../../site/site/public/email/header.png");
+const localHeader = resolve(here, "../../site/public/email/header.png");
 // Previews embed the images as data URLs so they show wherever the file is opened.
 const dataUrl = (f, fallback) => (existsSync(f) ? `data:image/png;base64,${readFileSync(f).toString("base64")}` : fallback);
 const headerUrl = dataUrl(localHeader, HEADER_IMAGE);
-const logoUrl = dataUrl(resolve(here, "../../../site/site/public/icons/logo-rounded-96.png"), LOGO_IMAGE);
+const logoUrl = dataUrl(resolve(here, "../../site/public/icons/logo-rounded-96.png"), LOGO_IMAGE);
 mkdirSync(out, { recursive: true });
 
 const index = [];

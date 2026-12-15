@@ -4,19 +4,23 @@ Each `## x.y.z` section is used as the release notes for that version.
 
 ## Unreleased
 
+* The apps now use the Driftwood look: Shell and white by day and deep sea at night (following the
+  phone's setting), the Sora and Nunito Sans fonts, a beach header on the Live tab with its text on a
+  panel, clearer status pills and chips, and bigger buttons. The app keeps its name and icon
 * The app opens on a choice: OBD (the dashboard, battery, trips and fault codes through your
-  adapter) or Nova. Back (Android) or Home (iPhone) returns to it
-* Nova: pair your phone with a SuperNova using the code on the car screen (you approve it in the
-  car), then lock, unlock and run the climate from your phone, and see the car's last check-in and
-  12V. Your phone's key is made on the phone and never leaves it; every command is signed and
-  checked by the car. Waiting for approval survives leaving the page or the app, and a code that
-  runs out says so instead of waiting forever
-* Nova dashboard: once paired, the Nova page shows your car at a glance: online or not and when
-  it last checked in, parked or driving, the 12V and its health, LTE signal, speed and gear, where
-  it is (open it in Maps), big lock, unlock, climate and flash-the-lights buttons, and your recent
-  commands with whether the car did them
-* Nova Light: pair your phone with the 12-letter code printed inside the box (no car screen
-  needed); the dashboard then shows your Light's 12V, signal and data use
+  adapter) or Driftwood Harbor. Back (Android) or Home (iPhone) returns to it
+* Driftwood Harbor: pair your phone with a Driftwood Harbor using the code on the car screen (you
+  approve it in the car). Then, once it is tested on Driftwood Harbor, lock, unlock and run the
+  climate from your phone, and see the car's last check-in and 12V. Your phone's key is made on the
+  phone and never leaves it; every command is signed and checked by the car. Waiting for approval
+  survives leaving the page or the app, and a code that runs out says so instead of waiting forever
+* Driftwood Harbor dashboard: once paired, the Driftwood Harbor page shows your car at a glance:
+  online or not and when it last checked in, parked or driving, the 12V and its health, LTE signal,
+  speed and gear, where it is (open it in Maps), your recent commands with whether the car did
+  them and, once they are tested on Driftwood Harbor, big lock, unlock, climate and
+  flash-the-lights buttons
+* Driftwood Buoy: pair your phone with the 12-letter code printed inside the box (no car screen
+  needed); the dashboard then shows your Buoy's 12V, signal and data use
 * News by email: sign up at oceanlive.org/news (or in the downloads section of the home page)
   to get an email when there's a new release or an important fix. Nobody is added without
   confirming by email, and every email has a one-click unsubscribe that deletes your address

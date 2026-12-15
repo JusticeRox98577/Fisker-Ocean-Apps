@@ -1,5 +1,5 @@
 // The Driftwood report form (oceanlive.org/driftwood/report; Driftwood was called Nova): owners of the Ocean
-// send a problem, idea or question about Driftwood, the launcher on the car's center screen. Each report is stored privately in R2 and emailed to
+// send a problem, idea or question about Driftwood, the launcher on the car's centre screen. Each report is stored privately in R2 and emailed to
 // the project owner. It replaced the public GitHub issue form, so photos of a car's screen are not public.
 //
 //   POST /api/nova/report   (the old name stays: it's an API path) multipart/form-data (the fields in FIELDS, plus up to 3 "photos")
@@ -46,18 +46,23 @@ const HOUR_MS = 3600 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 const KINDS = { problem: "Something doesn't work", idea: "Idea or request", question: "Question" };
-const VERSIONS = { "1.0.0": "1.0.0 (public)", "0.1.x": "0.1.x (test build)", unsure: "Not sure" };
+const VERSIONS = { "2.0": "2.0 (public)", "1.0.0": "1.0.0", "0.1.x": "0.1.x (test build)", unsure: "Not sure" };
 const OS_VERSIONS = { "2.1": "2.1", "2.2": "2.2", "2.2.3": "2.2.3", "2.5": "2.5", "2.5.2": "2.5.2", "2.6": "2.6", "2.6.1": "2.6.1", "2.7": "2.7", other: "Other or not sure" };
 const INSTALLED = {
   adb: "adb from a computer",
   coastplay: "CoastPlay",
   autokit: "AutoKit",
   usb_key: "Driftwood Setup USB key / Driftwood Shell",
+  switch: "Moved automatically from a test build (Driftwood Switch)",
   someone_else: "Someone else installed it",
   unsure: "Not sure",
 };
 
-const choice = (map, label) => ({ type: "choice", map, label, required: true });
+// Where Driftwood runs, and where it reads the car (both optional).
+const PLATFORMS = { centre_screen: "Centre screen", ai_box: "AI box", pulse: "Pulse", harbor: "Driftwood Harbor" };
+const SOURCES = { both: "Both (recommended): head unit and OBD adapter", head_unit: "Head unit", obd: "OBD adapter", demo: "Demo car" };
+
+const choice = (map, label, required = true) => ({ type: "choice", map, label, required });
 const line = (max, label, extra = {}) => ({ type: "line", max, label, ...extra });
 const multi = (max, label, extra = {}) => ({ type: "text", max, label, ...extra });
 
@@ -71,6 +76,8 @@ export const FIELDS = {
   os: choice(OS_VERSIONS, "Car software version"),
   icc_app: line(100, "ICC app string", { pattern: /^[\w.+\- ]+$/, hint: "letters, numbers, dots and dashes" }),
   installed: choice(INSTALLED, "How Driftwood was installed"),
+  platform: choice(PLATFORMS, "Where Driftwood runs", false),
+  source: choice(SOURCES, "Car data", false),
   others: line(300, "Other apps"),
   feedback_no: line(20, "Feedback number", { pattern: /^[\w#-]+$/, hint: "letters, numbers and dashes" }),
   what: multi(5000, "What happened", { required: true, min: 10 }),
@@ -236,6 +243,8 @@ export function reportEmail(r, number, photos, deleteAfter = "") {
     ["Driftwood", `${VERSIONS[r.version]}, build ${r.build}`],
     ["Car OS", OS_VERSIONS[r.os]],
     ["Installed with", INSTALLED[r.installed]],
+    ["Runs on", PLATFORMS[r.platform]],
+    ["Car data", SOURCES[r.source]],
     ["ICC app", r.icc_app],
     ["Other apps", r.others],
     ["Feedback number", r.feedback_no],

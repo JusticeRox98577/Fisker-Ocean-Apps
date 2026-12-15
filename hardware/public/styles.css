@@ -544,3 +544,11 @@ html.has-dialog { overflow: hidden; }
 .idmap th { background: #fff; }
 @media (max-width: 640px) { .tabs { top: 84px; } }
 .renamed { margin-top: 12px; max-width: 62ch; font-size: 1rem; color: var(--ink-muted); }
+
+/* ---------- Driftwood links in the hero, the "try it now" panel ---------- */
+.lede-links { margin-top: 12px; font-weight: 700; font-size: 1.05rem; }
+.try-now h2 { margin-bottom: 12px; }
+.try-now > p + .plain-list, .try-now .plain-list { margin: 12px 0; }
+.try-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 16px; font-weight: 700; }
+.try-links .btn { text-decoration: none; }
+.try-links .btn-primary, .try-links .btn-primary:hover { color: var(--on-accent); }

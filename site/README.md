@@ -32,9 +32,11 @@ oceanlive.org.
 | `/community`, `/community/<id>` | Notes from Ocean owners, approved on the admin page (filled in by the Worker) |
 | `/about`, `/press` | Who makes Ocean Live, and the press kit |
 | `/inside` | Inside Driftwood Harbor: the Driftwood Harbor boards in 3D with their real parts (`js/inside.js`, `inside.css`, `models/nova-core.glb`, `models/video-card.glb`, `img/inside/`; built by `docs/inside` in the Oceanlive-nova repo) |
-| `/launcher` | Driftwood Harbor launcher demo: the home screen prototype with sample data, upright or sideways, in Driftwood's night colours. A page of its own that does not load `styles.css` (`launcher.css`, `js/launcher.js`) |
-| `/driftwood` | Driftwood (formerly Nova) for AI boxes and Pulse units: the download (`js/nova-launcher.js`) |
-| `/driftwood-guide` | The Driftwood user guide: install, every tab, voice commands, settings and troubleshooting |
+| `/launcher` | Driftwood demo ("Try Driftwood in your browser"): the five spaces (Home, Drive, Media, Car, Apps) with segment chips and sample data, in the Driftwood day palette with a Day/Night switch, sideways (left dock with the pinned cabin temperature) or upright (bottom bar). Harbor-only controls say "Needs Driftwood Harbor". `?night`, `?upright`, `?space=` and `?seg=` open it in a given state. A page of its own that does not load `styles.css` (`launcher.css`, `js/launcher.js`) |
+| `/driftwood` | Get Driftwood (formerly Nova): the landing page with the three install paths (centre screen with a Shell key, AI box or Pulse download, Driftwood Harbor), the five spaces and the car-data sources, then the AI box and Pulse download (`js/nova-launcher.js`; the file stays `OceanLive-Nova.apk`) |
+| `/driftwood-guide` | The Driftwood user guide: install (the same steps as `/driftwood-shell`), moving from a test build, the five spaces and their segments, voice commands, car data, settings and troubleshooting |
+| `/driftwood-shell` | Make a Driftwood Shell install key (formerly the Nova Pico) from an RP2040 board, and install Driftwood on the car's screen with it; the firmware is `files/driftwood-shell.uf2` |
+| `/plan` | The Driftwood plan: the hardware, prices and dates |
 | `/driftwood/report` | The Driftwood report form: owners send a problem, idea or question (with up to 3 photos). Stored privately and emailed to the team; see [Driftwood reports](#driftwood-reports) (`js/nova-report.js`, `src/report.js`) |
 | `/nova-launcher`, `/nova-guide`, `/nova/report`, `/nova` | Old names: `src/worker.js` answers them with a 301 to the Driftwood page (`RENAMED`; `wrangler.jsonc` `run_worker_first` sends them to the script) |
 | `/site-index` | Every page, grouped |

@@ -8,7 +8,7 @@
  *   GET  /api/admin/probe/download?id=<id>   one report as a text file
  *
  * Uploads carry no secret (the app has none to carry). What keeps this from being abused: the body must
- * look like a probe report, sizes are capped, each network may post 10 an hour and everyone together
+ * look like a probe report, sizes are capped, each network may post 40 an hour and everyone together
  * 200 a day, and nothing can be read back without the admin session. Reports live in the release bucket
  * under probe/ (never served by /api/updates, which only serves registered releases).
  */

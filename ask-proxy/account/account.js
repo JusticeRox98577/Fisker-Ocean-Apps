@@ -278,7 +278,7 @@ function setUpGoogle(clientId) {
     if (!gsi) return;
     googleNonce = randomNonce();
     gsi.initialize({ client_id: clientId, callback: onGoogle, nonce: googleNonce, auto_select: false, cancel_on_tap_outside: true });
-    gsi.renderButton($("google-button"), { theme: "filled_black", size: "large", text: "signin_with", shape: "pill", width: 300 });
+    gsi.renderButton($("google-button"), { theme: "outline", size: "large", text: "signin_with", shape: "pill", width: 300 });
     $("google").hidden = false;
   };
   document.head.appendChild(script);

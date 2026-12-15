@@ -76,12 +76,15 @@
   <p><a class="btn btn-primary" href="/files/driftwood-shell.uf2" download>Download the firmware (driftwood-shell.uf2, 87 KB)</a></p>
   <p class="note-hand">SHA-256 starts with d678a4665eb17fa6. The Driftwood Shell was called the Nova Pico before December 2026.</p>
 
+  <div class="callout"><p><strong>Already have a test build (0.1.x)?</strong> You don't need a key: Driftwood shows "Move to the regular Driftwood" in Park. <a href="/driftwood-guide#test-builds">How the move works</a>.</p></div>
+
   <h2>What you need</h2>
   <ul>
     <li>A <strong>Waveshare RP2040-Zero</strong>, the board the firmware is built for. A Raspberry Pi Pico should also work but hasn't been tested yet.</li>
     <li>A computer once (Windows, Mac or Linux) and a USB cable that carries data, not a charge-only one.</li>
     <li>The car in <strong>Park</strong>, switched on and online (Wi-Fi or its own connection). About 5 minutes.</li>
   </ul>
+  <p>Prefer a ready-made key? It will be in the <a href="https://hardware.oceanlive.org/parts">parts shop</a> (price coming soon). Until then, making one takes a few minutes with the steps below.</p>
 
   <h2>Part 1: make the key on a computer</h2>
   <ol class="steps">
@@ -142,9 +145,9 @@
   <ol class="steps">
     <li><span>Plug the key into a USB port next to the car's screen.</span></li>
     <li><span>A window asks which app should open the USB device. Choose <strong>Files</strong> (it may say <strong>MTP Host</strong>).</span></li>
-    <li><span>Files shows the setup app. Keys made before the new name show <strong>Nova Setup.apk</strong>. Press and hold it, open the ⋮ menu, choose <strong>Copy to…</strong>, pick the car's storage, open <strong>Manual</strong> and tap <strong>Copy</strong>.</span></li>
+    <li><span>Files shows the setup app, <strong>Driftwood Setup.apk</strong> (keys made before the new name show <strong>Nova Setup.apk</strong>). Press and hold it, open the ⋮ menu, choose <strong>Copy to…</strong>, pick the car's storage, open <strong>Manual</strong> and tap <strong>Copy</strong>. Android won't install straight from the key.</span></li>
     <li><span>Open <strong>Manual</strong>, tap the file, then <strong>Install</strong>. If Android says it isn't allowed to install apps from this source, tap <strong>Settings</strong>, switch it on, go back and tap <strong>Install</strong>.</span></li>
-    <li><span>Tap <strong>Open</strong>, then the install button. The setup app downloads the newest Driftwood and checks it really comes from Ocean Live.</span></li>
+    <li><span>Tap <strong>Open</strong>, then <strong>Install Driftwood</strong>. Driftwood Setup downloads the newest Driftwood and checks it is signed by Ocean Live.</span></li>
     <li><span>Android asks once more: tap <strong>Install</strong>, then <strong>Open</strong>, and follow Driftwood's setup. Unplug the key. Driftwood updates itself from then on.</span></li>
   </ol>
 

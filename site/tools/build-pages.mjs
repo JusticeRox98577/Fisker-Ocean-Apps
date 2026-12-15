@@ -23,12 +23,12 @@ page({
   description: "How Ocean Live, the independent Fisker Ocean companion app, handles your data: what stays on your phone, what an account holds (including its balance and rewards), what &quot;Any questions?&quot; sends, the email list, and how to have it deleted.",
   canonical: "https://oceanlive.org/privacy",
   body: `
-${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 15 December 2026 (Nova is now called Driftwood; nothing else changed)")}
+${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 15 December 2026 (new section on Driftwood, the car-screen launcher; Nova is now called Driftwood)")}
 
 <article class="doc">
   <div class="wrap narrow">
     <div class="sheet">
-    <p>Ocean Live is an independent app for Fisker Ocean owners, made by Ocean Live LLC, a Washington company founded by an Ocean owner, Justice MontgomeryWalkup. Ocean Live LLC is responsible for the data described here. This policy covers the Android, Wear OS, iPhone and Apple Watch apps, the Ocean Live mailing list, the Driftwood hardware beta sign-up and the Driftwood report form.</p>
+    <p>Ocean Live is an independent app for Fisker Ocean owners, made by Ocean Live LLC, a Washington company founded by an Ocean owner, Justice MontgomeryWalkup. Ocean Live LLC is responsible for the data described here. This policy covers the Android, Wear OS, iPhone and Apple Watch apps, Driftwood (the launcher for the Ocean's center screen), the Ocean Live mailing list, the Driftwood hardware beta sign-up and the Driftwood report form.</p>
 
     <ul class="toc" aria-label="Sections">
       <li><a href="#short">The short version</a></li>
@@ -45,6 +45,7 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 15 Decem
       <li><a href="#admin-page">Admin page</a></li>
       <li><a href="#abrp">ABRP</a></li>
       <li><a href="#watches">Watches, widgets and car screens</a></li>
+      <li><a href="#driftwood">Driftwood</a></li>
       <li><a href="#mailing-list">Mailing list</a></li>
       <li><a href="#nova-beta">Driftwood hardware beta</a></li>
       <li><a href="#preorders">Driftwood pre-orders</a></li>
@@ -65,6 +66,7 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 15 Decem
         <li>Data leaves your phone only when you sign in or manage your account (opening the account settings checks it with the server), when you ask a question in "Any questions?" or report an answer, when the app claims a pre-registration or pre-order reward for your account, or if you turn on live data to A Better Route Planner (ABRP) yourself.</li>
         <li>The mailing list on oceanlive.org is separate from the app and only for people who sign up and confirm. It keeps your email address and language until you unsubscribe. Testers may be asked once by email whether they want to join. See <a href="#mailing-list">Mailing list</a>.</li>
         <li>The Driftwood hardware beta sign-up at hardware.oceanlive.org is separate too. It keeps what you fill in (your email address, your top five features and any details you add) so the developer can plan Driftwood and pick testers. Only the developer can read it; the page shows totals only. See <a href="#nova-beta">Driftwood hardware beta</a>.</li>
+        <li>Driftwood, the launcher on the car's center screen, keeps what it reads from the car on the car. It sends data only for the features that need it (updates, maps, charger and weather lookups, the voice copilot, saved driver profiles, ABRP if you set it up, and a Drive check report if you send one). See <a href="#driftwood">Driftwood</a>.</li>
         <li>A Driftwood report sent on <a href="/driftwood/report">oceanlive.org/driftwood/report</a> goes privately to the Ocean Live team only (stored, and emailed with its photos), and is deleted after 12 months. See <a href="#nova-reports">Driftwood reports</a>.</li>
         <li>Questions (and, unless you turn it off, your car's latest readings) are answered by Claude, an AI made by Anthropic, through a small server the developer runs. To answer, Claude can also search the web through Anthropic (search terms made from your question go to Anthropic's search provider) and read Ocean Live's public GitHub. See <a href="#web-search">Web search and GitHub</a>. For research, the developer keeps each question, its answer, the readings sent with it and a random install ID for 90 days, then deletes them. If you report an answer, the report is kept with that question and deleted with it.</li>
         <li>If you share a fault code meaning, a fix, a car fact or feedback about the app in "Any questions?", it is stored for an admin to review. Only approved notes are used: in answers for everyone and on <a href="/community">oceanlive.org/community</a>, without your name or anything linking them to you. See <a href="#sharing">Sharing what you know</a>.</li>
@@ -138,7 +140,7 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 15 Decem
       <li><strong>Google Play</strong> checks a pre-registration reward when the app claims one (see <a href="#balance-and-rewards">Balance and rewards</a>).</li>
       <li><strong>Anthropic</strong> only receives questions, as described above.</li>
     </ul>
-    <p>The account and its sign-in methods are kept until you delete the account. To delete it, open Ocean Live and go to <span class="path"><span>Settings</span><i>→</i><span>Account</span><i>→</i><span>Delete account</span></span>. This deletes, straight away, the account, its sign-in methods, all its sessions (every device is signed out), the logged questions linked to it and your reports about them, any personal question limit set for it, what you shared in "Any questions?" that has not been approved, your app feedback, and your roadmap votes (approved notes stay, with nothing linking them to you; see <a href="#sharing">Sharing what you know</a>), and its balance, ledger and badges (unused credit is lost; only the hashed store reference of a claimed reward stays, see <a href="#balance-and-rewards">Balance and rewards</a>). Car data on your phone is not affected. An email-code entry for your address (see Email codes) is removed too. The short-lived counters above expire on their own within about a day. You can also delete it on the <a href="#account-website">account website</a>. See <a href="/delete-account">Delete your Ocean Live account</a>.</p>
+    <p>The account and its sign-in methods are kept until you delete the account. To delete it, open Ocean Live and go to <span class="path"><span>Settings</span><i>→</i><span>Account</span><i>→</i><span>Delete account</span></span>. This deletes, straight away, the account, its sign-in methods, all its sessions (every device is signed out), the logged questions linked to it and your reports about them, any personal question limit set for it, what you shared in "Any questions?" that has not been approved, your app feedback, your roadmap votes, your Driftwood driver profiles and voice copilot log (approved notes stay, with nothing linking them to you; see <a href="#sharing">Sharing what you know</a>), and its balance, ledger and badges (unused credit is lost; only the hashed store reference of a claimed reward stays, see <a href="#balance-and-rewards">Balance and rewards</a>). Car data read by the phone app or by Driftwood is not affected: it stays on your phone or car. An email-code entry for your address (see Email codes) is removed too. The short-lived counters above expire on their own within about a day. You can also delete it on the <a href="#account-website">account website</a>. See <a href="/delete-account">Delete your Ocean Live account</a>.</p>
     ${/* Owner review: legal basis for account data. */ ""}<p>The legal basis in the EU and UK for account data is performance of a contract (providing the signed-in app and keeping your questions with your account); for the abuse and rate-limit counters it is the developer's legitimate interest.</p>
 
     <h3 id="account-website">The account website</h3>
@@ -172,6 +174,17 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 15 Decem
 
     <h2 id="watches">Watches, widgets and CarPlay / Android Auto</h2>
     <p>The watch apps, widgets, Live Activity, CarPlay and Android Auto only show data your phone already has. The watch receives it directly from your phone through the platform's own phone-to-watch connection.</p>
+
+    <h2 id="driftwood">Driftwood (the car-screen launcher)</h2>
+    <p>Driftwood (called Nova until December 2026) is Ocean Live's launcher for the Fisker Ocean's center screen. It also runs on Android AI boxes, Pulse units and the Driftwood Harbor. This section covers what it sends; the <a href="#nova-beta">Driftwood hardware beta</a>, <a href="#preorders">pre-orders</a> and <a href="#nova-reports">reports</a> have their own sections below.</p>
+    <p><strong>What stays on the car.</strong> The readings Driftwood gets from the car's own computer (the head unit) and from a Bluetooth OBD adapter, your trips and charging history, your places and routes, and what Driftwood shows on the driver display stay on the car. They are not sent to Ocean Live.</p>
+    <p><strong>Update checks.</strong> Driftwood asks hardware.oceanlive.org for updates. Each check sends the Driftwood version and build number and which update channel it is on. Test builds (0.1.x) also send a one-way hash of the device's ID (it can't be turned back into the ID), so the server can move test builds to the regular Driftwood automatically. The server keeps the hash with the version, when it was first and last seen and how many times it checked, for up to 90 days after the last check; only the rows for the developer's own car are kept longer, for as long as that car uses test builds. To stop one network from adding lots of devices, a counter keyed by a one-way hash of the network address is kept for one day. Only the developer can see them.</p>
+    <p><strong>Maps, chargers, weather and lyrics.</strong> To search places, plan routes, find chargers along a route and show the weather, Driftwood sends the positions and search words it needs to Ocean Live's map server at hardware.oceanlive.org, which passes them on to the map and data services it uses (OpenStreetMap's Nominatim and Overpass, a Valhalla routing server, Open Charge Map and Open-Meteo). Positions are rounded before they are sent on: to about 1 km for charger, weather and business searches, and to about 11 m for routes. The map server logs and stores nothing about you; its abuse counters hold only hashes. A search for a business name can also be looked up by Claude (Anthropic) with web search, with the position rounded to about 1 km. Karaoke lyrics come from LRCLIB, a free online lyrics library, which Driftwood asks for the song that is playing (its title and artist).</p>
+    <p><strong>Voice copilot (only if you turn it on and sign in).</strong> When you ask the copilot something, the recording of what you said is sent to Ocean Live's server and turned into text there (on Cloudflare); the recording is not kept. The text goes to Claude, made by Anthropic, as described in <a href="#questions">"Any questions?"</a>, and the reply can be turned into speech on Cloudflare. The server logs the question text, the follow-ups, which tools were used and the cost, with an ID for the device, the language and the Driftwood version, never the car's position, and deletes the log after 90 days or with your account.</p>
+    <p><strong>Driver profiles (only if you link one to your account).</strong> A driver profile you link to your Ocean Live account (look and layout, places and routes, media choices) is saved on the Ocean Live server so it follows you to another car and survives a reinstall. Profiles you don't link never leave the car. You can remove a profile from your account in Driftwood; deleting your account deletes it too.</p>
+    <p><strong>A Better Route Planner.</strong> If you enter your own ABRP token in Driftwood, it sends live data to ABRP like the phone app does; see <a href="#abrp">A Better Route Planner</a>.</p>
+    <p><strong>Drive check reports (only if you send one).</strong> If you tap Send report in Drive check, Driftwood sends a short technical report about how the car's screen is set up (no VIN, location or account data) to hardware.oceanlive.org, where only the developer can read it. To have one deleted, email <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a> with its ID.</p>
+    <p>Who processes it: <strong>Cloudflare</strong> runs Ocean Live's servers; the map and data services above receive the rounded positions and search words; <strong>Anthropic</strong> receives copilot questions and business searches.</p>
 
     <h2 id="mailing-list">Mailing list (only if you sign up)</h2>
     <p>On oceanlive.org you can sign up for Ocean Live news: an email when there's a new release or an important fix, a few times a year. Nobody is added without confirming. After you sign up, you get an email with a link, and you are only on the list once you open it and press <strong>Confirm my subscription</strong>.</p>
@@ -219,7 +232,7 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 15 Decem
 
     <h2 id="nova-reports">Driftwood reports (only if you send one)</h2>
     <p>At <a href="/driftwood/report">oceanlive.org/driftwood/report</a>, owners can send the Ocean Live team a problem, idea or question about Driftwood (formerly Nova), the launcher on the Ocean's center screen. It replaced the public GitHub issue form, so reports are no longer public.</p>
-    <p>What is sent and stored: your Discord username, the kind of report, your Driftwood version and build number, your car's software version, how Driftwood was installed, and whatever else you choose to fill in (the ICC app string, other apps you use, a feedback number, what happened, how to make it happen again, up to 3 photos or screenshots, and an email address if you want a reply by email). Large photos are made smaller in your browser before they are sent. The location (GPS), camera and other details hidden inside a photo are removed, in your browser and again on the server, before the photo is stored or emailed; HEIC photos that your browser can't convert are not accepted. Please don't include your VIN, your car's remote ID, or any keys or passwords, in the text or in a photo.</p>
+    <p>What is sent and stored: your Discord username, the kind of report, your Driftwood version and build number, your car's software version, how Driftwood was installed, and whatever else you choose to fill in (where Driftwood runs, where it reads the car's data, the ICC app string, other apps you use, a feedback number, what happened, how to make it happen again, up to 3 photos or screenshots, and an email address if you want a reply by email). Large photos are made smaller in your browser before they are sent. The location (GPS), camera and other details hidden inside a photo are removed, in your browser and again on the server, before the photo is stored or emailed; HEIC photos that your browser can't convert are not accepted. Please don't include your VIN, your car's remote ID, or any keys or passwords, in the text or in a photo.</p>
     <p>Who sees it: only the Ocean Live team. Each report is stored privately in Cloudflare R2 (never on a public address) and emailed, with its photos, to the team's own mailbox, which may be with an outside email provider (for example Gmail or Outlook), so a copy is also kept there. It is not posted anywhere public. If you give an email address, replies to the report email go to it; it is used for nothing else and never added to the mailing list. To limit abuse, the site counts reports and attempts per network for an hour, kept only as a hash of the IP address with a random secret salt, and deleted within two days. Your IP address itself is not stored with the report.</p>
     <p>Why: to find and fix problems in Driftwood, to plan what comes next, and to reach you on Discord (or by email, if you gave one) with questions about your report. Never sold or shared, and never used for anything else.</p>
     <p>Who processes it: <strong>Cloudflare</strong> runs the website and stores the report, and the email is delivered by <strong>Resend</strong> to the team's mailbox (see above), with a copy in the sending mailbox on the Ocean Live mail server. The form sets no cookies.</p>
@@ -231,6 +244,9 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 15 Decem
 
     <h2 id="changes">Changes</h2>
     <p>If this policy changes, the new version will be posted here with a new date.</p>
+    <ul>
+      <li>15 December 2026: added the section on Driftwood, the car-screen launcher (update checks, maps, chargers and weather, the voice copilot, driver profiles, ABRP and Drive check reports), and added Driftwood driver profiles to what deleting your account deletes. Nova is now called Driftwood.</li>
+    </ul>
 
     <h2 id="contact">Contact</h2>
     <p>Questions: email <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a>, or open an issue at <a href="${REPO}/issues" rel="noopener">${REPO.replace("https://", "")}/issues</a>. For a security problem, <a href="${REPO}/security/advisories/new" rel="noopener">report a vulnerability</a> privately instead.</p>
@@ -281,12 +297,13 @@ ${docHero("Account", "Delete your Ocean Live account", "How to delete your accou
           <tr><td>What you shared in "Any questions?" (fault code meanings, fixes and tips, car facts) that hasn't been approved yet or was turned down</td><td>Deleted</td></tr>
           <tr><td>Feedback about the app you gave in "Any questions?"</td><td>Deleted</td></tr>
           <tr><td>Your votes on the roadmap</td><td>Deleted (the vote counts go down)</td></tr>
+          <tr><td>Driftwood driver profiles you linked to the account (look and layout, places and routes, media choices), and the questions you asked Driftwood's voice copilot</td><td>Deleted. Profiles you never linked stay on the car</td></tr>
           <tr><td>Notes an admin already approved from what you shared</td><td>Kept, used in answers and shown at <a href="/community">oceanlive.org/community</a>. They hold no account ID, install ID, question link or name: those links were removed when the note was approved. Ask below if you want one taken down</td></tr>
           <tr><td>Your balance of Ocean Live credit, its ledger of credits and spends (including corrections made on the admin page, their notes and the admin log entries about them), and badges such as Early supporter</td><td>Deleted. Unused credit is lost and can't be paid out</td></tr>
           <tr><td>The SHA-256 hash of the store purchase reference (Google Play purchase token or App Store app transaction ID) of a reward the account claimed, with the date it was claimed</td><td>Kept, with no account ID, email address or anything else, only so the same store purchase can't be rewarded again to a new account</td></tr>
           <tr><td>Short-lived counters (questions, things shared and roadmap vote changes per day, email code requests per hour), stored only as hashes or IDs</td><td>Not deleted by this; they expire on their own within about a day</td></tr>
           <tr><td>A sign-in code entry (your email address and a hash of a code you asked for but didn't use)</td><td>Deleted. Unused entries are also removed automatically within a day after the code expires</td></tr>
-          <tr><td>Car data on your phone (drives, charges, 12V and fault history, settings)</td><td>Not affected. It was never on the server. Clear it in the app or delete the app to remove it.</td></tr>
+          <tr><td>Car data read by the phone app (drives, charges, 12V and fault history, settings) or by Driftwood on the car's screen</td><td>Not affected. It was never on the server. Clear it in the app (or in Driftwood) or delete the app to remove it.</td></tr>
         </tbody>
       </table>
     </div>
@@ -387,7 +404,6 @@ ${docHero("Credits", "Credits and licences", "The work this website is built wit
       <li>Tyres simplified: the four identical tyres share one mesh with about half the original's vertices (about 89% fewer tyre triangles in total). Meshes welded, deduplicated, quantized and compressed with meshopt.</li>
       <li>On the earlier blueprint home page: drawn as hand-drawn style lines, the near-side front and rear door panels cut out of the body so they can open, the wheels turned, and the car shaded with this site's own materials and lights.</li>
       <li>The static drawing (<a href="/img/ocean-blueprint.svg">ocean-blueprint.svg</a>) is a side view projected from the model.</li>
-      <li>The banner of the sign-in code email (<a href="/email/header.png">header.png</a>) is made from that drawing.</li>
     </ul>
     <p>Neither the model's author nor Fisker Inc. made or endorses this website. No Fisker logos, wordmarks or photos are used.</p>
 
@@ -406,15 +422,9 @@ ${docHero("Credits", "Credits and licences", "The work this website is built wit
       <li><strong>Sora</strong> (headings), copyright 2019 The Sora Project Authors. <a href="/fonts/OFL-sora.txt">Licence</a>.</li>
       <li><strong>Nunito Sans</strong> (text), copyright 2016 The Nunito Sans Project Authors. <a href="/fonts/OFL-nunitosans.txt">Licence</a>.</li>
     </ul>
-    <p>The site's earlier fonts are still served for the email banner (<a href="/email/header.svg">header.svg</a>):</p>
-    <ul>
-      <li><strong>Space Grotesk</strong>, copyright 2020 The Space Grotesk Project Authors. <a href="/fonts/OFL-spacegrotesk.txt">Licence</a>.</li>
-      <li><strong>Inter</strong>, copyright 2020 The Inter Project Authors. <a href="/fonts/OFL-inter.txt">Licence</a>.</li>
-      <li><strong>Architects Daughter</strong>, copyright 2010 Kimberly Geswein. <a href="/fonts/OFL-architectsdaughter.txt">Licence</a>.</li>
-    </ul>
 
     <h2 id="app">Ocean Live</h2>
-    <p>The Ocean Live apps and this website are source-available under the Ocean Live <a href="${REPO}/blob/main/LICENSE" rel="noopener">LICENSE</a>, except the third-party works listed above, which stay under their own licences: the 3D model and everything drawn from it (models/ocean.glb, the blueprint drawing and the email banner) under CC BY 4.0, three.js under MIT, GSAP under its Standard License, and the fonts under the SIL Open Font License. Ocean Live is an independent, owner-made app, not affiliated with or endorsed by Fisker Inc.</p>
+    <p>The Ocean Live apps and this website are source-available under the Ocean Live <a href="${REPO}/blob/main/LICENSE" rel="noopener">LICENSE</a>, except the third-party works listed above, which stay under their own licences: the 3D model and everything drawn from it (models/ocean.glb and the blueprint drawing) under CC BY 4.0, three.js under MIT, GSAP under its Standard License, and the fonts under the SIL Open Font License. The email banner (<a href="/email/header.png">header.png</a>), the Driftwood beach scene, is Ocean Live's own drawing. Ocean Live is an independent, owner-made app, not affiliated with or endorsed by Fisker Inc.</p>
     </div>
   </div>
 </article>`,
@@ -424,11 +434,11 @@ ${docHero("Credits", "Credits and licences", "The work this website is built wit
 page({
   file: "news.html",
   title: "News by email · Ocean Live",
-  description: "Get an email when there's a new Ocean Live release or an important fix. A few emails a year, no ads, unsubscribe in one click.",
+  description: "Get an email for new releases of the Ocean Live apps and Driftwood, and important fixes. A few emails a year, no ads, unsubscribe in one click.",
   canonical: "https://oceanlive.org/news",
   scripts: LIST_JS,
   body: `
-${docHero("News", "Ocean Live news by email", "New releases and important fixes, a few times a year.")}
+${docHero("News", "Ocean Live news by email", "New releases of the Ocean Live apps and Driftwood, and important fixes, a few times a year.")}
 
 <article class="doc">
   <div class="wrap narrow">
@@ -437,7 +447,7 @@ ${docHero("News", "Ocean Live news by email", "New releases and important fixes,
 
     <h2 id="what">What you get</h2>
     <ul>
-      <li>An email when there's a new release of the apps, with what changed.</li>
+      <li>An email for new releases of the Ocean Live apps and Driftwood, with what changed.</li>
       <li>An email when there's an important fix, for example one that affects your car's 12V battery or a security problem.</li>
       <li>Nothing else: no ads, and your address is never shared.</li>
     </ul>
@@ -634,10 +644,12 @@ ${docHero("Help", "Using Ocean Live", "Getting connected, what each tab does, th
     <ul class="toc" aria-label="Sections">
       <li><a href="#need">What you need</a></li>
       <li><a href="#connect">Getting connected</a></li>
+      <li><a href="#start-screen">The start screen</a></li>
       <li><a href="#tabs">The tabs</a></li>
       <li><a href="#readings">Readings</a></li>
       <li><a href="#sleep">12V and car sleep</a></li>
       <li><a href="#car-watch">Car screens and watches</a></li>
+      <li><a href="#driftwood">Driftwood on the car's screen</a></li>
       <li><a href="#account">Your account</a></li>
       <li><a href="#privacy">Privacy</a></li>
       <li><a href="#trouble">Troubleshooting</a></li>
@@ -661,6 +673,10 @@ ${docHero("Help", "Using Ocean Live", "Getting connected, what each tab does, th
       <li>The app remembers it. Next time, tap <strong>Connect to</strong> and your adapter's name, or <strong>Choose a different adapter</strong>.</li>
     </ol>
     <p>In ${path("Settings", "Adapter")} you'll find <strong>Connect automatically when the app opens</strong> (on by default) and <strong>Forget saved adapter</strong>. The header shows the state: Connected, Connecting, Looking for adapters, Reconnecting or Not connected. In landscape, a <strong>Connect</strong> / <strong>Disconnect</strong> button sits at the top right.</p>
+
+    <h2 id="start-screen">The start screen</h2>
+    <p>From the next version, Ocean Live opens on a choice: <strong>OBD</strong> (the dashboard, battery, trips and fault codes through your adapter) or <strong>Driftwood Harbor</strong>. Back on Android, or Home on iPhone, returns to it. Everything on this page is under OBD.</p>
+    <p>The next version also uses the Driftwood look: light by day and deep sea at night. It follows your phone's light or dark setting.</p>
 
     <h2 id="tabs">The tabs</h2>
     <p>The Android and iPhone apps have the same five tabs at the bottom (on Android in landscape they move to a strip on the left): Live, Battery, Trips, Faults and Settings. The round <strong>?</strong> at the top opens "Any questions?". It answers from the Ocean owner guide and a fault code table, and when a question needs it, it can also search the web and look at Ocean Live's public GitHub (issues, releases and files); answers that do may list their sources. Answers come from an AI and can be wrong: if one is offensive, harmful or wrong, tap <strong>Report</strong> on it (<strong>Report answer</strong> on iPhone), pick a reason and send it to the developer.</p>
@@ -734,6 +750,9 @@ ${docHero("Help", "Using Ocean Live", "Getting connected, what each tab does, th
       <li>On iPhone (iOS 18 or later), a <strong>Live Activity</strong> shows charging progress on the Lock Screen and in the Dynamic Island.</li>
     </ul>
 
+    <h2 id="driftwood">Driftwood on the car's screen?</h2>
+    <p>Driftwood is a separate app from Ocean Live: the launcher for the Ocean's own centre screen, with navigation, music, the car's status and your apps in five spaces. It's free. See <a href="/driftwood">Get Driftwood</a>, the <a href="/driftwood-guide">Driftwood guide</a> for every space and setting, and <a href="/launcher">try it in your browser</a>. Something wrong with Driftwood? Use the <a href="/driftwood/report">Driftwood report form</a>.</p>
+
     <h2 id="account">Your account</h2>
     <p>From version 3.4, Ocean Live asks you to sign in once, with no password: with Google or a 6-digit code sent to your email, and on iPhone also with Sign in with Apple. The account keeps your "Any questions?" questions tied to you when you change phones. Your car data stays on your phone, and the app works offline after signing in.</p>
     <ul>
@@ -793,6 +812,7 @@ page({
       <div class="btns">
         <a class="btn btn-primary" href="/">Back to Ocean Live</a>
         <a class="btn btn-ghost" href="/driftwood">Driftwood</a>
+        <a class="btn btn-ghost" href="/driftwood-shell">Driftwood Shell key</a>
         <a class="btn btn-ghost" href="/site-index">All pages</a>
       </div>
     </div>
