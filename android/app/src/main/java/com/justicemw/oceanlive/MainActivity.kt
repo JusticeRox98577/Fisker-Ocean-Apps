@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -87,6 +88,20 @@ import com.justicemw.oceanlive.car.HistoryStore
 import com.justicemw.oceanlive.car.Status
 import com.justicemw.oceanlive.car.Tips
 import com.justicemw.oceanlive.ui.Aqua
+import android.content.res.Configuration
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.semantics.heading
+import com.justicemw.oceanlive.ui.BeachScene
+import com.justicemw.oceanlive.ui.Cyan
+import com.justicemw.oceanlive.ui.Driftwood
+import com.justicemw.oceanlive.ui.Ink
+import com.justicemw.oceanlive.ui.OnPrimary
+import com.justicemw.oceanlive.ui.Panel
+import com.justicemw.oceanlive.ui.Sora
+import com.justicemw.oceanlive.ui.StrokeIcon
+import com.justicemw.oceanlive.ui.TabIcon
+import com.justicemw.oceanlive.ui.WaveLine
+import com.justicemw.oceanlive.ui.driftwoodTypography
 import com.justicemw.oceanlive.ui.AskScreen
 import com.justicemw.oceanlive.ui.BackgroundBrush
 import com.justicemw.oceanlive.ui.BatteryScreen
@@ -118,8 +133,42 @@ class MainActivity : ComponentActivity() {
         // Before TipJar: its first Google Play query can find the pre-registration reward.
         PlayRewards.init(this)
         TipJar.init(this)
+        // Driftwood day colours, or the night palette when the phone is in dark theme. A theme change
+        // recreates the activity (uiMode isn't in configChanges), so this is read again then.
+        Driftwood.night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, background = Bg, surface = CardBg)) {
+            // Every Material role comes from Driftwood tokens, so no baseline purple can show in a default.
+            val track = com.justicemw.oceanlive.ui.Track
+            val violet = com.justicemw.oceanlive.ui.Violet
+            val bad = com.justicemw.oceanlive.ui.Bad
+            val scheme = if (Driftwood.night) {
+                darkColorScheme(
+                    primary = Aqua, onPrimary = OnPrimary, primaryContainer = track, onPrimaryContainer = Ink,
+                    secondary = Cyan, onSecondary = OnPrimary, secondaryContainer = track, onSecondaryContainer = Ink,
+                    tertiary = violet, onTertiary = OnPrimary, tertiaryContainer = track, onTertiaryContainer = Ink,
+                    background = Bg, onBackground = Ink, surface = CardBg, onSurface = Ink,
+                    surfaceVariant = track, onSurfaceVariant = Dim, surfaceTint = Aqua,
+                    surfaceBright = CardBg, surfaceDim = Bg, surfaceContainerLowest = Bg, surfaceContainerLow = CardBg,
+                    surfaceContainer = CardBg, surfaceContainerHigh = track, surfaceContainerHighest = track,
+                    inverseSurface = Ink, inverseOnSurface = Bg, inversePrimary = Driftwood.DeepSea,
+                    outline = Dim, outlineVariant = CardEdge, error = bad, onError = OnPrimary,
+                    errorContainer = track, onErrorContainer = Ink, scrim = Color.Black,
+                )
+            } else {
+                lightColorScheme(
+                    primary = Aqua, onPrimary = OnPrimary, primaryContainer = track, onPrimaryContainer = Ink,
+                    secondary = Cyan, onSecondary = OnPrimary, secondaryContainer = track, onSecondaryContainer = Ink,
+                    tertiary = violet, onTertiary = OnPrimary, tertiaryContainer = track, onTertiaryContainer = Ink,
+                    background = Bg, onBackground = Ink, surface = CardBg, onSurface = Ink,
+                    surfaceVariant = track, onSurfaceVariant = Dim, surfaceTint = Aqua,
+                    surfaceBright = CardBg, surfaceDim = track, surfaceContainerLowest = CardBg, surfaceContainerLow = CardBg,
+                    surfaceContainer = CardBg, surfaceContainerHigh = track, surfaceContainerHighest = track,
+                    inverseSurface = Ink, inverseOnSurface = Bg, inversePrimary = Driftwood.SeaFoam,
+                    outline = Dim, outlineVariant = CardEdge, error = bad, onError = OnPrimary,
+                    errorContainer = track, onErrorContainer = Ink, scrim = Color.Black,
+                )
+            }
+            MaterialTheme(colorScheme = scheme, typography = driftwoodTypography()) {
                 App(::keepScreenOn)
             }
         }
@@ -141,9 +190,9 @@ fun bluetoothPermissions(): Array<String> = buildList {
     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
 }.toTypedArray()
 
-private enum class Tab(@StringRes val label: Int, val glyph: String) {
-    Live(R.string.tab_live, "◉"), Battery(R.string.tab_battery, "▮"), Trips(R.string.tab_trips, "≋"),
-    Faults(R.string.tab_faults, "⚠"), Settings(R.string.tab_settings, "⚙"),
+private enum class Tab(@StringRes val label: Int, val icon: TabIcon) {
+    Live(R.string.tab_live, TabIcon.Live), Battery(R.string.tab_battery, TabIcon.Battery), Trips(R.string.tab_trips, TabIcon.Trips),
+    Faults(R.string.tab_faults, TabIcon.Faults), Settings(R.string.tab_settings, TabIcon.Settings),
 }
 
 @Composable
@@ -275,7 +324,7 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Header(
-                        state.status, state.adapterName, state.watchStatus, compact = wide, onAsk = onAsk,
+                        state.status, state.adapterName, state.watchStatus, compact = wide, onAsk = onAsk, tab = Tab.entries[tab],
                         action = if (wide) headerAction(
                             state.status, settings.adapterAddress != null,
                             onScan = { withBluetooth { Car.scan() } },
@@ -444,7 +493,7 @@ private fun headerAction(
 @Composable
 private fun Header(
     status: Status, adapter: String?, @androidx.annotation.StringRes watchStatus: Int,
-    compact: Boolean = false, action: HeaderAction? = null, onAsk: (() -> Unit)? = null,
+    compact: Boolean = false, action: HeaderAction? = null, onAsk: (() -> Unit)? = null, tab: Tab? = null,
 ) {
     val text = when (status) {
                 Status.Live -> stringResource(R.string.header_connected_to, adapter ?: stringResource(R.string.adapter_generic))
@@ -457,7 +506,7 @@ private fun Header(
             }
         val dot by animateColorAsState(
             when (status) {
-                Status.Live -> Aqua
+                Status.Live -> com.justicemw.oceanlive.ui.Good
                 Status.Watching -> com.justicemw.oceanlive.ui.Violet
                 Status.Connecting, Status.Reconnecting, Status.Scanning -> com.justicemw.oceanlive.ui.Warn
                 else -> Dim
@@ -465,8 +514,12 @@ private fun Header(
         )
     if (compact) {
         // One line to save height: title, status dot and text, and the connect button at the right.
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.app_name), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp).height(44.dp)
+                .clip(RoundedCornerShape(50)).background(CardBg).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.app_name), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Spacer(Modifier.width(12.dp))
             Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(8.dp))
@@ -480,17 +533,17 @@ private fun Header(
             } else if (action != null) {
                 Spacer(Modifier.width(8.dp))
                 Box(
-                    Modifier.height(34.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.height(34.dp).clip(RoundedCornerShape(50))
                         .then(
                             if (action.primary) Modifier.background(OceanBrush)
-                            else Modifier.border(1.dp, action.color.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+                            else Modifier.border(1.dp, action.color.copy(alpha = 0.5f), RoundedCornerShape(50)),
                         )
                         .clickable(onClick = action.onClick)
                         .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        stringResource(action.label), color = if (action.primary) Color(0xFF04121C) else action.color,
+                        stringResource(action.label), color = if (action.primary) OnPrimary else action.color,
                         fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                     )
                 }
@@ -498,29 +551,72 @@ private fun Header(
         }
         return
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.app_name), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(text, color = Dim, fontSize = 13.sp)
+    if (tab == null || tab == Tab.Live) {
+        // The Live tab: the beach scene with the name and status on a near-opaque Shell panel over its
+        // lower edge. Text never sits on the sky or the waves (brand/driftwood.md).
+        Box(Modifier.fillMaxWidth()) {
+            BeachScene(Modifier.fillMaxWidth().height(120.dp))
+            Row(
+                Modifier.padding(top = 62.dp, start = 18.dp, end = 18.dp, bottom = 6.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp)).background(Panel).border(1.dp, CardEdge, RoundedCornerShape(24.dp))
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.app_name), color = Aqua, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(R.string.nova_your_ocean), color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold,
+                        fontFamily = Sora, lineHeight = 32.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+                        Spacer(Modifier.width(8.dp))
+                        Text(text, color = Dim, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (onAsk != null) AskButton(onAsk)
+            }
         }
-        if (onAsk != null) {
-            AskButton(onAsk)
-            Spacer(Modifier.width(12.dp))
+        return
+    }
+    // The other tabs: a slim Deep sea band with the tab's name, the status and a Sea foam wave (the Trips mock-up).
+    val bandDot = when (status) {
+        Status.Live -> Driftwood.SeaFoam
+        Status.Watching -> Driftwood.Sand
+        Status.Connecting, Status.Reconnecting, Status.Scanning -> Driftwood.Sunshine
+        else -> Color(0xFFA9CDD2)
+    }
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).background(Driftwood.DeepSea).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(tab.label), color = Driftwood.Shell, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                    fontFamily = Sora, lineHeight = 32.sp, modifier = Modifier.semantics { heading() },
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(bandDot))
+                    Spacer(Modifier.width(8.dp))
+                    Text(text, color = Color(0xFFD6ECEE), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (onAsk != null) AskButton(onAsk, onDark = true)
         }
-        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+        WaveLine(Modifier.fillMaxWidth().height(20.dp).padding(top = 6.dp))
     }
 }
 
 /** The round "?" button in the header that opens "Any questions?". */
 @Composable
-private fun AskButton(onClick: () -> Unit) {
+private fun AskButton(onClick: () -> Unit, onDark: Boolean = false) {
     val label = stringResource(R.string.ask_title)
+    val color = if (onDark) Driftwood.Shell else Aqua
     Box(
-        Modifier.size(36.dp).clip(CircleShape).border(1.dp, Aqua.copy(alpha = 0.5f), CircleShape)
+        Modifier.size(44.dp).clip(CircleShape).border(1.5.dp, color.copy(alpha = 0.6f), CircleShape)
             .clickable(onClickLabel = label, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { Text("?", color = Aqua, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+    ) { Text("?", color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
 }
 
 /** Landscape navigation: the same five tabs in a slim rail on the left, to keep the height for content. */
@@ -533,18 +629,20 @@ private fun NavRail(selected: Int, showLabels: Boolean, onSelect: (Int) -> Unit)
     ) {
         Tab.entries.forEachIndexed { i, t ->
             val on = i == selected
-            val color by animateColorAsState(if (on) Aqua else Dim, tween(250), label = "rail")
+            val color by animateColorAsState(if (on) Cyan else Dim, tween(250), label = "rail")
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                // 48 dp touch target even without labels; the icon and marker stay centred.
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
                     .clickable(remember { MutableInteractionSource() }, null) { onSelect(i) }
                     .padding(vertical = if (showLabels) 6.dp else 5.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Text(t.glyph, color = color, fontSize = 18.sp)
+                StrokeIcon(t.icon, color, Modifier.size(22.dp))
                 if (showLabels) {
                     Text(
-                        stringResource(t.label), color = color, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        stringResource(t.label), color = color, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
                 Spacer(Modifier.height(if (showLabels) 4.dp else 2.dp))
@@ -560,20 +658,27 @@ private fun NavRail(selected: Int, showLabels: Boolean, onSelect: (Int) -> Unit)
 @Composable
 private fun NavBar(selected: Int, onSelect: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(Bg).navigationBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp),
+        // White bar with a Sand hairline on top (the mock-ups); Deep sea for the open tab, Muted ink for the rest.
+        Modifier.fillMaxWidth().background(CardEdge).padding(top = 1.dp).background(CardBg).navigationBarsPadding()
+            .padding(horizontal = 6.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceAround,
     ) {
         Tab.entries.forEachIndexed { i, t ->
             val on = i == selected
-            val color by animateColorAsState(if (on) Aqua else Dim, tween(250), label = "nav")
+            val color by animateColorAsState(if (on) Cyan else Dim, tween(250), label = "nav")
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                     .clickable(remember { MutableInteractionSource() }, null) { onSelect(i) }
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(t.glyph, color = color, fontSize = 18.sp)
-                Text(stringResource(t.label), color = color, fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                StrokeIcon(t.icon, color, Modifier.size(22.dp))
+                Spacer(Modifier.height(2.dp))
+                // 12 sp here only: five labels have to fit side by side ("Einstellungen" on a small phone).
+                Text(
+                    stringResource(t.label), color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(4.dp))
                 Box(
                     Modifier.width(if (on) 18.dp else 0.dp).height(3.dp).clip(RoundedCornerShape(2.dp))

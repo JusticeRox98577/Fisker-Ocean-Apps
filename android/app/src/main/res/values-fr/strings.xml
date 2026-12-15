@@ -692,8 +692,8 @@
     <string name="tips_banner_close">Masquer la suggestion de pourboire</string>
 
     <!-- SuperNova remote commands -->
-    <string name="nova_title">SuperNova</string>
-    <string name="nova_intro">Verrouillez, déverrouillez et lancez la climatisation depuis ce téléphone. Associez-le d’abord dans la voiture : sur l’écran de la voiture, Réglages → Cette Nova → Associer un téléphone affiche un code.</string>
+    <string name="nova_title">Driftwood Harbor</string>
+    <string name="nova_intro">Verrouillez, déverrouillez et lancez la climatisation depuis ce téléphone. Associez-le d’abord dans la voiture : sur l’écran de la voiture, Réglages → Cette Driftwood → Associer un téléphone affiche un code.</string>
     <string name="nova_code">Code affiché dans la voiture</string>
     <string name="nova_pair">Associer ce téléphone</string>
     <string name="nova_waiting">En attente d’approbation dans la voiture…</string>
@@ -706,13 +706,13 @@
     <string name="nova_speed">Vitesse</string>
     <string name="nova_phones">Téléphones associés</string>
     <string name="nova_slot">Celui-ci est l’emplacement %1$d</string>
-    <string name="nova_this_nova">Cette Nova</string>
+    <string name="nova_this_nova">Cette Driftwood</string>
     <string name="nova_device_id">ID de l’appareil</string>
     <string name="nova_firmware">Micrologiciel</string>
     <string name="nova_your_ocean">Votre Ocean</string>
     <string name="nova_checked_in">Connecté %1$s</string>
     <string name="nova_seen">Vu %1$s</string>
-    <string name="nova_not_checked_in">La Nova ne s’est pas encore connectée. Elle le fera une fois dans la voiture, avec du signal.</string>
+    <string name="nova_not_checked_in">Votre boîtier ne s’est pas encore connecté. Il le fera une fois dans la voiture, avec du signal.</string>
     <string name="nova_online">En ligne</string>
     <string name="nova_offline">Hors ligne</string>
     <string name="nova_checking">Vérification…</string>
@@ -739,7 +739,7 @@
     <string name="nova_signal_excellent">Excellent</string>
     <string name="nova_location">Position</string>
     <string name="nova_open_maps">Ouvrir dans Maps</string>
-    <string name="nova_no_gps">Pas encore de position GPS. La Nova en envoie une dès qu’elle capte.</string>
+    <string name="nova_no_gps">Pas encore de position GPS. Votre boîtier en envoie une dès qu’il capte.</string>
     <string name="nova_recent">Commandes récentes</string>
     <string name="nova_nothing_sent">Rien d’envoyé pour l’instant.</string>
     <string name="nova_cmd_expired">Expiré</string>
@@ -750,14 +750,14 @@
     <string name="nova_cmd_v12">12 V trop faible</string>
     <string name="nova_cmd_setup">Pas encore configuré</string>
     <string name="nova_cmd_other">Commande</string>
-    <string name="nova_light_listens">Cette Nova Light ne fait qu’écouter la voiture. Verrouiller, déverrouiller et la climatisation demandent une SuperNova.</string>
+    <string name="nova_light_listens">Cette Driftwood Buoy ne fait qu’écouter la voiture. Verrouiller, déverrouiller et la climatisation demandent une Driftwood Harbor.</string>
     <string name="nova_data_month">Données ce mois-ci</string>
     <string name="nova_data_of">sur 3 000 kB</string>
     <string name="nova_saving_12v">Préserve la 12 V</string>
-    <string name="nova_light_no_gps">La Nova Light n’a pas de GPS : elle ne peut pas montrer où est la voiture.</string>
-    <string name="nova_light_code_hint">Nova Light : saisissez le code de 12 lettres imprimé dans la boîte.</string>
-    <string name="nova_demo">Voir une Nova Light de démonstration</string>
-    <string name="nova_demo_banner">Démo : données d’exemple d’une Nova Light fictive, pas de votre voiture.</string>
+    <string name="nova_light_no_gps">La Driftwood Buoy n’a pas de GPS : elle ne peut pas montrer où est la voiture.</string>
+    <string name="nova_light_code_hint">Driftwood Buoy : saisissez le code de 12 lettres imprimé dans la boîte.</string>
+    <string name="nova_demo">Voir une Driftwood Buoy de démonstration</string>
+    <string name="nova_demo_banner">Démo : données d’exemple d’une Driftwood Buoy fictive, pas de votre voiture.</string>
     <string name="nova_demo_leave">Quitter la démo</string>
     <string name="nova_lock">Verrouiller</string>
     <string name="nova_unlock">Déverrouiller</string>
@@ -769,7 +769,8 @@
 
     <!-- start page: OBD or Nova -->
     <string name="home_obd_title">OBD</string>
+    <string name="home_subtitle">Que voulez-vous ouvrir ?</string>
     <string name="home_obd_body">Données en direct, batterie, trajets et codes défaut via votre adaptateur OBD.</string>
-    <string name="home_nova_title">Nova</string>
-    <string name="home_nova_body">Votre Nova : verrouillage, déverrouillage et climatisation depuis votre téléphone, et l’état de votre voiture.</string>
+    <string name="home_nova_title">Driftwood</string>
+    <string name="home_nova_body">Votre Driftwood : verrouillage, déverrouillage et climatisation depuis votre téléphone, et l’état de votre voiture.</string>
 </resources>

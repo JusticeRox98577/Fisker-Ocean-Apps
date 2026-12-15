@@ -345,7 +345,7 @@ describe("paying through Stripe", () => {
       .bind(await sha256(token), now).run();
     const id = (await env.DB.prepare("SELECT id FROM preorders WHERE email = 'ann@example.com'").first<{ id: number }>())!.id;
     const view = (await call("/api/reservation", { token })).body;
-    expect(view).toMatchObject({ product: "quasar", productName: "Nova Quasar", status: "deposit_requested", price: 50000, owed: { kind: "deposit", amount: 10000 } });
+    expect(view).toMatchObject({ product: "quasar", productName: "Driftwood Quasar", status: "deposit_requested", price: 50000, owed: { kind: "deposit", amount: 10000 } });
     const r = await call("/api/reservation/pay", { token, method: "card" });
     expect(r.body).toEqual({ url: "https://checkout.stripe.com/c/pay/cs_1" });
     expect(stripeCalls[0].body.get("line_items[0][price_data][unit_amount]")).toBe("10000");
@@ -376,7 +376,7 @@ describe("paying through Stripe", () => {
   });
   const row = async (id: number) => env.DB.prepare("SELECT status, warranty_cents, refunded_cents FROM preorders WHERE id = ?1").bind(id).first<any>();
 
-  it("offers the 3-year add-on only at the balance of a SuperNova reserved below $799", async () => {
+  it("offers the 3-year add-on only at the balance of a Driftwood Harbor reserved below $799", async () => {
     const old = await atBalance("old@example.com", 59900);
     const now = await atBalance("new@example.com", 79900);
     const early = await atBalance("early@example.com", 59900, "deposit_requested");

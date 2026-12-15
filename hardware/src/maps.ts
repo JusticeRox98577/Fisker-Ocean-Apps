@@ -643,7 +643,7 @@ function bearer(req: Request): string | null {
  */
 async function carAccount(req: Request, env: Env, ctx: ExecutionContext, net: string, now: number): Promise<string> {
   const token = bearer(req);
-  const signIn = () => new HttpError(401, "Sign in to Ocean Live in Nova to use maps.", { code: "signin_required" });
+  const signIn = () => new HttpError(401, "Sign in to Ocean Live in Driftwood to use maps.", { code: "signin_required" });
   if (!token) throw signIn();
   const hash = await sha256(token);
   const url = cacheUrl(env, keys.auth(hash));

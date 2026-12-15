@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0B2545">
-<meta name="color-scheme" content="dark">
-<title>Your reservation · Nova</title>
-<meta name="description" content="Confirm, check or cancel your Nova reservation.">
+<meta name="theme-color" content="#8fd6ee">
+<meta name="color-scheme" content="light">
+<title>Your reservation · Driftwood</title>
+<meta name="description" content="Confirm, check or cancel your Driftwood reservation.">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
 <script type="module" src="/reservation.js"></script>
 </head>
@@ -32,7 +33,6 @@
 <main id="main" tabindex="-1">
 <section class="doc-hero">
   <div class="wrap narrow">
-    <div class="lightbar" aria-hidden="true"></div>
     <div class="eyebrow">Your reservation</div>
     <h1 id="r-title" tabindex="-1">Checking your link…</h1>
   </div>
@@ -59,7 +59,7 @@
       <div class="pay-box" id="r-pay" hidden>
         <h2 class="h-sm" id="r-pay-title">Pay</h2>
         <p class="muted small" id="r-pay-line"></p>
-        <!-- EDIT: the 3-year add-on, offered at the balance to SuperNovas reserved at $599 (the server decides
+        <!-- EDIT: the 3-year add-on, offered at the balance to Driftwood Harbors reserved at $599 (the server decides
              who sees it and what it costs: src/preorders.ts, WARRANTY_ADDON_CENTS). -->
         <label class="consent warranty-opt" id="r-warranty-opt" hidden>
           <input type="checkbox" id="r-add-warranty">
@@ -96,8 +96,13 @@
 
 <footer class="foot wrap">
   <a href="/">Pre-order</a>
+  <a href="https://oceanlive.org/driftwood">Driftwood</a>
+  <a href="https://oceanlive.org/driftwood-guide">Guide</a>
+  <a href="https://oceanlive.org/driftwood-shell">Shell</a>
+  <a href="https://oceanlive.org/driftwood/report">Report a problem</a>
   <a href="https://oceanlive.org/privacy#preorders">Privacy</a>
   <a href="mailto:support@oceanlive.org">Contact</a>
+  <p class="foot-note">Ocean Live is an independent owner project, not affiliated with Fisker.</p>
 </footer>
 </body>
 </html>

@@ -71,7 +71,7 @@ interface ReleaseRow {
 
 /** A .nova image (fw/lib/novaboot): owner-signed, for the named chip. Returns its version or an error. */
 export function checkNova(img: Uint8Array, target: Target, ownerPub: Uint8Array): number | string {
-  if (img.length < 0x200 + 8 || u32(img, 0) !== 0x4d49564e || img[4] !== 1) return "That isn't a signed Nova image (.nova).";
+  if (img.length < 0x200 + 8 || u32(img, 0) !== 0x4d49564e || img[4] !== 1) return "That isn't a signed Driftwood image (.nova).";
   if (img[5] !== FW_TARGET[target]) return `That image is for the ${CHIP[img[5]] ?? "?"}.`;
   if (img[6] !== 0) return "That image is signed with a developer key. Releases must be signed with the owner key.";
   const size = u32(img, 12);
@@ -87,7 +87,7 @@ export function checkNova(img: Uint8Array, target: Target, ownerPub: Uint8Array)
     const named = /^(nova )?light/.test(name) ? "nrf-light" : /^(super)?nova/.test(name) && !name.includes("light") ? "nrf-nova" : "";
     if (named !== target) {
       return named
-        ? `That image is the ${named === "nrf-light" ? "Light" : "SuperNova"} build ("${name}"), not ${target}.`
+        ? `That image is the ${named === "nrf-light" ? "Driftwood Buoy" : "Driftwood Harbor"} build ("${name}"), not ${target}.`
         : `Name the image after its build when signing, so the two nRF9151 lines can't be mixed up: novaboot.py sign --name "${line} <version>".`;
     }
   }
@@ -434,7 +434,7 @@ export async function upload(env: Env, req: Request, now: number): Promise<Respo
   if (data.byteLength > MAX_UPLOAD || data.byteLength === 0) return json({ error: "Empty or too big." }, 400);
   const bytes = new Uint8Array(data);
   const m = meta((k) => url.searchParams.get(k));
-  if (m.channel === "dev" && target !== "nrf-light") return json({ error: "The dev channel is only for Nova Light builds (dev TX boxes)." }, 400);
+  if (m.channel === "dev" && target !== "nrf-light") return json({ error: "The dev channel is only for Driftwood Buoy builds (dev TX boxes)." }, 400);
   let version: number;
   if (APP_TARGETS.has(target)) {
     version = Number(url.searchParams.get("version"));
@@ -446,7 +446,7 @@ export async function upload(env: Env, req: Request, now: number): Promise<Respo
     const v = checkNova(bytes, target, owner);
     if (typeof v === "string") return json({ error: v }, 400);
     if (target === "nrf-light" && bytes.length > 0x58000) {
-      return json({ error: "Too big for a Nova Light: its staging area holds 352 KB (header, TF-M and firmware)." }, 400);
+      return json({ error: "Too big for a Driftwood Buoy: its staging area holds 352 KB (header, TF-M and firmware)." }, 400);
     }
     version = v;
     m.label = m.label || fwLabel(v);
@@ -526,7 +526,7 @@ export async function readOtaZip(bucket: R2Bucket, key: string): Promise<{ size:
 
 /** POST /api/admin/releases/register */
 export async function register(env: Env, body: Record<string, unknown>, now: number): Promise<Response> {
-  if (body.channel === "dev") return json({ error: "The dev channel is only for Nova Light builds (dev TX boxes)." }, 400);
+  if (body.channel === "dev") return json({ error: "The dev channel is only for Driftwood Buoy builds (dev TX boxes)." }, 400);
   if (COMPANION_TARGETS.has(String(body.target))) return registerExternal(env, body, now);
   if (!env.RELEASES) return json({ error: "The RELEASES bucket isn't set up." }, 500);
   if (body.target !== "android") return json({ error: "Only Android OTAs are registered from R2." }, 400);
@@ -555,7 +555,7 @@ export function externalError(body: Record<string, unknown>): string | null {
   const size = Number(body.size), version = Number(body.version);
   if (!Number.isInteger(version) || version <= 0) return "Give the app's versionCode.";
   if (!Number.isInteger(size) || size <= 0 || size > 300 * 1024 * 1024) return "Give the APK's size in bytes (300 MB at most).";
-  if (!/^[0-9a-f]{64}$/.test(String(body.sha256 ?? "").toLowerCase())) return "Give the APK's SHA-256 (64 hex digits): Nova checks it.";
+  if (!/^[0-9a-f]{64}$/.test(String(body.sha256 ?? "").toLowerCase())) return "Give the APK's SHA-256 (64 hex digits): Driftwood checks it.";
   return null;
 }
 

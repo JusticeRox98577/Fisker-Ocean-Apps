@@ -1,8 +1,8 @@
-// The Nova report form (oceanlive.org/nova/report): owners of the Ocean send a problem, idea or question
-// about Nova, the launcher on the car's center screen. Each report is stored privately in R2 and emailed to
+// The Driftwood report form (oceanlive.org/driftwood/report; Driftwood was called Nova): owners of the Ocean
+// send a problem, idea or question about Driftwood, the launcher on the car's centre screen. Each report is stored privately in R2 and emailed to
 // the project owner. It replaced the public GitHub issue form, so photos of a car's screen are not public.
 //
-//   POST /api/nova/report   multipart/form-data (the fields in FIELDS, plus up to 3 "photos")
+//   POST /api/nova/report   (the old name stays: it's an API path) multipart/form-data (the fields in FIELDS, plus up to 3 "photos")
 //                           -> 200 {ok:true, number:"NR-123456", emailed:true|false}
 //                           -> 4xx {error:"...", field?:"<name>"}
 //
@@ -46,18 +46,23 @@ const HOUR_MS = 3600 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 const KINDS = { problem: "Something doesn't work", idea: "Idea or request", question: "Question" };
-const VERSIONS = { "1.0.0": "1.0.0 (public)", "0.1.x": "0.1.x (test build)", unsure: "Not sure" };
+const VERSIONS = { "2.0": "2.0 (public)", "1.0.0": "1.0.0", "0.1.x": "0.1.x (test build)", unsure: "Not sure" };
 const OS_VERSIONS = { "2.1": "2.1", "2.2": "2.2", "2.2.3": "2.2.3", "2.5": "2.5", "2.5.2": "2.5.2", "2.6": "2.6", "2.6.1": "2.6.1", "2.7": "2.7", other: "Other or not sure" };
 const INSTALLED = {
   adb: "adb from a computer",
   coastplay: "CoastPlay",
   autokit: "AutoKit",
-  usb_key: "Nova Setup USB key / Nova Pico",
+  usb_key: "Driftwood Setup USB key / Driftwood Shell",
+  switch: "Moved automatically from a test build (Driftwood Switch)",
   someone_else: "Someone else installed it",
   unsure: "Not sure",
 };
 
-const choice = (map, label) => ({ type: "choice", map, label, required: true });
+// Where Driftwood runs, and where it reads the car (both optional).
+const PLATFORMS = { centre_screen: "Centre screen", ai_box: "AI box", pulse: "Pulse", harbor: "Driftwood Harbor" };
+const SOURCES = { both: "Both (recommended): head unit and OBD adapter", head_unit: "Head unit", obd: "OBD adapter", demo: "Demo car" };
+
+const choice = (map, label, required = true) => ({ type: "choice", map, label, required });
 const line = (max, label, extra = {}) => ({ type: "line", max, label, ...extra });
 const multi = (max, label, extra = {}) => ({ type: "text", max, label, ...extra });
 
@@ -66,11 +71,13 @@ const multi = (max, label, extra = {}) => ({ type: "text", max, label, ...extra 
 export const FIELDS = {
   discord: line(40, "Discord username", { required: true, min: 2, pattern: /^[\p{L}\p{N}_.#-]+$/u, hint: "letters, numbers, dots and underscores" }),
   kind: choice(KINDS, "What kind of report"),
-  version: choice(VERSIONS, "Nova version"),
+  version: choice(VERSIONS, "Driftwood version"),
   build: line(7, "Build number", { required: true, pattern: /^\d+$/, hint: "only digits, like 72" }),
   os: choice(OS_VERSIONS, "Car software version"),
   icc_app: line(100, "ICC app string", { pattern: /^[\w.+\- ]+$/, hint: "letters, numbers, dots and dashes" }),
-  installed: choice(INSTALLED, "How Nova was installed"),
+  installed: choice(INSTALLED, "How Driftwood was installed"),
+  platform: choice(PLATFORMS, "Where Driftwood runs", false),
+  source: choice(SOURCES, "Car data", false),
   others: line(300, "Other apps"),
   feedback_no: line(20, "Feedback number", { pattern: /^[\w#-]+$/, hint: "letters, numbers and dashes" }),
   what: multi(5000, "What happened", { required: true, min: 10 }),
@@ -228,14 +235,16 @@ const quote = (s) => defang(s).split("\n").map((l) => `> ${l}`).join("\n");
  */
 export function reportEmail(r, number, photos, deleteAfter = "") {
   const one = (s) => defang(cleanLine(s));
-  const subject = `Nova ${r.kind === "problem" ? "problem" : r.kind === "idea" ? "idea" : "question"} ${number} from ${one(r.discord)}`.slice(0, 200);
+  const subject = `Driftwood ${r.kind === "problem" ? "problem" : r.kind === "idea" ? "idea" : "question"} ${number} from ${one(r.discord)}`.slice(0, 200);
   const rows = [
     ["Report", number],
     ["Discord", r.discord],
     ["Kind", KINDS[r.kind]],
-    ["Nova", `${VERSIONS[r.version]}, build ${r.build}`],
+    ["Driftwood", `${VERSIONS[r.version]}, build ${r.build}`],
     ["Car OS", OS_VERSIONS[r.os]],
     ["Installed with", INSTALLED[r.installed]],
+    ["Runs on", PLATFORMS[r.platform]],
+    ["Car data", SOURCES[r.source]],
     ["ICC app", r.icc_app],
     ["Other apps", r.others],
     ["Feedback number", r.feedback_no],
@@ -243,7 +252,7 @@ export function reportEmail(r, number, photos, deleteAfter = "") {
     ["Photos", photos.length ? `${photos.length} attached` : "none"],
   ].filter(([, v]) => v);
   const text = [
-    `A new Nova report from the form on oceanlive.org/nova/report.`,
+    `A new Driftwood report from the form on oceanlive.org/driftwood/report.`,
     rows.map(([k, v]) => `${k}: ${one(v)}`).join("\n"),
     `What happened:\n${quote(r.what)}`,
     r.steps ? `How to make it happen again:\n${quote(r.steps)}` : "",
@@ -269,7 +278,7 @@ async function sendReport(env, report, number, photos, deleteAfter) {
       to,
       subject,
       text,
-      label: "Nova report",
+      label: "Driftwood report",
       ...(report.email ? { replyTo: report.email } : {}),
       ...(photos.length ? { attachments: photos.map((p) => ({ filename: p.name, contentType: p.type, content: p.bytes })) } : {}),
     });
@@ -286,7 +295,7 @@ export async function handleReport(request, env, now = Date.now()) {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, { Allow: "POST" });
   if (!env.DOWNLOADS) return bad("The report form isn't available right now. Please try again later, or ask on Discord.", undefined, 503);
   const type = request.headers.get("Content-Type") || "";
-  if (!/^multipart\/form-data\s*;/i.test(type)) return bad("Send the report with the form on oceanlive.org/nova/report.", undefined, 415);
+  if (!/^multipart\/form-data\s*;/i.test(type)) return bad("Send the report with the form on oceanlive.org/driftwood/report.", undefined, 415);
   if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY) return bad("The report is too large. Photos can be 12 MB together.", PHOTO_FIELD, 413);
 
   // Limits first, before the body is read: every POST counts as an attempt for its network, and a

@@ -102,7 +102,7 @@ describe("account page files", () => {
   it("are 404 on api.oceanlive.org and workers.dev", async () => {
     const s = server();
     for (const host of [API, DEV]) {
-      for (const path of ["/", "/index.html", "/account.js", "/account.css", "/fonts/inter-latin.woff2"]) {
+      for (const path of ["/", "/index.html", "/account.js", "/account.css", "/fonts/nunito-sans-latin.woff2"]) {
         const res = await s.call(`${host}${path}`);
         expect(res.status, `${host}${path}`).toBe(404);
         expect(res.headers.get("Content-Type")).toContain("application/json");

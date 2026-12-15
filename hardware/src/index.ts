@@ -339,6 +339,11 @@ export default {
         return await releases.file(env, req, Number(fileId[1]));
       }
       switch (url.pathname) {
+        case "/api/health":
+          // For status.oceanlive.org ("Driftwood updates and maps"): the database answers and, when
+          // bound, the release bucket can be listed. Nothing private in the answer.
+          if (req.method !== "GET" && req.method !== "HEAD") return wrongMethod("GET, HEAD");
+          return await health(env);
         case "/api/info":
           if (req.method !== "GET" && req.method !== "HEAD") return wrongMethod("GET, HEAD");
           return json({ open: !isClosed(env) });
@@ -510,3 +515,20 @@ export default {
     }
   },
 };
+
+/** GET /api/health: { ok } — true when D1 answers and the release bucket (if bound) can be listed. A good
+ *  answer is remembered for 30 s in this isolate, so calling it in a loop doesn't run storage operations each
+ *  time; a bad one is never remembered, so recovery shows at once. */
+let healthyUntil = 0;
+async function health(env: Env): Promise<Response> {
+  try {
+    if (Date.now() >= healthyUntil) {
+      await env.DB.prepare("SELECT 1").first();
+      if (env.RELEASES) await env.RELEASES.list({ limit: 1 });
+      healthyUntil = Date.now() + 30_000;
+    }
+    return json({ ok: true }, 200, { "Cache-Control": "no-store" });
+  } catch {
+    return json({ ok: false }, 503, { "Cache-Control": "no-store" });
+  }
+}

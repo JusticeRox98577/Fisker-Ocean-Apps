@@ -218,7 +218,7 @@ export async function claim(env: Env, b: Record<string, unknown>, now: number): 
   if (mine) return json({ uid: row.uid, slot: mine.slot }); // this phone again: the same answer
   let slot = 0;
   while (slot < MAX_PHONES && results.some((p) => p.slot === slot)) slot++;
-  if (slot >= MAX_PHONES) return json({ error: "Four phones are paired with this Nova already." }, 409);
+  if (slot >= MAX_PHONES) return json({ error: "Four phones are paired with this Driftwood box already." }, 409);
   await env.DB.prepare("INSERT INTO phones (uid, slot, pub, name, paired_at) VALUES (?1, ?2, ?3, ?4, ?5)")
     .bind(row.uid, slot, hex(pub), String(b.phoneName ?? "Phone").slice(0, 40), now).run();
   return json({ uid: row.uid, slot });
@@ -232,10 +232,10 @@ export async function pairStart(env: Env, b: Record<string, unknown>, now: numbe
   const light = await env.DB.prepare(
     "SELECT 1 FROM boxes WHERE uid = ?1 AND kind = 'light' UNION ALL SELECT 1 FROM box_codes WHERE uid = ?1",
   ).bind(b.uid).first();
-  if (light) return json({ error: "A Nova Light pairs with the code inside its box." }, 403);
+  if (light) return json({ error: "A Driftwood Buoy pairs with the code inside its box." }, 403);
   // only the car itself may start a pairing: the uid alone is printed on the board and sent in every check-in
   const auth = await deviceSigned(env, b.uid, b, signed, now, "pair_t");
-  if (auth !== "ok") return json({ error: auth === "none" ? "This Nova's device key isn't registered." : "Not signed by this Nova." }, 403);
+  if (auth !== "ok") return json({ error: auth === "none" ? "This Driftwood box's device key isn't registered." : "Not signed by this Driftwood box." }, 403);
   const c = code();
   const secret = randomToken();
   await env.DB.prepare("INSERT INTO pairings (code, uid, created_at, expires_at, secret_hash) VALUES (?1, ?2, ?3, ?4, ?5)")
@@ -315,7 +315,7 @@ async function phoneKey(env: Env, uid: string, slot: number): Promise<Uint8Array
 export async function command(env: Env, b: Record<string, unknown>, now: number): Promise<Response> {
   if (!uidOk(b.uid)) return json({ error: "uid" }, 400);
   const c = unhex(b.cmd);
-  if (!c || c.length !== 104 || u32(c, 0) !== 0x4d43564e || c[4] !== 1) return json({ error: "That isn't a Nova command." }, 400);
+  if (!c || c.length !== 104 || u32(c, 0) !== 0x4d43564e || c[4] !== 1) return json({ error: "That isn't a Driftwood box command." }, 400);
   if (hex(c.slice(8, 20)) !== b.uid) return json({ error: "The command is for another car." }, 400);
   const key = await phoneKey(env, b.uid, c[32]);
   if (!key || !ed25519.verify(c.slice(40), c.slice(0, 40), key)) return json({ error: "Not signed by a phone paired with this car." }, 403);

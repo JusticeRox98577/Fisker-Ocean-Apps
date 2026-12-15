@@ -5,6 +5,8 @@ export interface Env {
   SITE_URL: string;
   API_URL: string;
   MAIL_URL: string;
+  /** hardware.oceanlive.org's health check: Driftwood updates, maps and pre-orders. */
+  HARDWARE_URL: string;
   /** Optional message shown at the top of the page. */
   NOTICE?: string;
   /** Seconds a /api/status answer is reused (0: never). */

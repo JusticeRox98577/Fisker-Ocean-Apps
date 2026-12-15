@@ -97,7 +97,7 @@ fun SupportScreen(state: TipJar.State, onBuy: (Activity, String) -> Unit, onRetr
                 )
             }
             Text(
-                stringResource(R.string.tips_title), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                stringResource(R.string.tips_title), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() },
             )
             Spacer(Modifier.height(8.dp))
@@ -113,7 +113,7 @@ fun SupportScreen(state: TipJar.State, onBuy: (Activity, String) -> Unit, onRetr
             }
 
             Spacer(Modifier.height(14.dp))
-            Text(stringResource(R.string.tips_store_note), color = Dim, fontSize = 12.sp)
+            Text(stringResource(R.string.tips_store_note), color = Dim, fontSize = 13.sp)
         }
     }
 }
@@ -181,8 +181,8 @@ private fun TipRow(offer: TipJar.Offer, featured: Boolean, buying: Boolean, enab
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(name, color = if (enabled || buying) Color.White else Dim, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            offer.description?.let { Text(it, color = Dim, fontSize = 12.sp) }
+            Text(name, color = if (enabled || buying) Ink else Dim, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            offer.description?.let { Text(it, color = Dim, fontSize = 13.sp) }
         }
         Spacer(Modifier.width(12.dp))
         Box(Modifier.widthIn(min = 72.dp), contentAlignment = Alignment.CenterEnd) {
@@ -194,7 +194,7 @@ private fun TipRow(offer: TipJar.Offer, featured: Boolean, buying: Boolean, enab
                     offer.price,
                     color = when {
                         !enabled -> Dim
-                        featured -> Color(0xFF04121C)
+                        featured -> OnPrimary
                         else -> Aqua
                     },
                     fontSize = 15.sp, fontWeight = FontWeight.Bold,
@@ -219,7 +219,7 @@ private fun ThankYou(onDone: () -> Unit) {
             HeartBurst(Modifier.size(120.dp))
             Spacer(Modifier.height(6.dp))
             Text(
-                stringResource(R.string.tips_thanks_title), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                stringResource(R.string.tips_thanks_title), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             Spacer(Modifier.height(6.dp))
@@ -300,7 +300,7 @@ fun TipBanner(onSupport: () -> Unit, onClose: () -> Unit) {
             .border(1.dp, CardEdge, RoundedCornerShape(18.dp)).padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.tips_banner_text), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.tips_banner_text), color = Ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
         Text(
             stringResource(R.string.tips_banner_support), color = Aqua, fontSize = 14.sp, fontWeight = FontWeight.Bold,
@@ -323,8 +323,8 @@ fun SupportRow(onClick: () -> Unit) {
     Card(Modifier.clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.tips_title), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.tips_settings_note), color = Dim, fontSize = 12.sp)
+                Text(stringResource(R.string.tips_title), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.tips_settings_note), color = Dim, fontSize = 13.sp)
             }
             Text("›", color = Aqua, fontSize = 22.sp)
         }

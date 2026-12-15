@@ -26,6 +26,8 @@ const byVersion = (a, b) => b.path.localeCompare(a.path, "en", { numeric: true }
 
 const GROUPS = [
   ["start", "Start here", ["/", "/help", "/about", "/news"]],
+  ["driftwood", "Driftwood", ["/driftwood", "/driftwood-guide", "/driftwood-shell", "/driftwood/report", "/launcher"]],
+  ["hardware", "Driftwood hardware", ["/plan", "/inside"]],
   ["tools", "Tools", ["/calculators", "/roadmap", "/community"]],
   ["releases", "Releases", ["/releases"], under("/releases/").sort(byVersion)],
   ["codes", "Fault codes", ["/codes"], under("/codes/")],
@@ -47,7 +49,7 @@ const homeTitle = (x) => (x.path === "/" ? "Home" : x.title);
 page({
   file: "site-index.html",
   title: "All pages · Ocean Live",
-  description: "Every page on oceanlive.org in one place: help, calculators, releases, the roadmap, community notes, fault codes, modules, the glossary, privacy and more.",
+  description: "Every page on oceanlive.org in one place: Driftwood, help, calculators, releases, the roadmap, community notes, fault codes, modules, the glossary, privacy and more.",
   canonical: SELF,
   body: docPage(docHero("All pages", "Everything on oceanlive.org", `${pages.length + 1} pages, grouped. Also: <a href="https://account.oceanlive.org/" rel="noopener">your account</a> and <a href="https://status.oceanlive.org/" rel="noopener">service status</a>.`), `
     ${crumbs([["/", "Home"], [null, "All pages"]])}

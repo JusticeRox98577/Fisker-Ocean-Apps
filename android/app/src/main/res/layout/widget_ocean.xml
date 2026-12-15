@@ -12,19 +12,19 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="—"
-        android:textColor="#4FD1C5"
+        android:textColor="#7FD6CB"
         android:textSize="30sp"
         android:textStyle="bold" />
     <TextView
         android:id="@+id/widget_range"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="#FFFFFF"
+        android:textColor="#FBF4E6"
         android:textSize="13sp" />
     <TextView
         android:id="@+id/widget_status"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="#8A9BA8"
-        android:textSize="11sp" />
+        android:textColor="#D6ECEE"
+        android:textSize="13sp" />
 </LinearLayout>

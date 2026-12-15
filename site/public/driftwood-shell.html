@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Make a Driftwood Shell install key · Ocean Live</title>
+<meta name="description" content="Turn an RP2040 board into the Driftwood Shell, a USB key that installs Driftwood on a Fisker Ocean: download the firmware, flash it, then install from the car. With diagrams.">
+<link rel="canonical" href="https://oceanlive.org/driftwood-shell">
+<meta property="og:url" content="https://oceanlive.org/driftwood-shell">
+<meta name="theme-color" content="#fbf4e6">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ocean Live">
+<meta property="og:title" content="Make a Driftwood Shell install key · Ocean Live">
+<meta property="og:description" content="Turn an RP2040 board into the Driftwood Shell, a USB key that installs Driftwood on a Fisker Ocean: download the firmware, flash it, then install from the car. With diagrams.">
+<meta property="og:image" content="https://oceanlive.org/icons/icon-512.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:image:alt" content="The Ocean Live app icon">
+<meta name="twitter:card" content="summary">
+<link rel="preload" href="/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"><i></i></div>
+
+<header class="site-header" id="top">
+  <nav class="wrap nav" aria-label="Main">
+    <a class="brand" href="/" aria-label="Ocean Live home">
+      <span class="brand-logo"><img src="/img/driftwood-mark.svg" width="38" height="38" alt="" decoding="async"></span>
+      Ocean Live
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <ul class="nav-links" id="nav-links">
+      <li><a href="/driftwood">Driftwood</a></li>
+      <li><a href="/#app">Phone app</a></li>
+      <li><a href="/#family">Hardware</a></li>
+      <li><a href="/help">Help</a></li>
+      <li><a href="/codes">Fault codes</a></li>
+      <li><a href="/driftwood/report">Report a problem</a></li>
+      <li><a href="/site-index">All pages</a></li>
+      <li class="nav-menu-only"><a href="/#download">Downloads</a></li>
+    </ul>
+    <a class="btn btn-primary btn-small nav-cta" href="/#download">Downloads</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="beach doc-hero">
+  <svg class="beach-sun" viewBox="0 0 220 220" aria-hidden="true" focusable="false"><circle cx="110" cy="110" r="108" fill="#ffc861" opacity=".25"/><circle cx="110" cy="110" r="74" fill="#ffc861"/></svg>
+  <div class="wrap narrow">
+    <div class="shell-panel">
+      <div class="eyebrow">Driftwood · Install key</div>
+      <h1>Make a Driftwood Shell install key</h1>
+      <p>Turn a small RP2040 board into a USB key that installs Driftwood on a Fisker Ocean, with no phone and no computer in the car.</p>
+    </div>
+  </div>
+  <svg class="beach-waves" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <path class="w1" d="M-40 62 C 160 34, 340 92, 540 62 S 900 32, 1080 62 S 1320 92, 1480 60 V200 H-40 Z" fill="#5cb8c9"/>
+    <path class="w2" d="M-40 98 C 180 72, 380 122, 600 96 S 960 70, 1160 100 S 1380 118, 1480 94 V200 H-40 Z" fill="#2c8fa6"/>
+    <path d="M0 132 C 220 108, 420 154, 660 130 S 1000 110, 1220 134 S 1380 148, 1440 132 V200 H0 Z" fill="#0b4f6c"/>
+    <path d="M0 162 C 260 144, 520 180, 820 160 S 1240 144, 1440 160 V200 H0 Z" fill="#ead0a0"/>
+    <path d="M0 172 C 260 156, 520 190, 820 170 S 1240 154, 1440 170 V200 H0 Z" fill="#f3dcb0"/>
+    <path d="M0 190 C 300 180, 600 198, 900 188 S 1300 182, 1440 190 V200 H0 Z" fill="#fbf4e6"/>
+  </svg>
+</section>
+
+<section class="section"><div class="wrap narrow">
+  <p><a class="btn btn-primary" href="/files/driftwood-shell.uf2" download>Download the firmware (driftwood-shell.uf2, 87 KB)</a></p>
+  <p class="note-hand">SHA-256 starts with d678a4665eb17fa6. The Driftwood Shell was called the Nova Pico before December 2026.</p>
+
+  <div class="callout"><p><strong>Already have a test build (0.1.x)?</strong> You don't need a key: Driftwood shows "Move to the regular Driftwood" in Park. <a href="/driftwood-guide#test-builds">How the move works</a>.</p></div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>A <strong>Waveshare RP2040-Zero</strong>, the board the firmware is built for. A Raspberry Pi Pico should also work but hasn't been tested yet.</li>
+    <li>A computer once (Windows, Mac or Linux) and a USB cable that carries data, not a charge-only one.</li>
+    <li>The car in <strong>Park</strong>, switched on and online (Wi-Fi or its own connection). About 5 minutes.</li>
+  </ul>
+  <p>Prefer a ready-made key? It will be in the <a href="https://hardware.oceanlive.org/parts">parts shop</a> (price coming soon). Until then, making one takes a few minutes with the steps below.</p>
+
+  <h2>Part 1: make the key on a computer</h2>
+  <ol class="steps">
+    <li><span>Download <strong>driftwood-shell.uf2</strong> with the button above.</span></li>
+    <li><span>Hold the <strong>BOOT</strong> button on the board, plug it into the computer, then let go.</span></li>
+    <li><span>A drive called <strong>RPI-RP2</strong> appears. Drag <strong>driftwood-shell.uf2</strong> onto it.</span></li>
+    <li><span>The drive disappears by itself: the board has restarted as the install key. Unplug it. About 30 seconds in all.</span></li>
+  </ol>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 820 320" role="img" aria-labelledby="d1t">
+      <title id="d1t">The RP2040-Zero from above: USB-C socket at the top edge, BOOT button on the left, RESET on the right.</title>
+      <rect x="300" y="60" width="200" height="230" rx="16" fill="#0b4f6c"/>
+      <rect x="358" y="40" width="84" height="36" rx="10" fill="#c9d3d6" stroke="#8aa0a8" stroke-width="2"/>
+      <rect x="374" y="51" width="52" height="12" rx="6" fill="#5f7a85"/>
+      <path d="M400 40 V 6" stroke="#8aa0a8" stroke-width="10" stroke-linecap="round"/>
+      <rect x="350" y="140" width="100" height="100" rx="8" fill="#14384a"/>
+      <text x="400" y="196" text-anchor="middle" class="b" fill="#cfe7ea">RP2040</text>
+      <rect x="318" y="100" width="42" height="28" rx="7" fill="#ffc861"/>
+      <rect x="440" y="100" width="42" height="28" rx="7" fill="#cfe7ea"/>
+      <path d="M318 114 H 210" stroke="#d99a1e" stroke-width="4"/>
+      <circle cx="208" cy="114" r="6" fill="#d99a1e"/>
+      <text x="24" y="108" class="b">BOOT button</text>
+      <text x="24" y="132" class="m">hold it while plugging in</text>
+      <path d="M482 114 H 590" stroke="#2c8fa6" stroke-width="4"/>
+      <circle cx="592" cy="114" r="6" fill="#2c8fa6"/>
+      <text x="606" y="108" class="b">RESET</text>
+      <text x="606" y="132" class="m">not needed</text>
+      <text x="456" y="24" class="b">USB-C cable to the computer</text>
+      <text x="400" y="314" text-anchor="middle" class="m">Waveshare RP2040-Zero, about 2 × 2.3 cm</text>
+    </svg>
+    <figcaption>Hold BOOT, plug the cable in, then let go of BOOT.</figcaption>
+  </figure>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 820 240" role="img" aria-labelledby="d2t">
+      <title id="d2t">Dragging driftwood-shell.uf2 from the Downloads folder onto the RPI-RP2 drive.</title>
+      <rect x="20" y="30" width="300" height="180" rx="16" fill="#fbf4e6" stroke="#dccaa6" stroke-width="2"/>
+      <text x="42" y="64" class="b">Downloads</text>
+      <rect x="40" y="92" width="260" height="58" rx="12" fill="#e2f5f9"/>
+      <rect x="56" y="104" width="30" height="34" rx="4" fill="#0b4f6c"/>
+      <text x="100" y="127" class="b">driftwood-shell.uf2</text>
+      <path d="M330 122 C 400 80, 440 80, 498 114" stroke="#0b4f6c" stroke-width="5" fill="none" stroke-dasharray="10 8"/>
+      <path d="M506 118 L 486 118 L 496 102 Z" fill="#0b4f6c"/>
+      <text x="416" y="70" text-anchor="middle" class="b">drag</text>
+      <rect x="510" y="30" width="290" height="180" rx="16" fill="#fbf4e6" stroke="#dccaa6" stroke-width="2"/>
+      <rect x="610" y="62" width="90" height="62" rx="10" fill="#ffc861"/>
+      <rect x="625" y="80" width="60" height="8" rx="4" fill="#0e2a36" opacity=".35"/>
+      <text x="655" y="156" text-anchor="middle" class="b">RPI-RP2</text>
+      <text x="655" y="182" text-anchor="middle" class="m">the board, as a drive</text>
+    </svg>
+    <figcaption>When the RPI-RP2 drive disappears, the key is ready.</figcaption>
+  </figure>
+
+  <div class="callout sand"><p><strong>No RPI-RP2 drive?</strong> Try another cable (many are charge-only) or another USB port, and keep BOOT held while you plug in.</p></div>
+
+  <h2>Part 2: install Driftwood in the car</h2>
+  <ol class="steps">
+    <li><span>Plug the key into a USB port next to the car's screen.</span></li>
+    <li><span>A window asks which app should open the USB device. Choose <strong>Files</strong> (it may say <strong>MTP Host</strong>).</span></li>
+    <li><span>Files shows the setup app, <strong>Driftwood Setup.apk</strong> (keys made before the new name show <strong>Nova Setup.apk</strong>). Press and hold it, open the ⋮ menu, choose <strong>Copy to…</strong>, pick the car's storage, open <strong>Manual</strong> and tap <strong>Copy</strong>. Android won't install straight from the key.</span></li>
+    <li><span>Open <strong>Manual</strong>, tap the file, then <strong>Install</strong>. If Android says it isn't allowed to install apps from this source, tap <strong>Settings</strong>, switch it on, go back and tap <strong>Install</strong>.</span></li>
+    <li><span>Tap <strong>Open</strong>, then <strong>Install Driftwood</strong>. Driftwood Setup downloads the newest Driftwood and checks it is signed by Ocean Live.</span></li>
+    <li><span>Android asks once more: tap <strong>Install</strong>, then <strong>Open</strong>, and follow Driftwood's setup. Unplug the key. Driftwood updates itself from then on.</span></li>
+  </ol>
+
+  <div class="diagram-row">
+    <figure class="diagram">
+      <svg viewBox="0 0 300 220" role="img" aria-labelledby="d3t">
+        <title id="d3t">Step 2: the car asks which app opens the USB device; Files is chosen.</title>
+        <rect x="10" y="10" width="280" height="200" rx="18" fill="#0e2a36"/>
+        <rect x="40" y="40" width="220" height="140" rx="14" fill="#fbf4e6"/>
+        <text x="60" y="72" class="b">Open with</text>
+        <rect x="56" y="88" width="188" height="36" rx="10" fill="#ffc861"/>
+        <text x="72" y="112" class="b">Files</text>
+        <text x="72" y="152" class="m">Android Auto</text>
+      </svg>
+      <figcaption>Step 2: choose Files.</figcaption>
+    </figure>
+    <figure class="diagram">
+      <svg viewBox="0 0 300 220" role="img" aria-labelledby="d4t">
+        <title id="d4t">Step 3: in Files, copy the setup file to the Manual folder on the car's storage.</title>
+        <rect x="10" y="10" width="280" height="200" rx="18" fill="#0e2a36"/>
+        <rect x="40" y="40" width="220" height="140" rx="14" fill="#fbf4e6"/>
+        <rect x="56" y="58" width="188" height="36" rx="10" fill="#e2f5f9"/>
+        <text x="70" y="82" class="b">Setup .apk</text>
+        <text x="226" y="82" text-anchor="end" class="b">⋮</text>
+        <path d="M150 100 V 128" stroke="#0b4f6c" stroke-width="4"/>
+        <path d="M140 122 L 150 136 L 160 122 Z" fill="#0b4f6c"/>
+        <rect x="56" y="140" width="188" height="30" rx="10" fill="#0b4f6c"/>
+        <text x="150" y="161" text-anchor="middle" class="b" fill="#fbf4e6">Copy to Manual</text>
+      </svg>
+      <figcaption>Step 3: copy it to Manual.</figcaption>
+    </figure>
+    <figure class="diagram">
+      <svg viewBox="0 0 300 220" role="img" aria-labelledby="d5t">
+        <title id="d5t">Steps 4 to 6: Android's install screen with the Install button.</title>
+        <rect x="10" y="10" width="280" height="200" rx="18" fill="#0e2a36"/>
+        <rect x="40" y="40" width="220" height="140" rx="14" fill="#fbf4e6"/>
+        <circle cx="80" cy="80" r="20" fill="#0b4f6c"/>
+        <circle cx="86" cy="73" r="6" fill="#ffc861"/>
+        <text x="110" y="86" class="b">Driftwood</text>
+        <rect x="150" y="132" width="94" height="34" rx="17" fill="#0b4f6c"/>
+        <text x="197" y="154" text-anchor="middle" class="b" fill="#fbf4e6">Install</text>
+      </svg>
+      <figcaption>Steps 4 to 6: tap Install.</figcaption>
+    </figure>
+  </div>
+
+  <div class="callout"><p><strong>No window in step 2?</strong> Unplug, wait 5 seconds and try the other USB port. If the car always opens Android Auto, the other port usually asks.</p><p><strong>Download fails?</strong> Check the car is online, then tap Try again.</p></div>
+  <p class="note-hand">The key only holds the small setup app (about 25 KB). It never writes anything and never changes the car by itself. It's still an early test: please <a href="/driftwood/report">tell us how it went</a>.</p>
+</div></section>
+</main>
+
+<footer class="site-footer">
+  <svg class="foot-waves" viewBox="0 0 1440 44" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 18 C 240 0, 480 36, 720 18 S 1200 0, 1440 18 V44 H0 Z" fill="#ead0a0"/><path d="M0 26 C 240 10, 480 42, 720 26 S 1200 10, 1440 26 V44 H0 Z" fill="#f3dcb0"/></svg>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="/">
+          <span class="brand-logo"><img src="/img/driftwood-mark.svg" width="38" height="38" alt="" decoding="async"></span>
+          Ocean Live
+        </a>
+        <p>Driftwood for the Ocean's screens, and the Ocean Live app: battery, 12V, trips and fault codes, read from the car through a Bluetooth OBD adapter.</p>
+      </div>
+      <div>
+        <h2>Apps</h2>
+        <ul>
+          <li><a href="/#download">Download</a></li>
+          <li><a href="/driftwood">Driftwood</a></li>
+          <li><a href="/driftwood-guide">Driftwood guide</a></li>
+          <li><a href="/driftwood/report">Report a Driftwood problem</a></li>
+          <li><a href="/releases">Releases</a></li>
+          <li><a href="/roadmap">Roadmap</a></li>
+          <li><a href="/help">Help</a></li>
+          <li><a href="/codes">Fault codes</a></li>
+          <li><a href="/glossary">Glossary</a></li>
+          <li><a href="/calculators">Calculators</a></li>
+          <li><a href="/news">News by email</a></li>
+          <li><a href="/#faq">FAQ</a></li>
+          <li><a href="/site-index">All pages</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="/about">About</a></li>
+          <li><a href="/plan">The plan</a></li>
+          <li><a href="/press">Press kit</a></li>
+          <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps" rel="noopener">GitHub</a></li>
+          <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/blob/main/LICENSE" rel="noopener">License</a></li>
+          <li><a href="/credits">Credits</a></li>
+          <li><a href="https://status.oceanlive.org/" rel="noopener">Service status</a></li>
+          <li><a href="mailto:justice@oceanlive.org">Contact</a></li>
+          <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/issues/new/choose" rel="noopener">Report a bug</a></li>
+          <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/security/advisories/new" rel="noopener">Report a vulnerability</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Privacy</h2>
+        <ul>
+          <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="https://account.oceanlive.org/" rel="noopener">Your account</a></li>
+          <li><a href="/delete-account">Delete your account</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="disclaimer">
+      <p>Ocean Live is an independent, owner-made app. It is not affiliated with or endorsed by Fisker Inc. "Fisker" and "Fisker Ocean" are trademarks of their respective owners and are used only to describe the vehicle the app works with. Other names are trademarks of their owners.</p>
+      <p>3D model: <a href="https://sketchfab.com/3d-models/fisker-ocean-low-poly-f506bfe876864c04b68bdfc59070739a" rel="noopener">"Fisker Ocean (low-poly)"</a> by <a href="https://sketchfab.com/LagzDesign" rel="noopener">LagzDesign</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, changed: drawn as lines, compressed, doors separated. <a href="/credits">All credits</a>.</p>
+      <p>Use at your own risk. Values shown by the app are not a dealer diagnosis. © 2026 Ocean Live LLC.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

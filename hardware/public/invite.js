@@ -31,16 +31,16 @@ async function post(url, data) {
 // EDIT: how each product is installed, for the "What testing involves" list.
 const INSTALL = {
   light: "plugs into the spider port behind the dash trim and takes power from a fuse tap",
-  supernova: "goes behind the center console trim: it plugs into the spider port, takes power from a fuse tap, and goes inline with the center screen's video cable",
-  flare: "goes behind the center console trim, inline with the center screen's video cable, and works with a Nova Light at the spider port",
-  quasar: "goes behind the center console trim, inline with the center screen's video cable, and works with a Nova Light at the spider port",
+  supernova: "goes behind the center console trim: the ICC connector board plugs in between the car's own connectors, with both video cards on it, so nothing is cut or spliced and unplugging it puts the car back to stock",
+  flare: "goes behind the center console trim, inline with the center screen's video cable, and works with a Driftwood Buoy at the spider port",
+  quasar: "goes behind the center console trim, inline with the center screen's video cable, and works with a Driftwood Buoy at the spider port",
 };
 function installLine(products) {
   const which = (products || []).filter((p) => INSTALL[p]);
   const p = which.includes("supernova") ? "supernova" : which[0];
   $("inv-install").textContent = p
-    ? `You install it: the ${{ light: "Nova Light", supernova: "SuperNova", flare: "Nova Flare", quasar: "Nova Quasar" }[p]} ${INSTALL[p]}. There's a guide, and I can talk you through it. Then you use it in your Ocean day to day.`
-    : "You install it: a Nova Light plugs into the spider port behind the dash trim and takes power from a fuse tap; the screen products also go behind the center console. There's a guide, and I can talk you through it. Then you use it in your Ocean day to day.";
+    ? `You install it: the ${{ light: "Driftwood Buoy", supernova: "Driftwood Harbor", flare: "Driftwood Flare", quasar: "Driftwood Quasar" }[p]} ${INSTALL[p]}. There's a guide, and I can talk you through it. Then you use it in your Ocean day to day.`
+    : "You install it: a Driftwood Buoy plugs into the spider port behind the dash trim and takes power from a fuse tap; the screen products also go behind the center console. There's a guide, and I can talk you through it. Then you use it in your Ocean day to day.";
 }
 
 function show(state) {
@@ -48,11 +48,11 @@ function show(state) {
   $("inv-yes").hidden = state !== "accepted";
   $("inv-no").hidden = state !== "declined";
   title.textContent =
-    state === "accepted" ? "You're testing Nova" :
+    state === "accepted" ? "You're testing Driftwood" :
     state === "declined" ? "Thanks for letting me know" :
-    "You've been picked to test Nova";
+    "You've been picked to test Driftwood";
   if (state === "invited") {
-    $("inv-hello").textContent = `${name ? `Hi ${name}, t` : "T"}hanks for signing up. You're one of the few people I'd like to send a Nova test board to.`;
+    $("inv-hello").textContent = `${name ? `Hi ${name}, t` : "T"}hanks for signing up. You're one of the few people I'd like to send a Driftwood test board to.`;
   }
 }
 

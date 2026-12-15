@@ -21,22 +21,22 @@ struct ChargeActivityWidget: Widget {
                     HStack(spacing: 8) {
                         GlanceRing(soc: s.soc, charging: s.charging, lineWidth: 5) {
                             Image(systemName: "bolt.fill")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(.ds(size: 12, weight: .bold))
                                 .foregroundStyle(s.charging ? OceanPalette.good : OceanPalette.dim)
                         }
                         .frame(width: 40, height: 40)
                         Text(OceanShared.percent(s.soc))
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
+                            .font(.ds(size: 24, weight: .bold, design: .rounded))
+                            .foregroundStyle(OceanPalette.text)
                     }
                     .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 0) {
                         Text(OceanShared.power(s.powerKw))
-                            .font(.system(size: 20, weight: .semibold, design: .rounded))
+                            .font(.ds(size: 20, weight: .semibold, design: .rounded))
                             .foregroundStyle(OceanPalette.good)
-                        Text(s.title).font(.system(size: 11)).foregroundStyle(OceanPalette.dim)
+                        Text(s.title).font(.ds(size: 11)).foregroundStyle(OceanPalette.dim)
                     }
                     .padding(.trailing, 4)
                 }
@@ -48,7 +48,7 @@ struct ChargeActivityWidget: Widget {
                         Spacer()
                         Text(s.rangeText ?? "").foregroundStyle(OceanPalette.cyan)
                     }
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.ds(size: 13, weight: .medium))
                     .padding(.horizontal, 4)
                 }
             } compactLeading: {
@@ -56,8 +56,8 @@ struct ChargeActivityWidget: Widget {
                     .frame(width: 22, height: 22)
             } compactTrailing: {
                 Text(OceanShared.percent(s.soc))
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(s.charging ? OceanPalette.good : .white)
+                    .font(.ds(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundStyle(s.charging ? OceanPalette.good : OceanPalette.text)
             } minimal: {
                 GlanceRing(soc: s.soc, charging: s.charging, lineWidth: 3)
                     .frame(width: 22, height: 22)
@@ -111,8 +111,8 @@ private struct ChargeBanner: View {
         HStack(spacing: 16) {
             GlanceRing(soc: state.soc, charging: state.charging, lineWidth: 8) {
                 Text(OceanShared.percent(state.soc))
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(.ds(size: 18, weight: .bold, design: .rounded))
+                    .foregroundStyle(OceanPalette.text)
                     .minimumScaleFactor(0.6)
             }
             .frame(width: 78, height: 78)
@@ -120,13 +120,13 @@ private struct ChargeBanner: View {
                 HStack {
                     HStack(spacing: 6) {
                         Circle().fill(state.charging ? OceanPalette.good : OceanPalette.dim).frame(width: 7, height: 7)
-                        Text(state.title).font(.system(size: 13, weight: .semibold))
+                        Text(state.title).font(.ds(size: 13, weight: .semibold))
                             .foregroundStyle(state.charging ? OceanPalette.good : OceanPalette.dim)
                     }
                     Spacer()
                     Text(OceanShared.power(state.powerKw))
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .font(.ds(size: 20, weight: .bold, design: .rounded))
+                        .foregroundStyle(OceanPalette.text)
                 }
                 HStack(spacing: 10) {
                     fact(state.toTargetLabel, state.toTargetText, OceanPalette.aqua)
@@ -141,9 +141,9 @@ private struct ChargeBanner: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 Circle().fill(accent).frame(width: 5, height: 5)
-                Text(label).font(.system(size: 11)).foregroundStyle(OceanPalette.dim)
+                Text(label).font(.ds(size: 11)).foregroundStyle(OceanPalette.dim)
             }
-            Text(value).font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+            Text(value).font(.ds(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(OceanPalette.text)
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -158,19 +158,20 @@ private struct ChargeSmallCard: View {
         HStack(spacing: 10) {
             GlanceRing(soc: state.soc, charging: state.charging, lineWidth: 5) {
                 Image(systemName: "bolt.fill")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.ds(size: 11, weight: .bold))
                     .foregroundStyle(state.charging ? OceanPalette.good : OceanPalette.dim)
             }
             .frame(width: 42, height: 42)
-            VStack(alignment: .leading, spacing: 1) {
+            // Spacing 0: the 13 pt floor makes the three lines taller than the old 12/13 pt ones.
+            VStack(alignment: .leading, spacing: 0) {
                 Text(OceanShared.percent(state.soc))
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(.ds(size: 22, weight: .bold, design: .rounded))
+                    .foregroundStyle(OceanPalette.text)
                 Text(OceanShared.power(state.powerKw))
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.ds(size: 13, weight: .semibold, design: .rounded))
                     .foregroundStyle(OceanPalette.good)
                 Text(state.rangeText ?? "—")
-                    .font(.system(size: 12))
+                    .font(.ds(size: 12))
                     .foregroundStyle(OceanPalette.cyan)
             }
             .lineLimit(1)

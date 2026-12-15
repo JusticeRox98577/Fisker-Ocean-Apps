@@ -1,7 +1,7 @@
 /** The services on the page and how each one is checked. */
 import type { Env } from "./env";
 
-export type ServiceId = "site" | "api" | "mail";
+export type ServiceId = "site" | "api" | "mail" | "hardware";
 
 export interface Service {
   id: ServiceId;
@@ -27,7 +27,8 @@ const USER_AGENT = "OceanLiveStatus/1.0 (+https://status.oceanlive.org)";
 export function services(env: Env): Service[] {
   return [
     { id: "site", name: "Website", about: "oceanlive.org", url: env.SITE_URL, kind: "page" },
-    { id: "api", name: "App server", about: "Ask, sign-in and accounts in the app", url: env.API_URL, kind: "health" },
+    { id: "api", name: "App server", about: "Ask, sign-in, accounts and Driftwood driver profiles", url: env.API_URL, kind: "health" },
+    { id: "hardware", name: "Driftwood updates and maps", about: "Driftwood updates, maps and pre-orders (hardware.oceanlive.org)", url: env.HARDWARE_URL, kind: "health" },
     { id: "mail", name: "Email", about: "Ocean Live email (webmail and mailing list)", url: env.MAIL_URL, kind: "health" },
   ];
 }

@@ -25,7 +25,7 @@ struct WatchView: View {
             HStack(spacing: 5) {
                 Circle().fill(statusColor(s, now: now)).frame(width: 7, height: 7)
                 Text(s.statusText(now: now))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.ds(size: 13, weight: .semibold))
                     .foregroundStyle(statusColor(s, now: now))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -35,13 +35,13 @@ struct WatchView: View {
             ChargeRing(soc: s.soc, charging: charging) {
                 VStack(spacing: 0) {
                     Text(OceanShared.percent(s.soc))
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .font(.ds(size: 30, weight: .bold, design: .rounded))
+                        .foregroundStyle(OceanPalette.text)
                         .contentTransition(.numericText())
                         .animation(.snappy, value: s.soc)
                         .minimumScaleFactor(0.6)
                     Text(s.rangeText ?? String(localized: "range unknown"))
-                        .font(.system(size: 11))
+                        .font(.ds(size: 11))
                         .foregroundStyle(OceanPalette.dim)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -53,11 +53,11 @@ struct WatchView: View {
             if fresh {
                 VStack(spacing: 0) {
                     Text(OceanShared.power(s.powerKw))
-                        .font(.system(size: 20, weight: .semibold, design: .rounded))
+                        .font(.ds(size: 20, weight: .semibold, design: .rounded))
                         .foregroundStyle(powerColor(s.powerKw))
                         .contentTransition(.numericText())
                         .animation(.snappy, value: s.powerKw)
-                    Text(s.powerLabel).font(.system(size: 11)).foregroundStyle(OceanPalette.dim)
+                    Text(s.powerLabel).font(.ds(size: 11)).foregroundStyle(OceanPalette.dim)
                 }
                 .transition(.opacity)
             }
@@ -72,7 +72,7 @@ struct WatchView: View {
             .background(OceanPalette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
             Text(s.updatedText(now: now))
-                .font(.system(size: 11))
+                .font(.ds(size: 11))
                 .foregroundStyle(OceanPalette.dim)
                 .lineLimit(1)
         }
@@ -86,7 +86,7 @@ struct WatchView: View {
             ChargeRing(soc: nil, charging: false, lineWidth: 8)
                 .frame(width: 64, height: 64)
             Text("Open Ocean Live on your iPhone and connect to see your car here.")
-                .font(.system(size: 13))
+                .font(.ds(size: 13))
                 .foregroundStyle(OceanPalette.dim)
                 .multilineTextAlignment(.center)
         }
@@ -97,11 +97,11 @@ struct WatchView: View {
     private func row(_ label: String, _ value: String, _ accent: Color) -> some View {
         HStack(spacing: 6) {
             Circle().fill(accent).frame(width: 6, height: 6)
-            Text(label).font(.system(size: 12)).foregroundStyle(OceanPalette.dim).lineLimit(1)
+            Text(label).font(.ds(size: 12)).foregroundStyle(OceanPalette.dim).lineLimit(1)
             Spacer(minLength: 4)
             Text(value)
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
+                .font(.ds(size: 14, weight: .semibold, design: .rounded))
+                .foregroundStyle(OceanPalette.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }

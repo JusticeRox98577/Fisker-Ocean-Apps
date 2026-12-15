@@ -39,7 +39,7 @@ import com.justicemw.oceanlive.car.ChargeSample
 import kotlin.math.roundToInt
 
 private val GraphHeight = 140.dp
-private val GridLine = Color(0x1A7FE7FF)
+private val GridLine: Color get() = CardEdge
 
 /**
  * Charging curve: kW against charge %, a smooth Ocean-gradient line with a soft fill
@@ -50,14 +50,14 @@ fun ChargeCurveGraph(samples: List<ChargeSample>) {
     val points = remember(samples) { ChargeCurve.points(samples) }
     val peakKw = remember(samples) { ChargeCurve.peak(samples)?.second }
     if (points.size < 2 || peakKw == null) {
-        Text(stringResource(R.string.curve_not_enough), color = Dim, fontSize = 12.sp)
+        Text(stringResource(R.string.curve_not_enough), color = Dim, fontSize = 13.sp)
         return
     }
     val top = ChargeCurve.axisMax(peakKw)
     val progress = remember(samples) { Animatable(0f) }
     LaunchedEffect(samples) { progress.animateTo(1f, tween(1200, easing = FastOutSlowInEasing)) }
     val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    val labelStyle = TextStyle(color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     val peakLabel = stringResource(R.string.curve_peak, Format.n(peakKw, if (peakKw < 20) 1 else 0))
     // The marker sits on the drawn line, at its highest point.
     val peakPoint = points.maxBy { it.second }
@@ -103,7 +103,7 @@ fun ChargeCurveGraph(samples: List<ChargeSample>) {
                 clipRect(right = shown + 2.dp.toPx()) {
                     drawPath(fill, Brush.verticalGradient(listOf(Aqua.copy(alpha = 0.30f), Cyan.copy(alpha = 0.08f), Color.Transparent)))
                     drawPath(
-                        line, Brush.horizontalGradient(listOf(Aqua, Cyan, Violet), startX = 0f, endX = w),
+                        line, Brush.horizontalGradient(listOf(Driftwood.Lagoon, Driftwood.DeepSea), startX = 0f, endX = w),
                         style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }
@@ -113,7 +113,7 @@ fun ChargeCurveGraph(samples: List<ChargeSample>) {
                 val reach = if (shown >= p.x) ((shown - p.x) / (12.dp.toPx())).coerceIn(0f, 1f) else 0f
                 if (reach > 0f) {
                     drawCircle(Aqua.copy(alpha = 0.3f * reach), 9.dp.toPx(), p)
-                    drawCircle(Color.White.copy(alpha = reach), 3.5.dp.toPx(), p)
+                    drawCircle(Ink.copy(alpha = reach), 3.5.dp.toPx(), p)
                     val text = measurer.measure(peakLabel, labelStyle)
                     val tx = (p.x - text.size.width / 2f).coerceIn(0f, w - text.size.width)
                     val above = p.y - text.size.height - 8.dp.toPx()
@@ -134,4 +134,4 @@ fun ChargeCurveGraph(samples: List<ChargeSample>) {
 }
 
 @Composable
-private fun AxisText(text: String) = Text(text, color = Dim, fontSize = 10.sp)
+private fun AxisText(text: String) = Text(text, color = Dim, fontSize = 13.sp)

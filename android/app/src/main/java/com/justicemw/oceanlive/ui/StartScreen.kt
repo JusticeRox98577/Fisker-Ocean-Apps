@@ -1,5 +1,7 @@
 package com.justicemw.oceanlive.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -30,31 +34,44 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.justicemw.oceanlive.R
 
-/** What the app opens on: the OBD dashboard, or Nova. */
+/** What the app opens on: the OBD dashboard, or Driftwood (the car-screen launcher's remote side). */
 @Composable
 fun StartScreen(onObd: () -> Unit, onNova: () -> Unit) {
     Column(Modifier.fillMaxSize().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
-            Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 24.dp),
+            Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                stringResource(R.string.home_title), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() },
-            )
-            Choice("◉", stringResource(R.string.home_obd_title), stringResource(R.string.home_obd_body), onObd)
-            Choice("✦", stringResource(R.string.home_nova_title), stringResource(R.string.home_nova_body), onNova)
+            // The beach scene, with the name on a Shell panel over its sand (brand/driftwood.md).
+            Box {
+                BeachScene(Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)))
+                Column(
+                    Modifier.padding(top = 148.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Panel)
+                        .border(1.dp, CardEdge, RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 14.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.home_title), color = Ink, fontSize = 34.sp, fontWeight = FontWeight.Bold,
+                        fontFamily = Sora, lineHeight = 36.sp, modifier = Modifier.semantics { heading() },
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(stringResource(R.string.home_subtitle), color = Dim, fontSize = 16.sp)
+                }
+            }
+            Choice(TabIcon.Live, stringResource(R.string.home_obd_title), stringResource(R.string.home_obd_body), onObd)
+            Choice(null, stringResource(R.string.home_nova_title), stringResource(R.string.home_nova_body), onNova)
         }
     }
 }
 
 @Composable
-private fun Choice(glyph: String, title: String, body: String, onClick: () -> Unit) {
+private fun Choice(icon: TabIcon?, title: String, body: String, onClick: () -> Unit) {
     Card(Modifier.clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(glyph, color = Aqua, fontSize = 34.sp, modifier = Modifier.padding(end = 16.dp))
+            // OBD: the Live ring icon; Driftwood: its wave mark (a Sea foam wave over a Deep sea disc).
+            if (icon != null) StrokeIcon(icon, Aqua, Modifier.padding(end = 16.dp).size(34.dp))
+            else DriftwoodMark(Modifier.padding(end = 16.dp).size(34.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = Sora)
                 Spacer(Modifier.height(4.dp))
                 Text(body, color = Dim, fontSize = 14.sp, lineHeight = 20.sp)
             }
@@ -78,8 +95,8 @@ fun NovaScreen(onBack: () -> Unit) {
                 )
             }
             Text(
-                stringResource(R.string.home_nova_title), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() },
+                stringResource(R.string.home_nova_title), color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                fontFamily = Sora, modifier = Modifier.semantics { heading() },
             )
             NovaSection()
         }

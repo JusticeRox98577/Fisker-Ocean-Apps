@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#071A33">
+  <meta name="theme-color" content="#0b4f6c">
+  <meta name="color-scheme" content="light">
   <title>Your account · Ocean Live</title>
-  <meta name="description" content="See, rename, sign out of or delete your Ocean Live account, and vote on the Ocean Live roadmap.">
+  <meta name="description" content="See, rename, sign out of or delete the Ocean Live account you use in the phone app and in Driftwood, and vote on the Ocean Live roadmap.">
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/account.css">
   <script type="module" src="/account.js"></script>
 </head>
@@ -36,7 +38,7 @@
     <!-- Signed out -->
     <section id="signin" class="card" aria-labelledby="signin-title" hidden>
       <h1 id="signin-title" tabindex="-1">Sign in to your account</h1>
-      <p class="muted">The same Ocean Live account you use in the app. There is no password: we email you a 6-digit code.</p>
+      <p class="muted">The same Ocean Live account you use in the phone app and in Driftwood. There is no password: we email you a 6-digit code.</p>
 
       <form id="email-form" class="stack" novalidate>
         <label for="email">Email address</label>
@@ -115,9 +117,10 @@
           <li>your balance, its history of credits and spends, and your badges. Any balance left is lost.</li>
           <li>what you shared in "Any questions?" that wasn't approved yet or was turned down, and your app feedback</li>
           <li>your roadmap votes</li>
+          <li>your Driftwood driver profiles saved to your account</li>
           <li>any personal daily question limit set for your account</li>
         </ul>
-        <p class="small muted">Car data on your phones is not touched: it was never on the server. Notes an admin already approved from what you shared stay, with nothing linking them to you. Short-lived counters expire on their own within about a day. If you sign in again later, a new, empty account is made. <a href="https://oceanlive.org/delete-account">More about deleting</a></p>
+        <p class="small muted">Car data read by the phone app or Driftwood is not touched: it stays on your phone or car and was never on the server. Notes an admin already approved from what you shared stay, with nothing linking them to you. Short-lived counters expire on their own within about a day. If you sign in again later, a new, empty account is made. <a href="https://oceanlive.org/delete-account">More about deleting</a></p>
         <button id="delete-open" class="btn btn-danger" type="button">Delete account…</button>
       </div>
     </section>
@@ -138,7 +141,7 @@
   <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-desc">
     <form id="delete-form" class="stack" method="dialog" novalidate>
       <h2 id="delete-title">Delete your account?</h2>
-      <p id="delete-desc" class="small">This can't be undone. Your account, sign-ins, sessions, logged questions, balance, badges and roadmap votes are deleted.</p>
+      <p id="delete-desc" class="small">This can't be undone. Your account, sign-ins, sessions, logged questions, balance, badges, roadmap votes and Driftwood driver profiles are deleted.</p>
       <label for="delete-confirm">Type <strong>delete</strong> to confirm</label>
       <input id="delete-confirm" name="confirm" type="text" autocomplete="off" spellcheck="false" autocapitalize="off">
       <p id="delete-error" class="field-error" role="alert"></p>

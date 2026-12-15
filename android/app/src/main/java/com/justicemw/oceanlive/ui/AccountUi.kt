@@ -73,7 +73,7 @@ private fun AccountField(label: String, value: String, keyboard: KeyboardType, o
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Aqua, unfocusedBorderColor = CardEdge, focusedLabelColor = Aqua, unfocusedLabelColor = Dim,
-            focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Aqua,
+            focusedTextColor = Ink, unfocusedTextColor = Ink, cursorColor = Aqua,
         ),
     )
 }
@@ -121,7 +121,7 @@ fun SignInScreen() {
         verticalArrangement = Arrangement.Center,
     ) {
         Column(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
-            Text(stringResource(R.string.app_name), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.app_name), color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(stringResource(R.string.account_signin_title), color = Aqua, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
@@ -157,7 +157,7 @@ fun SignInScreen() {
                                 if (!busy) run({ Accounts.emailStart(email) }) { codeSent = true; code = "" }
                             })
                         } else {
-                            Text(stringResource(R.string.account_code_sent, email.trim()), color = Color.White, fontSize = 14.sp)
+                            Text(stringResource(R.string.account_code_sent, email.trim()), color = Ink, fontSize = 14.sp)
                             Spacer(Modifier.height(8.dp))
                             AccountField(stringResource(R.string.account_code), code, KeyboardType.Number) { v -> code = v.filter { it.isDigit() }.take(6) }
                             Spacer(Modifier.height(8.dp))
@@ -186,7 +186,7 @@ fun SignInScreen() {
                 Text(stringResource(it), color = Bad, fontSize = 14.sp)
             }
             Spacer(Modifier.height(24.dp))
-            Text(stringResource(R.string.account_privacy), color = Dim, fontSize = 12.sp)
+            Text(stringResource(R.string.account_privacy), color = Dim, fontSize = 13.sp)
         }
     }
 }
@@ -209,7 +209,7 @@ fun AccountSection() {
 
     SectionTitle(stringResource(R.string.account_section))
     Card {
-        account?.email?.let { Text(it, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+        account?.email?.let { Text(it, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
         if (account != null && account.providers.isNotEmpty()) {
             val names = account.providers.map {
                 when (it) {
@@ -222,9 +222,9 @@ fun AccountSection() {
         }
         account?.balanceCents?.let { cents ->
             Spacer(Modifier.height(10.dp))
-            Text(stringResource(R.string.balance_label, money(cents)), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.balance_note), color = Dim, fontSize = 12.sp)
-            Text(stringResource(R.string.balance_auto), color = Dim, fontSize = 12.sp)
+            Text(stringResource(R.string.balance_label, money(cents)), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.balance_note), color = Dim, fontSize = 13.sp)
+            Text(stringResource(R.string.balance_auto), color = Dim, fontSize = 13.sp)
         }
         if (account != null && Balance.EARLY_SUPPORTER in account.badges) {
             Spacer(Modifier.height(10.dp))
@@ -232,8 +232,8 @@ fun AccountSection() {
                 Image(painterResource(R.drawable.badge_early_supporter), contentDescription = null, modifier = Modifier.size(44.dp))
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text(stringResource(R.string.badge_early_supporter), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.badge_early_supporter_note), color = Dim, fontSize = 12.sp)
+                    Text(stringResource(R.string.badge_early_supporter), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.badge_early_supporter_note), color = Dim, fontSize = 13.sp)
                 }
             }
         }
@@ -253,7 +253,7 @@ fun AccountSection() {
             Spacer(Modifier.height(8.dp))
         }
         account?.id?.let {
-            SelectionContainer { Text(stringResource(R.string.account_id, it), color = Dim, fontSize = 12.sp) }
+            SelectionContainer { Text(stringResource(R.string.account_id, it), color = Dim, fontSize = 13.sp) }
         }
         error?.let { Text(stringResource(it), color = Bad, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
         Spacer(Modifier.height(12.dp))
@@ -271,7 +271,7 @@ fun AccountSection() {
                 TextButton({ confirmSignOut = false; scope.launch { Accounts.signOut(context) } }) { Text(stringResource(R.string.account_sign_out)) }
             },
             dismissButton = { TextButton({ confirmSignOut = false }) { Text(stringResource(R.string.cancel)) } },
-            containerColor = CardBg, titleContentColor = Color.White, textContentColor = Dim,
+            containerColor = CardBg, titleContentColor = Ink, textContentColor = Dim,
         )
     }
     if (confirmDelete) {
@@ -290,7 +290,7 @@ fun AccountSection() {
                 }) { Text(stringResource(R.string.account_delete), color = Bad) }
             },
             dismissButton = { TextButton({ confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
-            containerColor = CardBg, titleContentColor = Color.White, textContentColor = Dim,
+            containerColor = CardBg, titleContentColor = Ink, textContentColor = Dim,
         )
     }
     Spacer(Modifier.height(8.dp))

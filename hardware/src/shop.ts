@@ -3,7 +3,8 @@
  * Checkout page, shipped from the US.
  *
  *   GET  /api/shop                   { open, shipping, freeFrom, items: [{ sku, name, description, price, max,
- *                                    orderable, note, inStock, left }] }  left: exact only up to 10
+ *                                    orderable, note, guide, inStock, left }] }  left: exact only up to 10;
+ *                                    price null: not set yet ("Price coming soon"), never orderable
  *   POST /api/shop/checkout          { items: [{ sku, qty }] } -> { url, order }  a Stripe Checkout page
  *   GET  /api/shop/order             ?id=&session=  the order, once Stripe has been asked how the payment
  *                                    went (only with the order's own Checkout page id)
@@ -29,27 +30,36 @@ export interface Item {
   name: string;
   /** One line, on the card and on Stripe's page. */
   description: string;
-  /** US cents. */
-  price: number;
+  /** US cents; null while the price isn't set (shown as "Price coming soon", never orderable). */
+  price: number | null;
   /** Most of this item in one order. */
   max: number;
   /** false: shown with `note`, never sold. */
   orderable: boolean;
   note?: string;
+  /** A link shown on the card, e.g. the do-it-yourself guide. */
+  guide?: { href: string; text: string };
 }
 
 // EDIT: the parts, their prices (US cents) and the most per order. Keep a SKU once orders use it.
 export const CATALOG: Item[] = [
   { sku: "hsd-z-05", name: "HSD video cable, Z-code, 0.5 m", description: "Replacement HSD video cable with Z-code connectors, 0.5 m long.", price: 3900, max: 4, orderable: true },
   { sku: "hsd-coupler", name: "HSD screen bypass coupler", description: "Z-code coupler: plugs the car's screen cable straight back into the ICC path.", price: 2900, max: 4, orderable: true },
-  { sku: "lead-power", name: "Nova power lead", description: "Micro-Fit 2x3, wired 1:1, 30 cm.", price: 1900, max: 4, orderable: true },
-  { sku: "lead-can", name: "Nova CAN lead", description: "JST GH 11-pin, wired 1:1, 20 cm, twisted pair.", price: 1500, max: 4, orderable: true },
+  { sku: "lead-power", name: "Driftwood power lead", description: "Micro-Fit 2x3, wired 1:1, 30 cm.", price: 1900, max: 4, orderable: true },
+  { sku: "lead-can", name: "Driftwood CAN lead", description: "JST GH 11-pin, wired 1:1, 20 cm, twisted pair.", price: 1500, max: 4, orderable: true },
   { sku: "lead-wake", name: "Video card wake lead", description: "JST GH 4-pin, wired 1:1, 50 cm.", price: 1200, max: 4, orderable: true },
   { sku: "fuse-5a-5", name: "5 A mini blade fuses", description: "Pack of 5.", price: 600, max: 4, orderable: true },
   {
-    sku: "install-kit", name: "SuperNova install kit",
+    sku: "install-kit", name: "Driftwood Harbor install kit",
     description: "ICC connector board, power and CAN leads, wake leads and a fuse.",
     price: 9900, max: 1, orderable: false, note: "Coming soon: after it's been tested in a car",
+  },
+  {
+    // The owner sets the price later: keep price null (and orderable false) until then.
+    sku: "shell-key", name: "Driftwood Shell install key",
+    description: "A ready-made USB key that installs Driftwood on the Ocean's center screen. Nothing to download or build.",
+    price: null, max: 2, orderable: false, note: "Price coming soon",
+    guide: { href: "https://oceanlive.org/driftwood-shell", text: "Or make your own with the free Driftwood Shell guide" },
   },
 ];
 
@@ -101,7 +111,8 @@ export async function catalog(env: Env): Promise<Response> {
       const n = i.orderable ? (have.get(i.sku) ?? 0) : 0;
       return {
         sku: i.sku, name: i.name, description: i.description, price: i.price, max: i.max,
-        orderable: i.orderable, note: i.note ?? null, inStock: n > 0, left: n > 10 ? null : n,
+        orderable: i.orderable && i.price !== null, note: i.note ?? null, guide: i.guide ?? null,
+        inStock: n > 0, left: n > 10 ? null : n,
       };
     }),
   });
@@ -120,7 +131,7 @@ export async function checkCart(db: D1Database, raw: unknown): Promise<{ ok: tru
     const qty = Number((x as Record<string, unknown>)?.qty);
     const item = BY_SKU.get(sku);
     if (!item) return { ok: false, error: "One of those parts isn't sold here. Reload the page and try again.", status: 400 };
-    if (!item.orderable) return { ok: false, error: `${item.name} can't be ordered yet.`, status: 400 };
+    if (!item.orderable || item.price === null) return { ok: false, error: `${item.name} can't be ordered yet.`, status: 400 };
     if (!Number.isInteger(qty) || qty < 1) return { ok: false, error: `Choose how many ${item.name} you want.`, status: 400 };
     want.set(sku, (want.get(sku) ?? 0) + qty);
   }
@@ -132,7 +143,7 @@ export async function checkCart(db: D1Database, raw: unknown): Promise<{ ok: tru
     const left = have.get(sku) ?? 0;
     if (left < 1) return { ok: false, error: `${item.name} is out of stock.`, status: 409 };
     if (qty > left) return { ok: false, error: `Only ${left} of the ${item.name} left. Lower the number and try again.`, status: 409 };
-    lines.push({ sku, name: item.name, qty, price: item.price });
+    lines.push({ sku, name: item.name, qty, price: item.price ?? 0 });
   }
   return { ok: true, lines, subtotal: lines.reduce((a, l) => a + l.qty * l.price, 0) };
 }

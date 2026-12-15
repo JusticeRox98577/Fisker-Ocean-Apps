@@ -3,48 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>The Nova plan · Ocean Live</title>
-<meta name="description" content="What I'm building for the Fisker Ocean, what it costs, where your money goes, and when it ships. The Nova plan, in the open.">
+<title>The Driftwood plan · Ocean Live</title>
+<meta name="description" content="What I'm building for the Fisker Ocean, what it costs, where your money goes, and when it ships. The Driftwood plan, in the open.">
 <link rel="canonical" href="https://oceanlive.org/plan">
 <meta property="og:url" content="https://oceanlive.org/plan">
-<meta name="theme-color" content="#0B2545">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#fbf4e6">
+<meta name="color-scheme" content="light">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ocean Live">
-<meta property="og:title" content="The Nova plan · Ocean Live">
-<meta property="og:description" content="What I'm building for the Fisker Ocean, what it costs, where your money goes, and when it ships. The Nova plan, in the open.">
+<meta property="og:title" content="The Driftwood plan · Ocean Live">
+<meta property="og:description" content="What I'm building for the Fisker Ocean, what it costs, where your money goes, and when it ships. The Driftwood plan, in the open.">
 <meta property="og:image" content="https://oceanlive.org/icons/icon-512.png">
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
 <meta property="og:image:alt" content="The Ocean Live app icon">
 <meta name="twitter:card" content="summary">
-<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
 <script src="/app.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="paper" aria-hidden="true"></div>
 <div class="progress" aria-hidden="true"><i></i></div>
 
 <header class="site-header" id="top">
   <nav class="wrap nav" aria-label="Main">
     <a class="brand" href="/" aria-label="Ocean Live home">
-      <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+      <span class="brand-logo"><img src="/img/driftwood-mark.svg" width="38" height="38" alt="" decoding="async"></span>
       Ocean Live
     </a>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
     <ul class="nav-links" id="nav-links">
-      <li><a href="/#features">Features</a></li>
+      <li><a href="/driftwood">Driftwood</a></li>
+      <li><a href="/#app">Phone app</a></li>
+      <li><a href="/#family">Hardware</a></li>
       <li><a href="/help">Help</a></li>
       <li><a href="/codes">Fault codes</a></li>
-      <li><a href="/calculators">Calculators</a></li>
-      <li><a href="/releases">Releases</a></li>
-      <li><a href="/roadmap">Roadmap</a></li>
+      <li><a href="/driftwood/report">Report a problem</a></li>
       <li><a href="/site-index">All pages</a></li>
       <li class="nav-menu-only"><a href="/#download">Downloads</a></li>
     </ul>
@@ -53,26 +53,36 @@
 </header>
 
 <main id="main">
-<section class="doc-hero">
+<section class="beach doc-hero">
+  <svg class="beach-sun" viewBox="0 0 220 220" aria-hidden="true" focusable="false"><circle cx="110" cy="110" r="108" fill="#ffc861" opacity=".25"/><circle cx="110" cy="110" r="74" fill="#ffc861"/></svg>
   <div class="wrap narrow">
-    <div class="lightbar" aria-hidden="true"></div>
-    <div class="eyebrow">Nova · The plan</div>
-    <h1>The Nova plan</h1>
-    <p>What I'm building for the Fisker Ocean, what it costs to make, where your money goes, and when it ships. Updated 2 December 2026.</p>
+    <div class="shell-panel">
+      <div class="eyebrow">Driftwood · The plan</div>
+      <h1>The Driftwood plan</h1>
+      <p>What I'm building for the Fisker Ocean, what it costs to make, where your money goes, and when it ships. Updated 15 December 2026.</p>
+    </div>
   </div>
+  <svg class="beach-waves" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <path class="w1" d="M-40 62 C 160 34, 340 92, 540 62 S 900 32, 1080 62 S 1320 92, 1480 60 V200 H-40 Z" fill="#5cb8c9"/>
+    <path class="w2" d="M-40 98 C 180 72, 380 122, 600 96 S 960 70, 1160 100 S 1380 118, 1480 94 V200 H-40 Z" fill="#2c8fa6"/>
+    <path d="M0 132 C 220 108, 420 154, 660 130 S 1000 110, 1220 134 S 1380 148, 1440 132 V200 H0 Z" fill="#0b4f6c"/>
+    <path d="M0 162 C 260 144, 520 180, 820 160 S 1240 144, 1440 160 V200 H0 Z" fill="#ead0a0"/>
+    <path d="M0 172 C 260 156, 520 190, 820 170 S 1240 154, 1440 170 V200 H0 Z" fill="#f3dcb0"/>
+    <path d="M0 190 C 300 180, 600 198, 900 188 S 1300 182, 1440 190 V200 H0 Z" fill="#fbf4e6"/>
+  </svg>
 </section>
 
 <article class="doc">
   <div class="wrap narrow">
     <div class="sheet">
-<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">The Nova plan</li></ol></nav>
+<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">The Driftwood plan</li></ol></nav>
 
     <h2 id="short">In short</h2>
     <p>I'm one Ocean owner building hardware for other owners, through my company, Ocean Live LLC. I price it close to what it costs to make, not to make a profit. Nobody pays anything until enough people want a product to build a batch, and your money only ever pays for your own batch.</p>
     <ul>
-      <li><strong>Nova Light first</strong>, then the <strong>SuperNova</strong>.</li>
-      <li>First Nova Lights: February 2027, if 10 people have reserved one.</li>
-      <li>First SuperNovas: late April 2027, if the first boards pass their tests in January.</li>
+      <li><strong>Driftwood Buoy first</strong>, then the <strong>Driftwood Harbor</strong>.</li>
+      <li>First Driftwood Buoys: February 2027, if 10 people have reserved one.</li>
+      <li>First Driftwood Harbors: late April 2027, if the first boards pass their tests in January.</li>
       <li>These are targets, not promises. Below is what could move them.</li>
     </ul>
 
@@ -81,20 +91,20 @@
       <table>
         <thead><tr><th>Product</th><th>What it does</th><th>Price</th><th>When</th></tr></thead>
         <tbody>
-          <tr><td><a href="https://preorder.oceanlive.org/">Nova Light</a></td><td>A small box that reads your Ocean and sends charge, 12V, location and alerts to the Ocean Live app from anywhere. 10 years of data included. It only listens to the car.</td><td>$179, down to $149 as batches grow</td><td>First, from February 2027</td></tr>
-          <tr><td><a href="https://preorder.oceanlive.org/">SuperNova</a></td><td>Android on your center screen and the driver display, its own LTE, and a Nova Light built in. 3 years of hardware and support. <a href="#why-799">What's in the box</a>.</td><td>$799, everything included</td><td>Second, from late April 2027</td></tr>
-          <tr><td>Nova Drive Assist</td><td>Highway lane and distance help using the Ocean's own cameras.</td><td>None yet</td><td>Early research; <a href="https://preorder.oceanlive.org/">interest list</a> only</td></tr>
+          <tr><td><a href="https://preorder.oceanlive.org/">Driftwood Buoy</a></td><td>A small box that reads your Ocean and sends charge, 12V, location and alerts to the Ocean Live app from anywhere. 10 years of data included. It only listens to the car.</td><td>$179, down to $149 as batches grow</td><td>First, from February 2027</td></tr>
+          <tr><td><a href="https://preorder.oceanlive.org/">Driftwood Harbor</a></td><td>Android on your center screen and the driver display, its own LTE, and a Driftwood Buoy built in. 3 years of hardware and support. <a href="#why-799">What's in the box</a>.</td><td>$799, everything included</td><td>Second, from late April 2027</td></tr>
+          <tr><td>Driftwood Drive Assist</td><td>Highway lane and distance help using the Ocean's own cameras.</td><td>None yet</td><td>Early research; <a href="https://preorder.oceanlive.org/">interest list</a> only</td></tr>
         </tbody>
       </table>
     </div>
-    <p>Want to see them first? Try the <a href="/launcher">SuperNova home screen demo</a>, or <a href="/inside">look inside the SuperNova</a>.</p>
+    <p>Want to see them first? <a href="/launcher">Try Driftwood in your browser</a>, or <a href="/inside">look inside the Driftwood Harbor</a>. Driftwood already runs on the Ocean's centre screen today, with no hardware: <a href="/driftwood">get Driftwood</a>.</p>
 
     <h2 id="money">How pre-orders and payments work</h2>
     <ol>
       <li><strong>Reserve, free.</strong> Nothing is charged.</li>
       <li><strong>At 10 reservations</strong> for a product, everyone in that batch pays a <strong>$100 deposit</strong>, refundable until you've paid in full.</li>
       <li><strong>Right before I order the parts</strong>, you pay the rest. Only then do I buy your batch's parts.</li>
-      <li>The SuperNova is one price, $799. For the Nova Light, the more people in a batch, the lower the price for everyone in it. Either way, you never pay more than the price when you reserved.</li>
+      <li>The Driftwood Harbor is one price, $799. For the Driftwood Buoy, the more people in a batch, the lower the price for everyone in it. Either way, you never pay more than the price when you reserved.</li>
     </ol>
     <p>Deposits are never spent on anything else. Payments go through Stripe, by bank account or card.</p>
 
@@ -102,7 +112,7 @@
     <p>Rounded costs for a batch of 10, from live part prices and supplier price lists. They get cheaper as batches grow.</p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>SuperNova at $799</th><th>Per unit</th></tr></thead>
+        <thead><tr><th>Driftwood Harbor at $799</th><th>Per unit</th></tr></thead>
         <tbody>
           <tr><td>Core board, PCB and assembly</td><td>$72</td></tr>
           <tr><td>Module, 8 GB / 32 GB</td><td>$175</td></tr>
@@ -118,9 +128,9 @@
       </table>
     </div>
     <h3 id="why-799">Why $799 (it was $599)</h3>
-    <p>The $599 price was for a SuperNova with one video card and a fuse-box tap. The SuperNova you'll get now has more in the box:</p>
+    <p>The $599 price was for a Driftwood Harbor with one video card and a fuse-box tap. The Driftwood Harbor you'll get now has more in the box:</p>
     <ul>
-      <li>A second video card for the driver display: our own design, with turn-by-turn directions, an efficiency meter and the reverse camera.</li>
+      <li>A second video card for the driver display: our own design, with an efficiency meter and the reverse camera. Turn-by-turn directions on the driver display are coming soon, once they pass a test in a real car.</li>
       <li>The ICC connector board: it plugs in between the car's own connectors. Nothing is cut or spliced, no wires run to the fuse box, and unplugging it puts the car back to stock.</li>
       <li>8 GB RAM and 32 GB storage: room for the apps, maps and the driver display running together.</li>
       <li>3 years of hardware and support included: if a part fails in normal use, we repair or replace it. From delivery, or until Ocean Live LLC closes, if that's sooner.</li>
@@ -128,7 +138,7 @@
     <p>That's about $200 more to build and back each unit, and the price went up by the same $200. We're not adding extra profit on top. Already reserved? Your reserved price doesn't change.</p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Nova Light at $179</th><th>Per unit</th></tr></thead>
+        <thead><tr><th>Driftwood Buoy at $179</th><th>Per unit</th></tr></thead>
         <tbody>
           <tr><td>The board, parts and assembly</td><td>about $75</td></tr>
           <tr><td>Data SIM, 10 years</td><td>$15</td></tr>
@@ -138,18 +148,18 @@
         </tbody>
       </table>
     </div>
-    <p><strong>What I pay myself, not from your money:</strong> FCC testing, prototype boards, test equipment and insurance, about $12,000 to $26,000 before the first SuperNova ships. At these prices sales won't pay that back; I'm fine with that.</p>
+    <p><strong>What I pay myself, not from your money:</strong> FCC testing, prototype boards, test equipment and insurance, about $12,000 to $26,000 before the first Driftwood Harbor ships. At these prices sales won't pay that back; I'm fine with that.</p>
 
     <h2 id="timeline">Timeline</h2>
     <div class="table-wrap">
       <table>
         <thead><tr><th>When</th><th>What</th></tr></thead>
         <tbody>
-          <tr><td>December 2026</td><td>Answers from parts suppliers and the test lab. First SuperNova prototype boards ordered.</td></tr>
-          <tr><td>January 2027</td><td>Nova Light FCC test. SuperNova prototypes tested on the bench, including cold starts in winter.</td></tr>
-          <tr><td>February 2027</td><td>First Nova Light batch built and shipped, if 10 are reserved.</td></tr>
-          <tr><td>February to March 2027</td><td>SuperNova FCC test.</td></tr>
-          <tr><td>Late April 2027</td><td>First SuperNovas ship, if 10 are reserved.</td></tr>
+          <tr><td>December 2026</td><td>Answers from parts suppliers and the test lab. First Driftwood Harbor prototype boards ordered.</td></tr>
+          <tr><td>January 2027</td><td>Driftwood Buoy FCC test. Driftwood Harbor prototypes tested on the bench, including cold starts in winter.</td></tr>
+          <tr><td>February 2027</td><td>First Driftwood Buoy batch built and shipped, if 10 are reserved.</td></tr>
+          <tr><td>February to March 2027</td><td>Driftwood Harbor FCC test.</td></tr>
+          <tr><td>Late April 2027</td><td>First Driftwood Harbors ship, if 10 are reserved.</td></tr>
         </tbody>
       </table>
     </div>
@@ -178,19 +188,23 @@
 </main>
 
 <footer class="site-footer">
+  <svg class="foot-waves" viewBox="0 0 1440 44" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 18 C 240 0, 480 36, 720 18 S 1200 0, 1440 18 V44 H0 Z" fill="#ead0a0"/><path d="M0 26 C 240 10, 480 42, 720 26 S 1200 10, 1440 26 V44 H0 Z" fill="#f3dcb0"/></svg>
   <div class="wrap">
     <div class="foot-grid">
       <div class="foot-brand">
         <a class="brand" href="/">
-          <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+          <span class="brand-logo"><img src="/img/driftwood-mark.svg" width="38" height="38" alt="" decoding="async"></span>
           Ocean Live
         </a>
-        <p>Battery, 12V, trips and fault codes for the Fisker Ocean, read from the car through a Bluetooth OBD adapter.</p>
+        <p>Driftwood for the Ocean's screens, and the Ocean Live app: battery, 12V, trips and fault codes, read from the car through a Bluetooth OBD adapter.</p>
       </div>
       <div>
-        <h2>App</h2>
+        <h2>Apps</h2>
         <ul>
           <li><a href="/#download">Download</a></li>
+          <li><a href="/driftwood">Driftwood</a></li>
+          <li><a href="/driftwood-guide">Driftwood guide</a></li>
+          <li><a href="/driftwood/report">Report a Driftwood problem</a></li>
           <li><a href="/releases">Releases</a></li>
           <li><a href="/roadmap">Roadmap</a></li>
           <li><a href="/help">Help</a></li>
@@ -206,6 +220,7 @@
         <h2>Project</h2>
         <ul>
           <li><a href="/about">About</a></li>
+          <li><a href="/plan">The plan</a></li>
           <li><a href="/press">Press kit</a></li>
           <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps" rel="noopener">GitHub</a></li>
           <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/blob/main/LICENSE" rel="noopener">License</a></li>

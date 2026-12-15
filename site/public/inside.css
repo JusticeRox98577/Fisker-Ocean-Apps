@@ -1,41 +1,47 @@
-/* Inside SuperNova (/inside): the 3D stage and its panels. */
-:root{--line:rgba(92,225,230,.18);--glass:rgba(11,37,69,.62);--mute:#9DB4D0}
-.in-wrap{position:relative;z-index:var(--z-content,1)}
+/* Inside Driftwood Harbor (/inside): the 3D stage (Driftwood at night, so the boards stand out) and the
+   tiles below it (white cards on Shell, like the rest of the site). Readability rules: brand/driftwood.md. */
+.in-wrap{position:relative;z-index:var(--z-content,1);padding-bottom:72px}
 .in-note.in-gap{margin-top:16px}
-.in-stage{position:relative;margin:22px 0 10px;border:1px solid var(--line);border-radius:28px;overflow:hidden;background:radial-gradient(120% 90% at 50% 30%,#0d2b52 0%,#071A33 55%,#050F22 100%);height:min(74vh,720px);min-height:460px}
+
+/* The stage: night colours, white text */
+.in-stage{--n-ground:#062a3a;--n-card:rgba(13,59,79,.92);--n-line:rgba(127,214,203,.35);--n-text:#eaf6f5;--n-muted:#a9cdd2;
+  position:relative;margin:4px 0 12px;border-radius:28px;overflow:hidden;background:linear-gradient(180deg,#071c2e 0%,#0b3348 60%,#062a3a 100%);height:min(74vh,720px);min-height:460px;box-shadow:var(--shadow)}
 #in-c{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #in-c.in-hot{cursor:pointer}
-.in-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font:500 15px "Space Grotesk";pointer-events:none;transition:opacity .5s}
-.in-load i{display:block;width:180px;height:3px;border-radius:3px;background:rgba(92,225,230,.15);margin:12px auto 0;overflow:hidden}
-.in-load i b{display:block;height:100%;width:0;background:var(--cyan);transition:width .3s}
+.in-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--n-text);font:700 16px var(--font-head);pointer-events:none;transition:opacity .5s}
+.in-load i{display:block;width:180px;height:4px;border-radius:4px;background:rgba(127,214,203,.2);margin:12px auto 0;overflow:hidden}
+.in-load i b{display:block;height:100%;width:0;background:var(--foam);transition:width .3s}
 .in-hud{position:absolute;left:14px;right:14px;bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;pointer-events:none}
 .in-hud>*{pointer-events:auto}
-.in-pill{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:10px 16px;color:#EAF4FF;font:500 14px Inter;display:flex;align-items:center;gap:10px}
+.in-pill{background:var(--n-card);border:1px solid var(--n-line);border-radius:999px;padding:10px 16px;min-height:44px;color:var(--n-text);font:700 15px var(--font-body);display:flex;align-items:center;gap:10px}
 button.in-pill{cursor:pointer}
-button.in-pill:hover,button.in-pill[aria-pressed="true"]{border-color:var(--cyan);color:var(--cyan)}
-.in-hud input[type=range]{accent-color:var(--cyan);width:min(38vw,190px)}
-.in-hint{position:absolute;top:14px;left:14px;font-size:13px;color:var(--mute)}
-.in-card{position:absolute;top:14px;right:14px;width:min(340px,calc(100% - 28px));background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:22px;padding:18px 18px 16px;transform:translateY(-8px);opacity:0;pointer-events:none;transition:.25s}
+button.in-pill:hover,button.in-pill[aria-pressed="true"]{background:var(--foam);border-color:var(--foam);color:var(--ink-head)}
+.in-hud input[type=range]{accent-color:var(--foam);width:min(38vw,190px)}
+.in-hint{position:absolute;top:14px;left:14px;padding:8px 14px;border-radius:999px;background:var(--n-card);font-size:14px;color:var(--n-text)}
+.in-card{position:absolute;top:14px;right:14px;width:min(340px,calc(100% - 28px));background:var(--n-card);border:1px solid var(--n-line);border-radius:22px;padding:18px 18px 16px;color:var(--n-text);transform:translateY(-8px);opacity:0;pointer-events:none;transition:.25s}
 .in-card.on{opacity:1;transform:none;pointer-events:auto}
-.in-card small{color:var(--cyan);font:600 11px "Space Grotesk";letter-spacing:.16em;text-transform:uppercase}
-.in-card h3{font-size:21px;margin:6px 0 2px}
-.in-card em{font-style:normal;color:var(--mute);font-size:13px}
-.in-card p{margin:10px 0 0;font-size:14.5px;color:#d6e6f7}
-.in-card button{position:absolute;top:10px;right:12px;background:none;border:0;color:var(--mute);font-size:22px;cursor:pointer;line-height:1}
+.in-card small{color:var(--sun);font:700 13px var(--font-body);letter-spacing:.08em;text-transform:uppercase}
+.in-card h3{font-size:21px;margin:6px 0 2px;color:var(--n-text)}
+.in-card em{font-style:normal;color:var(--n-muted);font-size:14px}
+.in-card p{margin:10px 0 0;font-size:17px;color:var(--n-text)}
+.in-card button{position:absolute;top:8px;right:10px;width:36px;height:36px;background:none;border:0;color:var(--n-text);font-size:22px;cursor:pointer;line-height:1;border-radius:50%}
+.in-card button:hover{background:rgba(234,246,245,.12)}
 
+/* The tour chips (on Shell) */
 .in-tour{display:flex;gap:8px;overflow-x:auto;padding:6px 2px 14px;scrollbar-width:thin}
-.in-tour button{flex:none;background:rgba(11,37,69,.5);border:1px solid var(--line);color:#EAF4FF;border-radius:999px;padding:9px 14px;font:500 13.5px Inter;cursor:pointer;white-space:nowrap}
-.in-tour button:hover,.in-tour button.on{border-color:var(--cyan);color:var(--cyan)}
+.in-tour button{flex:none;background:var(--white);border:2px solid var(--line);color:var(--ink);border-radius:999px;padding:10px 16px;min-height:44px;font:700 15px var(--font-body);cursor:pointer;white-space:nowrap}
+.in-tour button:hover,.in-tour button.on{border-color:var(--deep);background:var(--foam-wash);color:var(--ink-head)}
 
-.in-sec{padding:34px 0 6px;position:relative;z-index:var(--z-content,1)}
-.in-sec h2{font-size:clamp(24px,3.4vw,34px);margin:0 0 14px}
-.in-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
-.in-tile{background:var(--glass);border:1px solid var(--line);border-radius:22px;padding:20px}
-.in-tile h3{font-size:18px;margin-bottom:6px}
-.in-tile p{margin:0;color:var(--mute);font-size:15px}
-.in-tile b{color:var(--cyan);font:600 12px "Space Grotesk";letter-spacing:.14em;text-transform:uppercase;display:block;margin-bottom:8px}
-.in-soon{border-style:dashed}
-.in-soon h3::after{content:" ·· soon";color:var(--cyan);font-size:13px;font-weight:500}
-.in-note{color:var(--mute);font-size:14px;max-width:760px}
+/* Below the stage: white tiles on Shell */
+.in-sec{padding:40px 0 6px;position:relative;z-index:var(--z-content,1)}
+.in-sec h2{font-size:clamp(26px,3.4vw,36px);margin:0 0 16px}
+.in-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.in-tile{background:var(--white);border-radius:22px;padding:22px;box-shadow:var(--shadow)}
+.in-tile h3{font-size:19px;margin-bottom:6px}
+.in-tile p{margin:0;color:var(--ink);font-size:17px}
+.in-tile b{color:var(--deep);font:700 13px var(--font-body);letter-spacing:.08em;text-transform:uppercase;display:block;margin-bottom:8px}
+.in-soon{border:2px dashed var(--lagoon);box-shadow:none}
+.in-soon h3::after{content:" · soon";color:var(--deep);font-size:14px;font-weight:700}
+.in-note{color:var(--ink);font-size:17px;max-width:760px}
 @media (max-width:600px){.in-hint{display:none}.in-card{top:auto;bottom:74px;right:14px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

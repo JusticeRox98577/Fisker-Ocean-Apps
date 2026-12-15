@@ -113,8 +113,8 @@ function show(r) {
       ? `Your batch's final price: ${money(r.price)}.`
       : `Your price right now: ${money(r.price)}${r.price < r.reservedAt ? ` (down from ${money(r.reservedAt)} when you reserved)` : ""}. You never pay more than ${money(r.reservedAt)}.`,
     !closed && next ? `${next[0] - r.reserved} more reservations and it drops to ${money(Math.min(r.reservedAt, next[1] - off))} for everyone in your batch.` : "",
-    r.bundle === "light" ? "A Nova Light was reserved with it at the bundle price; it has its own reservation and status link." : "",
-    r.bundleOff ? "This Light is at the bundle price, because it came with a Flare or Quasar." : "",
+    r.bundle === "light" ? "A Driftwood Buoy was reserved with it at the bundle price; it has its own reservation and status link." : "",
+    r.bundleOff ? "This Buoy is at the bundle price, because it came with a Flare or Quasar." : "",
     `Refundable deposit at ${r.goal} reservations: ${money(r.deposit)}. The rest is due right before the parts are ordered.`,
     r.status === "paid" ? "Paid in full."
       : ["deposit_paid", "balance_requested"].includes(r.status) ? "Deposit paid. You can cancel and get it back until you've paid in full."

@@ -673,8 +673,8 @@
     <string name="tips_banner_close">Fooitip verbergen</string>
 
     <!-- SuperNova remote commands -->
-    <string name="nova_title">SuperNova</string>
-    <string name="nova_intro">Vergrendel, ontgrendel en start de klimaatregeling met deze telefoon. Koppel hem eerst in de auto: op het scherm in de auto toont Instellingen → Deze Nova → Telefoon koppelen een code.</string>
+    <string name="nova_title">Driftwood Harbor</string>
+    <string name="nova_intro">Vergrendel, ontgrendel en start de klimaatregeling met deze telefoon. Koppel hem eerst in de auto: op het scherm in de auto toont Instellingen → Deze Driftwood → Telefoon koppelen een code.</string>
     <string name="nova_code">Code van het scherm in de auto</string>
     <string name="nova_pair">Deze telefoon koppelen</string>
     <string name="nova_waiting">Wachten op goedkeuring in de auto…</string>
@@ -687,13 +687,13 @@
     <string name="nova_speed">Snelheid</string>
     <string name="nova_phones">Gekoppelde telefoons</string>
     <string name="nova_slot">Deze is plaats %1$d</string>
-    <string name="nova_this_nova">Deze Nova</string>
+    <string name="nova_this_nova">Deze Driftwood</string>
     <string name="nova_device_id">Apparaat-ID</string>
     <string name="nova_firmware">Firmware</string>
     <string name="nova_your_ocean">Jouw Ocean</string>
     <string name="nova_checked_in">Gemeld %1$s</string>
     <string name="nova_seen">Gezien %1$s</string>
-    <string name="nova_not_checked_in">De Nova heeft zich nog niet gemeld. Dat doet hij zodra hij in de auto zit en ontvangst heeft.</string>
+    <string name="nova_not_checked_in">Je kastje heeft zich nog niet gemeld. Dat doet het zodra het in de auto zit en ontvangst heeft.</string>
     <string name="nova_online">Online</string>
     <string name="nova_offline">Offline</string>
     <string name="nova_checking">Controleren…</string>
@@ -720,7 +720,7 @@
     <string name="nova_signal_excellent">Uitstekend</string>
     <string name="nova_location">Locatie</string>
     <string name="nova_open_maps">Open in Maps</string>
-    <string name="nova_no_gps">Nog geen GPS-positie. De Nova stuurt er een zodra hij ontvangst heeft.</string>
+    <string name="nova_no_gps">Nog geen GPS-positie. Je kastje stuurt er een zodra het ontvangst heeft.</string>
     <string name="nova_recent">Recente opdrachten</string>
     <string name="nova_nothing_sent">Nog niets verstuurd.</string>
     <string name="nova_cmd_expired">Verlopen</string>
@@ -731,14 +731,14 @@
     <string name="nova_cmd_v12">12 V te laag</string>
     <string name="nova_cmd_setup">Nog niet ingesteld</string>
     <string name="nova_cmd_other">Opdracht</string>
-    <string name="nova_light_listens">Deze Nova Light luistert alleen naar de auto. Vergrendelen, ontgrendelen en klimaat hebben een SuperNova nodig.</string>
+    <string name="nova_light_listens">Deze Driftwood Buoy luistert alleen naar de auto. Vergrendelen, ontgrendelen en klimaat hebben een Driftwood Harbor nodig.</string>
     <string name="nova_data_month">Data deze maand</string>
     <string name="nova_data_of">van 3.000 kB</string>
     <string name="nova_saving_12v">Spaart de 12V-accu</string>
-    <string name="nova_light_no_gps">De Nova Light heeft geen GPS en kan dus niet laten zien waar de auto staat.</string>
-    <string name="nova_light_code_hint">Nova Light: typ de code van 12 tekens die in de doos ligt.</string>
-    <string name="nova_demo">Een demo-Nova Light bekijken</string>
-    <string name="nova_demo_banner">Demo: voorbeeldgegevens van een verzonnen Nova Light, niet van jouw auto.</string>
+    <string name="nova_light_no_gps">De Driftwood Buoy heeft geen GPS en kan dus niet laten zien waar de auto staat.</string>
+    <string name="nova_light_code_hint">Driftwood Buoy: typ de code van 12 tekens die in de doos ligt.</string>
+    <string name="nova_demo">Een demo-Driftwood Buoy bekijken</string>
+    <string name="nova_demo_banner">Demo: voorbeeldgegevens van een verzonnen Driftwood Buoy, niet van jouw auto.</string>
     <string name="nova_demo_leave">Demo verlaten</string>
     <string name="nova_lock">Vergrendelen</string>
     <string name="nova_unlock">Ontgrendelen</string>
@@ -750,7 +750,8 @@
 
     <!-- start page: OBD or Nova -->
     <string name="home_obd_title">OBD</string>
+    <string name="home_subtitle">Wat wil je openen?</string>
     <string name="home_obd_body">Live gegevens, accu, ritten en foutcodes via je OBD-adapter.</string>
-    <string name="home_nova_title">Nova</string>
-    <string name="home_nova_body">Je Nova: vergrendelen, ontgrendelen en klimaat vanaf je telefoon, en de status van je auto.</string>
+    <string name="home_nova_title">Driftwood</string>
+    <string name="home_nova_body">Je Driftwood: vergrendelen, ontgrendelen en klimaat vanaf je telefoon, en de status van je auto.</string>
 </resources>

@@ -1,4 +1,4 @@
-// The Nova report form (/nova/report). Sends a same-origin multipart POST to /api/nova/report, which
+// The Driftwood report form (/driftwood/report). Sends a same-origin multipart POST to /api/nova/report, which
 // src/worker.js (src/report.js) checks, stores privately and emails to the Ocean Live team. Native form
 // submission is blocked by the CSP (form-action 'none'), so the form only works here.
 // Every photo the browser can open is drawn again on a canvas before sending (createImageBitmap + canvas,

@@ -136,7 +136,7 @@ describe("admin host", () => {
 
   it("keeps the account page's files off the admin host", async () => {
     const s = server();
-    for (const path of ["/account.js", "/account.css", "/fonts/inter-latin.woff2", "/icons/favicon-32.png", "/account"]) {
+    for (const path of ["/account.js", "/account.css", "/fonts/nunito-sans-latin.woff2", "/icons/favicon-32.png", "/account"]) {
       expect((await s.call(`${ADMIN}${path}`)).status, path).toBe(404);
     }
   });

@@ -353,6 +353,16 @@ describe("public counters", () => {
   });
 });
 
+describe("health check (status.oceanlive.org)", () => {
+  it("answers ok without caching, and only to GET or HEAD", async () => {
+    const res = await SELF.fetch(`${ORIGIN}/api/health`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(await res.json()).toEqual({ ok: true });
+    expect((await SELF.fetch(`${ORIGIN}/api/health`, { method: "POST" })).status).toBe(405);
+  });
+});
+
 describe("the page", () => {
   it("is served, and /api/info says the form is open", async () => {
     const page = await SELF.fetch(`${ORIGIN}/`);

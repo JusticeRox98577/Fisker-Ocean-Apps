@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0B2545">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#8fd6ee">
+<meta name="color-scheme" content="light">
 <title>Admin · Ocean Live hardware</title>
-<meta name="description" content="Nova pre-orders, beta sign-ups, boxes, CAN research, dev transmit and releases.">
+<meta name="description" content="Driftwood pre-orders, beta sign-ups, boxes, CAN research, dev transmit and releases.">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
 <script type="module" src="/admin.js"></script>
 </head>
@@ -125,12 +126,12 @@
     <section class="tab-panel" role="tabpanel" id="panel-boxes" aria-labelledby="tab-boxes" hidden>
       <header class="panel-head">
         <div>
-          <h1 class="h-md">Nova boxes (<span id="box-n">0</span>)</h1>
+          <h1 class="h-md">Driftwood boxes (<span id="box-n">0</span>)</h1>
           <p class="muted small">Cars whose nRF9151 checks in. Locations stay with the owner's paired phones and aren't shown here.</p>
         </div>
       </header>
       <details class="card fold">
-        <summary>Make a box code for a Nova Light</summary>
+        <summary>Make a box code for a Driftwood Buoy</summary>
         <p class="muted small">The code to print and put inside the box: the owner types it in the Ocean Live app to pair their phone (up to four phones). Shown once; making a new one stops the old one working (e.g. a resold box). The device ID is what <code>nova id</code> prints on the board.</p>
         <div class="row">
           <input class="input" id="code-uid" placeholder="Device ID, 24 hex digits" aria-label="Device ID" autocomplete="off" spellcheck="false">
@@ -140,7 +141,7 @@
         <p class="code-out" id="code-out" hidden></p>
       </details>
       <details class="card fold">
-        <summary>Register a SuperNova's device key</summary>
+        <summary>Register a Driftwood Harbor's device key</summary>
         <p class="muted small">The box's device key (Ed25519 public key, 64 hex digits), from when the box is made. The car screen signs with it to start pairing a phone, and the nRF9151 signs its check-ins: knowing the device ID alone isn't enough. A box without one can't pair phones.</p>
         <div class="row">
           <input class="input" id="key-uid" placeholder="Device ID, 24 hex digits" aria-label="Device ID" autocomplete="off" spellcheck="false">
@@ -152,12 +153,12 @@
       <ul class="people" id="boxes"></ul>
     </section>
 
-    <!-- CAN research: the owner's own Nova Light with the research build -->
+    <!-- CAN research: the owner's own Driftwood Buoy with the research build -->
     <section class="tab-panel" role="tabpanel" id="panel-research" aria-labelledby="tab-research" hidden>
       <header class="panel-head">
         <div>
           <h1 class="h-md">CAN research (<span id="res-n">0</span>)</h1>
-          <p class="muted small">Your own Nova Light with the research build: it listens to the car's CAN networks (the research build never sends on them; sending is the separate dev TX build, see Transmit) and reports which IDs it sees. Nothing here applies to a box until you mark it below. The board picks up changes at its next check-in, every 5 minutes while the car is awake.</p>
+          <p class="muted small">Your own Driftwood Buoy with the research build: it listens to the car's CAN networks (the research build never sends on them; sending is the separate dev TX build, see Transmit) and reports which IDs it sees. Nothing here applies to a box until you mark it below. The board picks up changes at its next check-in, every 5 minutes while the car is awake.</p>
         </div>
         <button class="btn btn-ghost btn-small" type="button" id="res-reload">Refresh</button>
       </header>
@@ -173,12 +174,12 @@
       <ul class="people" id="research"></ul>
     </section>
 
-    <!-- Transmit: the owner's own test Nova Light with the dev TX build -->
+    <!-- Transmit: the owner's own test Driftwood Buoy with the dev TX build -->
     <section class="tab-panel" role="tabpanel" id="panel-tx" aria-labelledby="tab-tx" hidden>
       <header class="panel-head">
         <div>
           <h1 class="h-md">Transmit (<span id="tx-n">0</span>)</h1>
-          <p class="muted small">Only for your own test Nova Light running the dev TX build. Every command is signed here, in this page, with your dev command key: the server only carries it, and the board checks the signature, counter and expiry again. CAN channels 1-3 only (channel 4 never sends). The channels stay silent and switch to sending only while a command runs: at most 200 frames and 10 s per command. Capture first, and send only frames you have seen on the bus.</p>
+          <p class="muted small">Only for your own test Driftwood Buoy running the dev TX build. Every command is signed here, in this page, with your dev command key: the server only carries it, and the board checks the signature, counter and expiry again. CAN channels 1-3 only (channel 4 never sends). The channels stay silent and switch to sending only while a command runs: at most 200 frames and 10 s per command. Capture first, and send only frames you have seen on the bus.</p>
         </div>
         <button class="btn btn-ghost btn-small" type="button" id="tx-reload">Refresh</button>
       </header>
@@ -210,43 +211,43 @@
       <header class="panel-head">
         <div>
           <h1 class="h-md">Releases</h1>
-          <p class="muted small">What Nova boxes update to. Supervisor and video card files must be owner-signed <code>.nova</code> images (checked here and again on the box). Android OTAs are too big to upload here: put them in the <code>nova-releases</code> R2 bucket with <code>wrangler r2 object put</code>, then register them.</p>
+          <p class="muted small">What Driftwood boxes update to. Supervisor and video card files must be owner-signed <code>.nova</code> images (checked here and again on the box). Android OTAs are too big to upload here: put them in the <code>nova-releases</code> R2 bucket with <code>wrangler r2 object put</code>, then register them.</p>
         </div>
       </header>
       <details class="card fold dev-register">
         <summary>Upload a release</summary>
         <div class="chips" role="group" aria-label="nRF9151 firmware build">
-          <button class="btn btn-small btn-ghost" type="button" id="rel-nrf-light">nRF9151 · Nova Light (Light build)</button>
-          <button class="btn btn-small btn-ghost" type="button" id="rel-nrf-nova">nRF9151 · SuperNova build</button>
+          <button class="btn btn-small btn-ghost" type="button" id="rel-nrf-light">nRF9151 · Driftwood Buoy (Buoy build)</button>
+          <button class="btn btn-small btn-ghost" type="button" id="rel-nrf-nova">nRF9151 · Driftwood Harbor build</button>
         </div>
         <select class="input" id="rel-target" aria-label="What it is">
           <option value="supervisor">Supervisor firmware (.nova)</option>
           <option value="card">Video card firmware (.nova)</option>
-          <option value="app">Nova app (.apk)</option>
-          <option value="app-icc">Nova app for the Ocean's ICC, Android 8 (.apk), owner's car</option>
-          <option value="app-icc-public">Nova app for the Ocean's ICC, Android 8 (.apk), public</option>
+          <option value="app">Driftwood app (.apk)</option>
+          <option value="app-icc">Driftwood app for the Ocean's ICC, Android 8 (.apk), owner's car</option>
+          <option value="app-icc-public">Driftwood app for the Ocean's ICC, Android 8 (.apk), public</option>
           <option value="android">Android OTA (already in R2)</option>
           <option value="coastplay-icc">CoastPlay for the Ocean's ICC (.apk, or a link)</option>
-          <option value="coastplay-box">CoastPlay for the Nova Box (.apk, or a link)</option>
-          <option value="nrf-light">nRF9151: Nova firmware, Light build, for Nova Light boards (.nova)</option>
-          <option value="nrf-nova">nRF9151: Nova firmware, SuperNova build (.nova)</option>
+          <option value="coastplay-box">CoastPlay for the Driftwood Box (.apk, or a link)</option>
+          <option value="nrf-light">nRF9151: Driftwood firmware, Buoy build, for Driftwood Buoy boards (.nova)</option>
+          <option value="nrf-nova">nRF9151: Driftwood firmware, Driftwood Harbor build (.nova)</option>
         </select>
         <input class="input" type="file" id="rel-file" aria-label="File">
         <input class="input" id="rel-key" placeholder="R2 key, e.g. ota/nova-os-20261127.zip" aria-label="R2 key" hidden>
         <input class="input" id="rel-url" placeholder="Or a link to the APK on CoastPlay's own site (https), instead of a file" aria-label="External link" hidden>
         <input class="input" id="rel-size" placeholder="With a link: the APK's size in bytes" aria-label="Size in bytes" hidden>
         <input class="input" id="rel-sha" placeholder="With a link: the APK's SHA-256" aria-label="SHA-256" hidden>
-        <label class="small" id="rel-follow-row" hidden><input type="checkbox" id="rel-follow"> Follow this link: it always serves the newest build (no size or SHA-256; Nova checks the signing certificate instead)</label>
+        <label class="small" id="rel-follow-row" hidden><input type="checkbox" id="rel-follow"> Follow this link: it always serves the newest build (no size or SHA-256; Driftwood checks the signing certificate instead)</label>
         <input class="input" id="rel-signer" placeholder="Following: SHA-256 of the signing certificate (apksigner verify --print-certs)" aria-label="Signing certificate SHA-256" hidden>
         <input class="input" id="rel-version" placeholder="Version: app versionCode, or Android ro.build.date.utc (firmware: read from the file)" aria-label="Version">
         <input class="input" id="rel-label" maxlength="40" placeholder="Label shown to people (optional)" aria-label="Label">
-        <select class="input" id="rel-channel" aria-label="Channel"><option value="stable">Stable: every box</option><option value="beta">Beta: boxes set to beta</option><option value="dev">dev (dev-TX boxes only): Nova Light builds</option></select>
+        <select class="input" id="rel-channel" aria-label="Channel"><option value="stable">Stable: every box</option><option value="beta">Beta: boxes set to beta</option><option value="dev">dev (dev-TX boxes only): Driftwood Buoy builds</option></select>
         <input class="input" id="rel-notes" maxlength="1000" placeholder="Notes (optional)" aria-label="Notes">
         <button class="btn btn-small btn-primary" type="button" id="rel-send">Publish</button>
       </details>
       <ul class="people" id="releases"></ul>
       <h2 class="section-title">ICC devices on the private channel (<span id="icc-dev-n">0</span>)</h2>
-      <p class="muted small" id="icc-dev-note">Devices whose Nova checked the <code>app-icc</code> target with a device hash (newer builds send one). The hash is one-way: it can't be turned back into the device's id. To keep <code>app-icc</code> for your own device only: in Nova on your car, open Settings, Updates and note the device ID (12 characters) and tap Check now; find the row with the same device ID here, copy the hash and put it in the <code>OWNER_DEVICE_IDS</code> secret. Then refresh: your row must say Listed. The ID changes after a factory reset, a new system image that wipes data, or a new Android user: add the new hash before removing the old one. Rows not seen for 90 days are dropped (listed ones are kept and flagged after 7 quiet days).</p>
+      <p class="muted small" id="icc-dev-note">Devices whose Driftwood checked the <code>app-icc</code> target with a device hash (newer builds send one). The hash is one-way: it can't be turned back into the device's id. To keep <code>app-icc</code> for your own device only: in Driftwood on your car, open Settings, Updates and note the device ID (12 characters) and tap Check now; find the row with the same device ID here, copy the hash and put it in the <code>OWNER_DEVICE_IDS</code> secret. Then refresh: your row must say Listed. The ID changes after a factory reset, a new system image that wipes data, or a new Android user: add the new hash before removing the old one. Rows not seen for 90 days are dropped (listed ones are kept and flagged after 7 quiet days). Devices that aren't listed are offered the newest public build and switch to it automatically.</p>
       <div class="actions"><button class="btn btn-small btn-ghost" type="button" id="icc-dev-refresh">Refresh</button></div>
       <ul class="people" id="icc-devices"></ul>
     </section>

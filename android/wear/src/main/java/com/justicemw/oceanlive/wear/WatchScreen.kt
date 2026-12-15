@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -61,13 +63,24 @@ import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
+import androidx.wear.compose.material.Typography
 import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin
 
-// Same deep-ocean palette as the phone app.
-private val Bg = Color(0xFF060B12)
-private val CardBg = Color(0xFF0F1B28)
+// The Driftwood night palette, as the phone app uses in dark theme.
+private val Bg = Color(Palette.BG)
+private val CardBg = Color(Palette.CARD)
+private val Ink = Color(Palette.WHITE)
+
+// Driftwood type, bundled in res/font: Nunito Sans for text, Sora for the big numbers.
+private val NunitoSans = FontFamily(
+    Font(R.font.nunito_sans_regular, FontWeight.Normal),
+    Font(R.font.nunito_sans_semibold, FontWeight.Medium),
+    Font(R.font.nunito_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.nunito_sans_bold, FontWeight.Bold),
+)
+private val Sora = FontFamily(Font(R.font.sora_bold, FontWeight.Bold), Font(R.font.sora_bold, FontWeight.SemiBold))
 private val Track = Color(Palette.TRACK)
 private val Dim = Color(Palette.DIM)
 private val Aqua = Color(Palette.AQUA)
@@ -91,7 +104,7 @@ fun WatchScreen() {
     val listState = rememberScalingLazyListState()
     val context = LocalContext.current
     val strings = remember(context) { context.strings() }
-    MaterialTheme {
+    MaterialTheme(typography = Typography(defaultFontFamily = NunitoSans)) {
         Scaffold(
             modifier = Modifier.background(Bg),
             timeText = { TimeText() },
@@ -156,7 +169,7 @@ fun WatchScreen() {
                     item {
                         val v = r.aux12v ?: 0.0
                         Text(
-                            aux, color = if (v < 12.0) Bad else if (v < 12.4) Warn else Color.White, fontSize = 12.sp,
+                            aux, color = if (v < 12.0) Bad else if (v < 12.4) Warn else Ink, fontSize = 12.sp,
                             modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(CardBg)
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                         )
@@ -169,7 +182,7 @@ fun WatchScreen() {
 }
 
 @Composable
-private fun Big(text: String) = Rolling(text, Color.White, 30.sp, FontWeight.Bold)
+private fun Big(text: String) = Rolling(text, Ink, 30.sp, FontWeight.Bold)
 
 /** Text that slides when it changes, like the phone's rolling numbers. */
 @Composable
@@ -181,7 +194,7 @@ private fun Rolling(text: String, color: Color, size: TextUnit, weight: FontWeig
                 (slideOutVertically(tween(350)) { -it / 2 } + fadeOut(tween(250)))
         },
         label = "rolling",
-    ) { Text(it, color = color, fontSize = size, fontWeight = weight) }
+    ) { Text(it, color = color, fontSize = size, fontWeight = weight, fontFamily = Sora) }
 }
 
 @Composable
@@ -210,7 +223,7 @@ private fun Ring(soc: Double?, charging: Boolean, live: Boolean, size: Dp = 128.
     val colors = when {
         charging -> listOf(Good, Aqua, Good)
         soc != null && soc < 20 -> listOf(Bad, Warn, Bad)
-        else -> listOf(Aqua, Cyan, Violet, Aqua)
+        else -> listOf(Aqua, Cyan, Aqua)
     }
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -231,7 +244,7 @@ private fun Ring(soc: Double?, charging: Boolean, live: Boolean, size: Dp = 128.
                 val angle = Math.toRadians(135.0 + 270.0 * sweep * (spin / 360f))
                 val radius = arc.width / 2
                 val c = Offset(this.size.width / 2, this.size.height / 2)
-                drawCircle(Color.White.copy(alpha = 0.85f), stroke * 0.28f,
+                drawCircle(Ink.copy(alpha = 0.85f), stroke * 0.28f,
                     Offset(c.x + radius * cos(angle).toFloat(), c.y + radius * sin(angle).toFloat()))
             }
         }

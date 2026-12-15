@@ -16,19 +16,19 @@ struct FaultsView: View {
     @State private var pastScan: SavedScan?
 
     var body: some View {
-        Page {
+        Page(title: String(localized: "Faults"), band: true) {
             let scan = car.faults
             let state = car.state
             SectionTitle(String(localized: "Fault codes"))
             CardBox {
                 Text("Reads stored fault codes from \(Ecus.scanList.count) modules in the car. Reading changes nothing.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 13)).foregroundStyle(Theme.dim)
                 Group {
                     if scan.running {
-                        Text("Checking \(scan.current ?? "…")").foregroundStyle(.white)
+                        Text("Checking \(scan.current ?? "…")").foregroundStyle(Theme.text)
                         MeterBar(fraction: Double(scan.progress) / Double(Swift.max(scan.total, 1))).padding(.top, 8)
                         Text("\(scan.progress) of \(scan.total) · about a minute")
-                            .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6)
+                            .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6)
                     } else if !state.connected {
                         Text("Connect to the car first.").foregroundStyle(Theme.warn)
                     } else {
@@ -55,16 +55,16 @@ struct FaultsView: View {
             SectionTitle(String(localized: "Code descriptions"))
             CardBox {
                 Text("Standard codes and the Ocean codes documented from real cars have built-in descriptions. Other Fisker-specific codes are described from the code itself: which module reported it and how it failed. Import a description list (CSV, or JSON with names, causes and repair steps) and it takes priority. You can import several; the more detailed source wins for each code. Lists stay on this phone.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 13)).foregroundStyle(Theme.dim)
                 GhostButton(title: car.importedCount > 0 ? String(localized: "Import more descriptions") : String(localized: "Import descriptions")) { importing = true }
                     .padding(.top, 12)
                 if let m = importMessage {
-                    Text(m).font(.system(size: 12)).foregroundStyle(importOk ? Theme.good : Theme.warn).padding(.top, 8)
+                    Text(m).font(.ds(size: 12)).foregroundStyle(importOk ? Theme.good : Theme.warn).padding(.top, 8)
                 }
                 if car.importedCount > 0 {
-                    Text("\(car.importedCount) imported descriptions loaded.").font(.system(size: 12)).foregroundStyle(Theme.good).padding(.top, 8)
+                    Text("\(car.importedCount) imported descriptions loaded.").font(.ds(size: 12)).foregroundStyle(Theme.good).padding(.top, 8)
                     Button("Remove imported descriptions") { car.clearImportedDescriptions(); importMessage = nil }
-                        .font(.system(size: 13)).foregroundStyle(Theme.bad).padding(.top, 8)
+                        .font(.ds(size: 13)).foregroundStyle(Theme.bad).padding(.top, 8)
                 }
             }
         }
@@ -153,12 +153,12 @@ private struct Results: View {
                         confirm = PendingAction(action: .clear, ecus: groups.map(\.ecu))
                     }
                 }
-                if let blocked { Text(blocked).font(.system(size: 12)).foregroundStyle(Theme.warn) }
+                if let blocked { Text(blocked).font(.ds(size: 12)).foregroundStyle(Theme.warn) }
                 if scan.finishedAt != nil {
                     Button("Clear every module (\(Ecus.scanList.count)), including ones that showed nothing") {
                         confirm = PendingAction(action: .clear, ecus: Ecus.scanList)
                     }
-                    .font(.system(size: 13))
+                    .font(.ds(size: 13))
                     .foregroundStyle(blocked == nil ? Theme.bad : Theme.dim)
                     .disabled(blocked != nil)
                 }
@@ -169,7 +169,7 @@ private struct Results: View {
         if sorting {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: String(localized: "Active now").uppercased(with: Locale.current) + " · \(split.active.count)")
-                    .font(.system(size: 11, weight: .semibold)).tracking(1.2).foregroundStyle(Theme.bad)
+                    .font(.ds(size: 11, weight: .semibold)).tracking(1.2).foregroundStyle(Theme.bad)
                     .padding(.top, 18).padding(.bottom, 6).padding(.leading, 4)
                 VStack(spacing: 8) {
                     ForEach(split.active) { CodeRow(dtc: $0, isNew: newIds.contains($0.id), showModule: true) }
@@ -181,7 +181,7 @@ private struct Results: View {
         ForEach(EcuGroup.from(sorting ? split.rest : codes)) { group in
             HStack {
                 Text(verbatim: "\(group.ecu.name.uppercased()) · \(group.codes.count)")
-                    .font(.system(size: 11, weight: .semibold)).tracking(1.2).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 11, weight: .semibold)).tracking(1.2).foregroundStyle(Theme.dim)
                 Spacer()
                 SmallAction(text: String(localized: "Clear"), color: Theme.bad, enabled: blocked == nil) {
                     confirm = PendingAction(action: .clear, ecus: [group.ecu])
@@ -205,7 +205,7 @@ private struct Results: View {
         if !codes.isEmpty || !scan.changes.cleared.isEmpty || !car.versions.list.isEmpty {
             ShareLink(item: faultReport(vin: car.state.vin, scan: scan, versions: car.versions.list)) {
                 Text("Share report")
-                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
+                    .font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.aqua.opacity(0.4), lineWidth: 1))
             }
@@ -222,12 +222,12 @@ private struct ScanNotes: View {
         let changes = scan.changes
         if let at = scan.finishedAt {
             Text("Scanned \(Format.date(at).formatted(date: .abbreviated, time: .shortened))")
-                .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 8)
+                .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 8)
         }
         let incomplete = scan.modules.filter { $0.value == "incomplete" }.keys.sorted()
         if !incomplete.isEmpty {
             Text("Some lists may be incomplete (\(incomplete.joined(separator: ", "))). Scanning again usually fills them in.")
-                .font(.system(size: 12)).foregroundStyle(Theme.warn).padding(.top, 6)
+                .font(.ds(size: 12)).foregroundStyle(Theme.warn).padding(.top, 6)
         }
         if !scan.running && changes.since != nil {
             Group {
@@ -238,7 +238,7 @@ private struct ScanNotes: View {
                     Text("Same codes as the last scan.").foregroundStyle(Theme.dim)
                 }
             }
-            .font(.system(size: 12)).padding(.top, 6)
+            .font(.ds(size: 12)).padding(.top, 6)
         }
         if scan.codes.isEmpty && scan.finishedAt != nil {
             CardBox(glow: Theme.good) { Text("No fault codes stored in any module that answered.").foregroundStyle(Theme.good) }
@@ -258,10 +258,10 @@ private struct ClearedCard: View {
 
     var body: some View {
         CardBox(glow: Theme.good) {
-            Text("Cleared since last scan").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.good)
+            Text("Cleared since last scan").font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.good)
             if let since {
                 Text("These were there on \(Format.date(since).formatted(date: .abbreviated, time: .shortened)) and are gone now.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 4)
+                    .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 4)
             }
             ForEach(cleared, id: \.key) { c in
                 ClearedRow(code: c)
@@ -276,10 +276,10 @@ private struct ClearedRow: View {
     var body: some View {
         let d = code.dtc
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(d.code).font(.system(size: 12, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.good)
+            Text(d.code).font(.ds(size: 12, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.good)
             VStack(alignment: .leading, spacing: 1) {
-                Text(d.info.title).font(.system(size: 13)).foregroundStyle(.white)
-                Text(d.ecu.name).font(.system(size: 11)).foregroundStyle(Theme.dim)
+                Text(d.info.title).font(.ds(size: 13)).foregroundStyle(Theme.text)
+                Text(d.ecu.name).font(.ds(size: 11)).foregroundStyle(Theme.dim)
             }
         }
         .padding(.top, 10)
@@ -294,14 +294,14 @@ private struct VersionsCard: View {
         SectionTitle(String(localized: "Module versions"))
         CardBox {
             if v.running {
-                Text("Reading \(v.current ?? "…")").foregroundStyle(.white)
+                Text("Reading \(v.current ?? "…")").foregroundStyle(Theme.text)
                 MeterBar(fraction: Double(v.progress) / Double(Swift.max(v.total, 1))).padding(.top, 8)
-                Text("\(v.progress) of \(v.total)").font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6)
+                Text("\(v.progress) of \(v.total)").font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6)
             } else if v.list.isEmpty {
                 Text("Reads the software version and part number of each module that answered. Reading changes nothing.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 13)).foregroundStyle(Theme.dim)
                 if v.finishedAt != nil {
-                    Text("No module shared its version.").font(.system(size: 12)).foregroundStyle(Theme.warn).padding(.top, 8)
+                    Text("No module shared its version.").font(.ds(size: 12)).foregroundStyle(Theme.warn).padding(.top, 8)
                 }
             }
             ForEach(v.list) { VersionRow(m: $0) }
@@ -314,7 +314,7 @@ private struct VersionsCard: View {
                     Text("Connect to the car first.").foregroundStyle(Theme.warn).padding(.top, 12)
                 }
             }
-            if let e = v.error { Text(e).font(.system(size: 12)).foregroundStyle(Theme.bad).padding(.top, 8) }
+            if let e = v.error { Text(e).font(.ds(size: 12)).foregroundStyle(Theme.bad).padding(.top, 8) }
         }
         .animation(.easeInOut, value: v.running)
     }
@@ -325,12 +325,12 @@ private struct VersionRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(m.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+            Text(m.name).font(.ds(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
             ForEach(Array(m.lines.enumerated()), id: \.offset) { _, line in
                 HStack(alignment: .firstTextBaseline) {
-                    Text(line.0).font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    Text(line.0).font(.ds(size: 12)).foregroundStyle(Theme.dim)
                     Spacer(minLength: 12)
-                    Text(line.1).font(.system(size: 12, design: .monospaced)).foregroundStyle(.white.opacity(0.88))
+                    Text(line.1).font(.ds(size: 12, design: .monospaced)).foregroundStyle(Theme.text.opacity(0.88))
                         .multilineTextAlignment(.trailing)
                         .textSelection(.enabled)
                 }
@@ -359,7 +359,7 @@ private struct PastScans: View {
                 Button(showAll ? String(localized: "Show fewer") : String(localized: "Show all \(scans.count)")) {
                     withAnimation(.easeInOut(duration: 0.3)) { showAll.toggle() }
                 }
-                .font(.system(size: 13)).foregroundStyle(Theme.aqua).padding(.top, 6)
+                .font(.ds(size: 13)).foregroundStyle(Theme.aqua).padding(.top, 6)
             }
         }
     }
@@ -372,16 +372,16 @@ private struct PastScanRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Format.date(scan.time).formatted(date: .abbreviated, time: .shortened))
-                    .font(.system(size: 14)).foregroundStyle(.white)
+                    .font(.ds(size: 14)).foregroundStyle(Theme.text)
                 HStack(spacing: 0) {
                     Text("\(scan.active) active").foregroundStyle(scan.active > 0 ? Theme.bad : Theme.dim)
                     Text(verbatim: "  ·  ").foregroundStyle(Theme.dim)
                     Text("\(scan.stored) stored").foregroundStyle(Theme.dim)
                 }
-                .font(.system(size: 12))
+                .font(.ds(size: 12))
             }
             Spacer()
-            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.dim)
+            Image(systemName: "chevron.right").font(.ds(size: 12, weight: .semibold)).foregroundStyle(Theme.dim)
         }
         .padding(.vertical, 8)
         .contentShape(Rectangle())
@@ -404,13 +404,13 @@ private struct PastScanSheet: View {
                 }
                 ShareLink(item: faultReport(vin: scan.vin, scan: FaultScan(saved: scan), versions: scan.versions ?? [])) {
                     Text("Share this scan")
-                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
+                        .font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.aqua.opacity(0.4), lineWidth: 1))
                 }
                 .padding(.top, 18)
                 Text("A saved copy of an earlier scan. Nothing here talks to the car.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 12)
+                    .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 12)
             }
             .padding(.horizontal, 18)
             .padding(.bottom, 24)
@@ -425,15 +425,15 @@ private struct PastScanSheet: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Past scan").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+                Text("Past scan").font(.ds(size: 22, weight: .bold)).foregroundStyle(Theme.text)
                 Text(Format.date(scan.time).formatted(date: .abbreviated, time: .shortened))
-                    .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 13)).foregroundStyle(Theme.dim)
                 if let vin = scan.vin {
-                    Text(verbatim: "VIN " + vin).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.dim)
+                    Text(verbatim: "VIN " + vin).font(.ds(size: 12, design: .monospaced)).foregroundStyle(Theme.dim)
                 }
             }
             Spacer()
-            Button("Done") { dismiss() }.font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
+            Button("Done") { dismiss() }.font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
         }
         .padding(.top, 22).padding(.bottom, 14)
     }
@@ -456,7 +456,7 @@ private struct PastScanCodes: View {
         }
         ForEach(EcuGroup.from(codes)) { group in
             Text(verbatim: "\(group.ecu.name.uppercased()) · \(group.codes.count)")
-                .font(.system(size: 11, weight: .semibold)).tracking(1.2).foregroundStyle(Theme.dim)
+                .font(.ds(size: 11, weight: .semibold)).tracking(1.2).foregroundStyle(Theme.dim)
                 .padding(.top, 18).padding(.bottom, 6).padding(.leading, 4)
             VStack(spacing: 8) {
                 ForEach(group.codes.sorted { $0.state.rawValue < $1.state.rawValue }) { CodeRow(dtc: $0) }
@@ -499,17 +499,17 @@ private struct ActionCard: View {
             SectionTitle(run.action == .restart ? String(localized: "Restart") : String(localized: "Clearing codes"))
             CardBox(glow: run.running ? Theme.cyan : nil) {
                 if run.running {
-                    Text("\(run.action?.label ?? String(localized: "Working")): \(run.current ?? "…")").foregroundStyle(.white)
+                    Text("\(run.action?.label ?? String(localized: "Working")): \(run.current ?? "…")").foregroundStyle(Theme.text)
                     MeterBar(fraction: run.total == 0 ? 0 : Double(run.done) / Double(run.total)).padding(.top, 8)
-                    Text("Keep the car parked until this finishes.").font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6)
+                    Text("Keep the car parked until this finishes.").font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6)
                 }
                 ForEach(run.outcomes) { OutcomeRow(o: $0) }
                 if !run.running {
                     if let reason = run.stopReason {
-                        Text(reason).font(.system(size: 12)).foregroundStyle(Theme.warn).padding(.top, 6)
+                        Text(reason).font(.ds(size: 12)).foregroundStyle(Theme.warn).padding(.top, 6)
                     } else if run.outcomes.count < run.total {
                         Text("Stopped early because the car started moving or charging, or the adapter disconnected.")
-                            .font(.system(size: 12)).foregroundStyle(Theme.warn).padding(.top, 6)
+                            .font(.ds(size: 12)).foregroundStyle(Theme.warn).padding(.top, 6)
                     }
                     Button("Done") { car.dismissActionResults() }.foregroundStyle(Theme.aqua).padding(.top, 8)
                 }
@@ -525,9 +525,9 @@ private struct OutcomeRow: View {
     var body: some View {
         let d = describe()
         HStack {
-            Text(o.ecu.name).font(.system(size: 14)).foregroundStyle(.white)
+            Text(o.ecu.name).font(.ds(size: 14)).foregroundStyle(Theme.text)
             Spacer()
-            Text(d.0).font(.system(size: 12, weight: .medium)).foregroundStyle(d.1).multilineTextAlignment(.trailing)
+            Text(d.0).font(.ds(size: 12, weight: .medium)).foregroundStyle(d.1).multilineTextAlignment(.trailing)
         }
         .padding(.vertical, 5)
     }
@@ -564,7 +564,7 @@ private struct SmallAction: View {
     var body: some View {
         let c = enabled ? color : Theme.dim
         Button(action: action) {
-            Text(text).font(.system(size: 12, weight: .semibold)).foregroundStyle(c)
+            Text(text).font(.ds(size: 12, weight: .semibold)).foregroundStyle(c)
                 .padding(.horizontal, 12).padding(.vertical, 5)
                 .overlay(Capsule().stroke(c.opacity(0.5), lineWidth: 1))
         }
@@ -588,30 +588,32 @@ private struct CodeRow: View {
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     if showModule {
-                        Text(dtc.ecu.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.cyan)
+                        Text(dtc.ecu.name).font(.ds(size: 11, weight: .semibold)).foregroundStyle(Theme.cyan)
                     }
-                    Text(info.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                    Text(info.title).font(.ds(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
                     HStack(spacing: 0) {
-                        Text(dtc.code).font(.system(size: 12, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.aqua)
-                        Text("  ·  " + info.sourceLabel).font(.system(size: 11)).foregroundStyle(Theme.dim)
+                        Text(dtc.code).font(.ds(size: 12, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.aqua)
+                        Text("  ·  " + info.sourceLabel).font(.ds(size: 11)).foregroundStyle(Theme.dim)
                         if let sev = info.severity, sev != .info {
-                            Text("  ·  " + sev.label).font(.system(size: 11, weight: .semibold))
+                            Text("  ·  " + sev.label).font(.ds(size: 11, weight: .semibold))
                                 .foregroundStyle(sev == .critical ? Theme.bad : Theme.warn)
                         }
                     }
                     .lineLimit(1).minimumScaleFactor(0.8)
-                    if let note = info.note { Text(note).font(.system(size: 12)).foregroundStyle(Theme.warn).padding(.top, 3) }
+                    if let note = info.note { Text(note).font(.ds(size: 12)).foregroundStyle(Theme.warn).padding(.top, 3) }
                     if info.hasDetails && !open {
-                        Text("Tap for causes and fixes").font(.system(size: 11)).foregroundStyle(Theme.cyan).padding(.top, 4)
+                        Text("Tap for causes and fixes").font(.ds(size: 11)).foregroundStyle(Theme.cyan).padding(.top, 4)
                     }
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(dtc.state.label).font(.system(size: 11, weight: .semibold)).foregroundStyle(color)
+                    // Solid card ground with a coloured edge: coloured text on a tint of itself fell below 4.5:1.
+                    Text(dtc.state.label).font(.ds(size: 11, weight: .semibold)).foregroundStyle(color)
                         .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(color.opacity(0.15), in: Capsule())
+                        .background(Theme.card, in: Capsule())
+                        .overlay(Capsule().stroke(color.opacity(0.55), lineWidth: 1))
                     if isNew {
-                        Text("New").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.ink)
+                        Text("New").font(.ds(size: 11, weight: .bold)).foregroundStyle(Theme.ink)
                             .padding(.horizontal, 10).padding(.vertical, 4)
                             .background(Theme.violet, in: Capsule())
                     }
@@ -623,7 +625,7 @@ private struct CodeRow: View {
                     if !info.causes.isEmpty { DetailBlock(heading: String(localized: "Possible causes"), items: info.causes, numbered: false) }
                     if !info.steps.isEmpty { DetailBlock(heading: String(localized: "How it's fixed"), items: info.steps, numbered: info.steps.count > 1) }
                     Text("Repair steps are for a qualified technician. High-voltage parts are dangerous to work on.")
-                        .font(.system(size: 11)).foregroundStyle(Theme.dim).padding(.top, 4)
+                        .font(.ds(size: 11)).foregroundStyle(Theme.dim).padding(.top, 4)
                 }
                 .padding(.top, 10)
                 .transition(.opacity.combined(with: .move(edge: .top)))
@@ -645,11 +647,11 @@ private struct DetailBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(heading).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.aqua)
+            Text(heading).font(.ds(size: 12, weight: .semibold)).foregroundStyle(Theme.aqua)
             ForEach(Array(items.enumerated()), id: \.offset) { i, t in
                 HStack(alignment: .top, spacing: 0) {
-                    Text(verbatim: numbered ? "\(i + 1)." : "•").font(.system(size: 12)).foregroundStyle(Theme.dim).frame(width: 18, alignment: .leading)
-                    Text(t).font(.system(size: 12)).foregroundStyle(.white.opacity(0.88))
+                    Text(verbatim: numbered ? "\(i + 1)." : "•").font(.ds(size: 12)).foregroundStyle(Theme.dim).frame(width: 18, alignment: .leading)
+                    Text(t).font(.ds(size: 12)).foregroundStyle(Theme.text.opacity(0.88))
                 }
             }
         }

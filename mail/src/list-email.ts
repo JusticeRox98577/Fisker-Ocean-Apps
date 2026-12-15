@@ -2,8 +2,9 @@
  * Mailing-list emails: the sign-up confirmation (five languages), the one-time invitation to testers
  * (English) and the news email the owner writes.
  *
- * Same look as the app's sign-in email (ask-proxy/src/email.ts): blueprint navy, the hosted banner, table
- * layout with inline styles, no scripts, no tracking. It is copied in a smaller form, not imported, because
+ * Same look as the app's sign-in email (ask-proxy/src/email.ts): the Driftwood look (brand/driftwood.md) with
+ * Shell and white paper, a Deep sea band, the hosted beach-scene banner, table layout with inline styles, no
+ * scripts, no tracking. It is copied in a smaller form, not imported, because
  * the two Workers are separate packages.
  */
 import { textToHtml } from "./send";
@@ -27,21 +28,26 @@ export interface Email {
 const HEADER_IMAGE = "https://oceanlive.org/email/header.png";
 const LOGO_IMAGE = "https://oceanlive.org/icons/logo-rounded-96.png";
 
-// Palette: same values and contrast pairs as the sign-in email.
+// Palette (Driftwood): same values and contrast pairs as the sign-in email. Text on white: Ink 14.9:1,
+// Muted ink 5.8:1, links and buttons in Deep sea 8.6:1 (Lagoon is too light for text: 3.7:1). On the Deep sea
+// band: white 8.6:1, Sea foam 5.4:1. On Shell (page and footer): Muted ink 5.3:1, Deep sea 8.0:1.
 export const C = {
-  page: "#061428",
-  paper: "#0B2545",
-  panel: "#0E2C50",
-  deep: "#071A33",
-  ink: "#EAF4FF",
-  muted: "#A9C4E0",
-  cyan: "#5CE1E6",
-  glass: "#7FE7C9",
-  onAccent: "#04223A",
-  line: "#1E4672",
+  page: "#fbf4e6",     // Shell: around the email and the footer
+  paper: "#fbf4e6",    // behind the banner while it loads
+  panel: "#ffffff",    // the body
+  deep: "#0b4f6c",     // Deep sea: the top band
+  head: "#071f2a",     // headings
+  ink: "#0e2a36",      // body text
+  muted: "#4b6b77",    // secondary text
+  cyan: "#0b4f6c",     // links and buttons (Deep sea)
+  glass: "#7fd6cb",    // Sea foam: the note bar and the light bar
+  lagoon: "#2c8fa6",   // the light bar
+  sand: "#f3dcb0",     // the strip above the footer
+  onAccent: "#ffffff", // text on buttons and the band
+  line: "#e2d6bf",     // rules and quote bars
 };
-export const SANS = "'Space Grotesk','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-export const BODY = "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+export const SANS = "'Sora','Nunito Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+export const BODY = "'Nunito Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 interface ConfirmStrings {
   subject: string;
@@ -125,12 +131,12 @@ export function confirmEmail(lang: ListLang, link: string, site: string): Email 
     "\n",
   );
   const body =
-    `<h1 style="margin:0 0 12px;font-family:${SANS};font-size:28px;line-height:36px;font-weight:700;color:${C.ink}">${esc(t.heading)}</h1>` +
-    `<p style="margin:0 0 24px;font-family:${BODY};font-size:17px;line-height:27px;color:${C.muted}">${esc(t.intro)}</p>` +
+    `<h1 style="margin:0 0 12px;font-family:${SANS};font-size:28px;line-height:34px;font-weight:700;color:${C.head}">${esc(t.heading)}</h1>` +
+    `<p style="margin:0 0 24px;font-family:${BODY};font-size:17px;line-height:27px;color:${C.ink}">${esc(t.intro)}</p>` +
     button(t.button, link) +
-    `<p style="margin:22px 0 4px;font-family:${BODY};font-size:14px;line-height:22px;color:${C.muted}">${esc(t.orLink)}</p>` +
-    `<p style="margin:0 0 18px;font-family:${BODY};font-size:14px;line-height:22px;word-break:break-all"><a href="${esc(link)}" style="color:${C.cyan}">${esc(link)}</a></p>` +
-    `<p style="margin:0 0 18px;font-family:${BODY};font-size:15px;line-height:24px;color:${C.muted}">${esc(t.expiry)}</p>` +
+    `<p style="margin:22px 0 4px;font-family:${BODY};font-size:15px;line-height:23px;color:${C.muted}">${esc(t.orLink)}</p>` +
+    `<p style="margin:0 0 18px;font-family:${BODY};font-size:15px;line-height:23px;word-break:break-all"><a href="${esc(link)}" style="color:${C.cyan}">${esc(link)}</a></p>` +
+    `<p style="margin:0 0 18px;font-family:${BODY};font-size:16px;line-height:25px;color:${C.muted}">${esc(t.expiry)}</p>` +
     note(t.ignore);
   const footer = footerLine(t.footer, site);
   return { subject: t.subject, text, html: frame(lang, t.subject, t.label, body, [footer]) };
@@ -173,16 +179,16 @@ export function inviteEmail(link: string, site: string): Email {
     "",
   ].join("\n");
   const para = (s: string, bottom = 16) =>
-    `<p style="margin:0 0 ${bottom}px;font-family:${BODY};font-size:17px;line-height:27px;color:${C.muted}">${esc(s)}</p>`;
+    `<p style="margin:0 0 ${bottom}px;font-family:${BODY};font-size:17px;line-height:27px;color:${C.ink}">${esc(s)}</p>`;
   const body =
-    `<h1 style="margin:0 0 12px;font-family:${SANS};font-size:28px;line-height:36px;font-weight:700;color:${C.ink}">${esc(t.heading)}</h1>` +
+    `<h1 style="margin:0 0 12px;font-family:${SANS};font-size:28px;line-height:34px;font-weight:700;color:${C.head}">${esc(t.heading)}</h1>` +
     para(t.why) +
     para(t.what) +
     para(t.ask, 20) +
     button(t.button, link) +
-    `<p style="margin:22px 0 4px;font-family:${BODY};font-size:14px;line-height:22px;color:${C.muted}">${esc(t.orLink)}</p>` +
-    `<p style="margin:0 0 18px;font-family:${BODY};font-size:14px;line-height:22px;word-break:break-all"><a href="${esc(link)}" style="color:${C.cyan}">${esc(link)}</a></p>` +
-    `<p style="margin:0 0 18px;font-family:${BODY};font-size:15px;line-height:24px;color:${C.muted}">${esc(t.expiry)}</p>` +
+    `<p style="margin:22px 0 4px;font-family:${BODY};font-size:15px;line-height:23px;color:${C.muted}">${esc(t.orLink)}</p>` +
+    `<p style="margin:0 0 18px;font-family:${BODY};font-size:15px;line-height:23px;word-break:break-all"><a href="${esc(link)}" style="color:${C.cyan}">${esc(link)}</a></p>` +
+    `<p style="margin:0 0 18px;font-family:${BODY};font-size:16px;line-height:25px;color:${C.muted}">${esc(t.expiry)}</p>` +
     note(t.ignore);
   return { subject: t.subject, text, html: frame("en", t.subject, t.label, body, [footerLine(t.footer, site)]) };
 }
@@ -209,7 +215,7 @@ export function campaignEmail(p: CampaignParts): Email {
     ...(postal ? [postal] : []),
     "",
   ].join("\n");
-  // textToHtml is made for white backgrounds; recolour its links and quotes for the navy panel.
+  // textToHtml is made for white backgrounds; give its links, quotes and text the Driftwood colours.
   const content = textToHtml(p.text)
     .replace(/<a href="/g, `<a style="color:${C.cyan}" href="`)
     .replace("color:#455", `color:${C.muted}`)
@@ -217,7 +223,7 @@ export function campaignEmail(p: CampaignParts): Email {
   const footer = [
     `<p style="margin:0 0 6px;font-family:${BODY};font-size:13px;line-height:21px;color:${C.muted}">${esc(why)}</p>`,
     `<p style="margin:0 0 6px;font-family:${BODY};font-size:13px;line-height:21px;color:${C.muted}"><a href="${esc(p.unsubscribePage)}" style="color:${C.cyan};text-decoration:underline">Unsubscribe</a></p>`,
-    ...(postal ? [`<p style="margin:0;font-family:${BODY};font-size:12px;line-height:18px;color:${C.muted}">${esc(postal)}</p>`] : []),
+    ...(postal ? [`<p style="margin:0;font-family:${BODY};font-size:13px;line-height:20px;color:${C.muted}">${esc(postal)}</p>`] : []),
   ];
   return { subject: p.subject, text, html: frame("en", p.subject, "Ocean Live news", content, footer) };
 }
@@ -225,8 +231,8 @@ export function campaignEmail(p: CampaignParts): Email {
 export function button(label: string, href: string): string {
   return (
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr>` +
-    `<td align="center" bgcolor="${C.cyan}" style="background-color:${C.cyan};border-radius:12px">` +
-    `<a href="${esc(href)}" style="display:inline-block;padding:14px 26px;font-family:${BODY};font-size:16px;line-height:20px;font-weight:700;color:${C.onAccent};text-decoration:none;border-radius:12px">${esc(label)}</a>` +
+    `<td align="center" bgcolor="${C.cyan}" style="background-color:${C.cyan};border-radius:999px">` +
+    `<a href="${esc(href)}" style="display:inline-block;padding:15px 28px;font-family:${BODY};font-size:17px;line-height:20px;font-weight:700;color:${C.onAccent};text-decoration:none;border-radius:999px">${esc(label)}</a>` +
     `</td></tr></table>`
   );
 }
@@ -235,7 +241,7 @@ export function note(text: string): string {
   return (
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>` +
     `<td width="3" bgcolor="${C.glass}" style="width:3px;background-color:${C.glass};border-radius:2px;font-size:1px;line-height:1px">&nbsp;</td>` +
-    `<td style="padding:2px 0 2px 16px;font-family:${BODY};font-size:15px;line-height:24px;color:${C.muted}">${esc(text)}</td>` +
+    `<td style="padding:2px 0 2px 16px;font-family:${BODY};font-size:16px;line-height:25px;color:${C.muted}">${esc(text)}</td>` +
     `</tr></table>`
   );
 }
@@ -248,7 +254,7 @@ function footerLine(footer: string, site: string): string {
   return `<p style="margin:0;font-family:${BODY};font-size:13px;line-height:21px;color:${C.muted}">${linked}</p>`;
 }
 
-/** The shared shell: logo band, banner, light bar, body panel, footer. `body` and `footer` must already be safe HTML. */
+/** The shared shell: Deep sea band, beach-scene banner, light bar, white body, sand strip, Shell footer. `body` and `footer` must already be safe HTML. */
 export function frame(lang: string, title: string, label: string, body: string, footer: string[]): string {
   return `<!DOCTYPE html>
 <html lang="${esc(lang)}" dir="ltr">
@@ -256,8 +262,8 @@ export function frame(lang: string, title: string, label: string, body: string, 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="x-apple-disable-message-reformatting">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <title>${esc(title)}</title>
 <style>
 body{margin:0;padding:0;width:100%!important;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}
@@ -269,21 +275,21 @@ body{margin:0;padding:0;width:100%!important;-webkit-text-size-adjust:100%;-ms-t
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.page}" style="background-color:${C.page}">
 <tr><td align="center" style="padding:24px 12px 32px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;margin:0 auto;border-collapse:separate">
-<tr><td bgcolor="${C.deep}" style="background-color:${C.deep};border-radius:16px 16px 0 0">
+<tr><td bgcolor="${C.deep}" style="background-color:${C.deep};border-radius:24px 24px 0 0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-<td class="px" valign="middle" style="padding:18px 28px;font-family:${SANS};font-size:15px;line-height:22px;font-weight:700;letter-spacing:3px;color:${C.ink};text-transform:uppercase;white-space:nowrap"><img src="${LOGO_IMAGE}" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;vertical-align:middle;border-radius:7px">&nbsp;&nbsp;Ocean Live</td>
-<td class="px" align="right" valign="middle" style="padding:18px 28px 18px 0;font-family:${BODY};font-size:12px;line-height:16px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:${C.cyan}">${esc(label)}</td>
+<td class="px" valign="middle" style="padding:18px 28px;font-family:${SANS};font-size:17px;line-height:22px;font-weight:700;color:${C.onAccent};white-space:nowrap"><img src="${LOGO_IMAGE}" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;vertical-align:middle;border-radius:16px">&nbsp;&nbsp;Ocean Live</td>
+<td class="px" align="right" valign="middle" style="padding:18px 28px 18px 0;font-family:${BODY};font-size:13px;line-height:18px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${C.glass}">${esc(label)}</td>
 </tr></table>
 </td></tr>
 <tr><td bgcolor="${C.paper}" align="center" style="background-color:${C.paper};font-size:0;line-height:0">
-<img src="${HEADER_IMAGE}" width="560" alt="Ocean Live" style="display:block;width:100%;max-width:560px;height:auto;border:0;background-color:${C.paper};color:${C.ink};font-family:${SANS};font-size:28px;line-height:36px;font-weight:700;text-align:center">
+<img src="${HEADER_IMAGE}" width="560" alt="Ocean Live" style="display:block;width:100%;max-width:560px;height:auto;border:0;background-color:${C.paper};color:${C.head};font-family:${SANS};font-size:28px;line-height:36px;font-weight:700;text-align:center">
 </td></tr>
-<tr><td height="4" bgcolor="${C.cyan}" style="height:4px;font-size:4px;line-height:4px;background-color:${C.cyan};background-image:linear-gradient(90deg,${C.cyan},${C.glass} 60%,${C.cyan})">&nbsp;</td></tr>
-<tr><td class="px" bgcolor="${C.panel}" style="background-color:${C.panel};padding:32px 40px 32px;color:${C.ink};font-family:${BODY};font-size:16px;line-height:25px">
+<tr><td height="4" bgcolor="${C.lagoon}" style="height:4px;font-size:4px;line-height:4px;background-color:${C.lagoon};background-image:linear-gradient(90deg,${C.lagoon},${C.glass} 60%,${C.lagoon})">&nbsp;</td></tr>
+<tr><td class="px" bgcolor="${C.panel}" style="background-color:${C.panel};padding:32px 40px 32px;color:${C.ink};font-family:${BODY};font-size:17px;line-height:27px">
 ${body}
 </td></tr>
-<tr><td height="1" bgcolor="${C.line}" style="height:1px;font-size:1px;line-height:1px;background-color:${C.line}">&nbsp;</td></tr>
-<tr><td class="px" bgcolor="${C.deep}" align="center" style="background-color:${C.deep};padding:22px 40px 26px;border-radius:0 0 16px 16px">
+<tr><td height="6" bgcolor="${C.sand}" style="height:6px;font-size:6px;line-height:6px;background-color:${C.sand}">&nbsp;</td></tr>
+<tr><td class="px" bgcolor="${C.page}" align="center" style="background-color:${C.page};padding:22px 40px 26px;border-radius:0 0 24px 24px;border:1px solid ${C.line};border-top:0">
 ${footer.join("\n")}
 </td></tr>
 </table>

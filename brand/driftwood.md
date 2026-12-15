@@ -12,6 +12,7 @@ Ocean Live stays the company and the website. The launcher family is Driftwood.
 | Driftwood | Nova | The launcher app on the car's centre screen |
 | Driftwood OS | Nova OS | The car-screen system image |
 | Driftwood Harbor | SuperNova | The box between the car computer and the screens |
+| Driftwood Core | Nova Core | The main board inside Driftwood Harbor |
 | Driftwood Buoy | Nova Light | The LTE and car-data plug-in |
 | Driftwood Shell | Nova Pico | The USB install key |
 | Driftwood Setup | Nova Setup | The first-install app |

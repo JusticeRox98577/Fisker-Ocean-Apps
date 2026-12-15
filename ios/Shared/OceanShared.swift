@@ -103,19 +103,22 @@ struct ChargeActivityAttributes: ActivityAttributes {
 }
 #endif
 
-/// Deep ocean palette, same values as the app's Theme.
+/// Driftwood night palette (brand/driftwood.md): the dark grounds of the watch app, the widgets, the
+/// charging Live Activity and CarPlay. Same values as the app's Theme in dark mode. The names are the
+/// old ones so every caller keeps working: aqua is Sea foam, cyan the sky blue, violet Sand.
 enum OceanPalette {
-    static let bg = rgb(0x060B12)
-    static let bgTop = rgb(0x0B1A2A)
-    static let card = rgb(0x0F1B28)
-    static let track = rgb(0x13233A)
-    static let dim = rgb(0x7E92A6)
-    static let aqua = rgb(0x2EE6C9)
-    static let cyan = rgb(0x38BDF8)
-    static let violet = rgb(0x8B7CF6)
-    static let good = rgb(0x4ADE80)
-    static let warn = rgb(0xFBBF24)
-    static let bad = rgb(0xFB7185)
+    static let bg = rgb(0x062A3A)
+    static let bgTop = rgb(0x0B4F6C)
+    static let card = rgb(0x0D3B4F)
+    static let track = rgb(0x145068)
+    static let dim = rgb(0xA9CDD2)
+    static let text = rgb(0xEAF6F5)
+    static let aqua = rgb(0x7FD6CB)
+    static let cyan = rgb(0x8FD6EE)
+    static let violet = rgb(0xF3DCB0)
+    static let good = rgb(0x6FDCA8)
+    static let warn = rgb(0xFFC861)
+    static let bad = rgb(0xFF7A59)
 
     static let background = LinearGradient(colors: [bgTop, bg, bg], startPoint: .top, endPoint: .bottom)
 
@@ -123,7 +126,7 @@ enum OceanPalette {
     static func ringColors(soc: Double?, charging: Bool) -> [Color] {
         if charging { return [good, aqua, good] }
         if let soc, soc < 20 { return [bad, warn, bad] }
-        return [aqua, cyan, violet, aqua]
+        return [aqua, cyan, aqua]
     }
 
     static func rgb(_ hex: UInt32, opacity: Double = 1) -> Color {

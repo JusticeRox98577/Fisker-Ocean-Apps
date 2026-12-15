@@ -17,29 +17,29 @@ import java.util.Locale
 
 /**
  * Draws a [BatteryReport] as a one-page PDF and shares it. A dark title band with the
- * Ocean gradient on top, then a light page that prints well. Uses only data passed in.
+ * Driftwood Deep sea band on top, then a light page that prints well. Uses only data passed in.
  */
 object BatteryReportPdf {
-    private const val AQUA = 0xFF2EE6C9.toInt()
-    private const val CYAN = 0xFF38BDF8.toInt()
-    private const val VIOLET = 0xFF8B7CF6.toInt()
-    private const val GOOD = 0xFF4ADE80.toInt()
-    private const val WARN = 0xFFFBBF24.toInt()
-    private const val BAD = 0xFFFB7185.toInt()
-    private const val BG = 0xFF060B12.toInt()
-    private const val BG_TOP = 0xFF0B1A2A.toInt()
-    private const val DIM = 0xFF7E92A6.toInt()
+    private const val AQUA = 0xFF7FD6CB.toInt()
+    private const val CYAN = 0xFF2C8FA6.toInt()
+    private const val VIOLET = 0xFFFFC861.toInt()
+    private const val GOOD = 0xFF3FB58A.toInt()
+    private const val WARN = 0xFFFFC861.toInt()
+    private const val BAD = 0xFFFF7A59.toInt()
+    private const val BG = 0xFF0B4F6C.toInt()
+    private const val BG_TOP = 0xFF0B4F6C.toInt()
+    private const val DIM = 0xFFCFE7EA.toInt()
 
     // Light page colours, dark enough to read on paper.
-    private const val INK = 0xFF0B1A2A.toInt()
-    private const val INK_DIM = 0xFF5B6B7C.toInt()
-    private const val INK_FAINT = 0xFF94A3B8.toInt()
-    private const val RULE = 0xFFE6ECF2.toInt()
-    private const val TILE_BG = 0xFFF5F8FB.toInt()
-    private const val SECTION = 0xFF6D5BD0.toInt()
-    private const val GOOD_INK = 0xFF15803D.toInt()
-    private const val WARN_INK = 0xFFB45309.toInt()
-    private const val BAD_INK = 0xFFE11D48.toInt()
+    private const val INK = 0xFF0E2A36.toInt()
+    private const val INK_DIM = 0xFF4B6B77.toInt()
+    private const val INK_FAINT = 0xFF7F97A0.toInt()
+    private const val RULE = 0xFFEAD9B8.toInt()
+    private const val TILE_BG = 0xFFFBF4E6.toInt()
+    private const val SECTION = 0xFF0B4F6C.toInt()
+    private const val GOOD_INK = 0xFF1D7A5F.toInt()
+    private const val WARN_INK = 0xFF9A6200.toInt()
+    private const val BAD_INK = 0xFFB5432A.toInt()
 
     private const val MARGIN = 36f
     private const val BAND = 112f
@@ -101,7 +101,7 @@ object BatteryReportPdf {
         val band = Paint().apply { shader = LinearGradient(0f, 0f, 0f, BAND, BG_TOP, BG, Shader.TileMode.CLAMP) }
         c.drawRect(0f, 0f, w, BAND, band)
         val glow = Paint().apply {
-            shader = RadialGradient(w - 70f, 10f, 170f, intArrayOf(withAlpha(AQUA, 70), withAlpha(VIOLET, 30), withAlpha(VIOLET, 0)), null, Shader.TileMode.CLAMP)
+            shader = RadialGradient(w - 70f, 10f, 170f, intArrayOf(withAlpha(VIOLET, 110), withAlpha(VIOLET, 40), withAlpha(VIOLET, 0)), null, Shader.TileMode.CLAMP)
         }
         c.drawRect(0f, 0f, w, BAND, glow)
         val stripe = Paint().apply { shader = LinearGradient(0f, 0f, w, 0f, intArrayOf(AQUA, CYAN, VIOLET), null, Shader.TileMode.CLAMP) }
@@ -110,7 +110,7 @@ object BatteryReportPdf {
         val eyebrow = paint(8f, AQUA, bold = true).apply { letterSpacing = 0.2f }
         c.drawText(s.get(R.string.app_name).uppercase(), MARGIN, MARGIN + 2f, eyebrow)
         val title = paint(22f, 0xFFFFFFFF.toInt(), bold = true).apply {
-            shader = LinearGradient(MARGIN, 0f, MARGIN + 320f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFFBFF7EE.toInt()), null, Shader.TileMode.CLAMP)
+            shader = LinearGradient(MARGIN, 0f, MARGIN + 320f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFFFBF4E6.toInt()), null, Shader.TileMode.CLAMP)
         }
         c.drawText(r.title, MARGIN, MARGIN + 30f, title)
         c.drawText(r.date, MARGIN, MARGIN + 50f, paint(10f, DIM))

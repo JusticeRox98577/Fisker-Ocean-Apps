@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Releases · Ocean Live</title>
-<meta name="description" content="Every Ocean Live release, newest first: what changed in each version of the Fisker Ocean app. The latest is 3.4.0.">
+<meta name="description" content="Every Ocean Live release, newest first: what changed in each version of the Fisker Ocean app (the latest is 3.4.0), and the Driftwood launcher's releases.">
 <link rel="canonical" href="https://oceanlive.org/releases">
 <meta property="og:url" content="https://oceanlive.org/releases">
-<meta name="theme-color" content="#0B2545">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#fbf4e6">
+<meta name="color-scheme" content="light">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -16,35 +16,35 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ocean Live">
 <meta property="og:title" content="Releases · Ocean Live">
-<meta property="og:description" content="Every Ocean Live release, newest first: what changed in each version of the Fisker Ocean app. The latest is 3.4.0.">
+<meta property="og:description" content="Every Ocean Live release, newest first: what changed in each version of the Fisker Ocean app (the latest is 3.4.0), and the Driftwood launcher's releases.">
 <meta property="og:image" content="https://oceanlive.org/icons/icon-512.png">
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
 <meta property="og:image:alt" content="The Ocean Live app icon">
 <meta name="twitter:card" content="summary">
-<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
 <script src="/app.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="paper" aria-hidden="true"></div>
 <div class="progress" aria-hidden="true"><i></i></div>
 
 <header class="site-header" id="top">
   <nav class="wrap nav" aria-label="Main">
     <a class="brand" href="/" aria-label="Ocean Live home">
-      <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+      <span class="brand-logo"><img src="/img/driftwood-mark.svg" width="38" height="38" alt="" decoding="async"></span>
       Ocean Live
     </a>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
     <ul class="nav-links" id="nav-links">
-      <li><a href="/#features">Features</a></li>
+      <li><a href="/driftwood">Driftwood</a></li>
+      <li><a href="/#app">Phone app</a></li>
+      <li><a href="/#family">Hardware</a></li>
       <li><a href="/help">Help</a></li>
       <li><a href="/codes">Fault codes</a></li>
-      <li><a href="/calculators">Calculators</a></li>
-      <li><a href="/releases" aria-current="page">Releases</a></li>
-      <li><a href="/roadmap">Roadmap</a></li>
+      <li><a href="/driftwood/report">Report a problem</a></li>
       <li><a href="/site-index">All pages</a></li>
       <li class="nav-menu-only"><a href="/#download">Downloads</a></li>
     </ul>
@@ -53,19 +53,30 @@
 </header>
 
 <main id="main">
-<section class="doc-hero">
+<section class="beach doc-hero">
+  <svg class="beach-sun" viewBox="0 0 220 220" aria-hidden="true" focusable="false"><circle cx="110" cy="110" r="108" fill="#ffc861" opacity=".25"/><circle cx="110" cy="110" r="74" fill="#ffc861"/></svg>
   <div class="wrap narrow">
-    <div class="lightbar" aria-hidden="true"></div>
-    <div class="eyebrow">Releases</div>
-    <h1>What's new in Ocean Live</h1>
-    <p>Every version, newest first. The latest is 3.4.0.</p>
+    <div class="shell-panel">
+      <div class="eyebrow">Releases</div>
+      <h1>What's new in Ocean Live</h1>
+      <p>Every version, newest first. The latest is 3.4.0.</p>
+    </div>
   </div>
+  <svg class="beach-waves" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <path class="w1" d="M-40 62 C 160 34, 340 92, 540 62 S 900 32, 1080 62 S 1320 92, 1480 60 V200 H-40 Z" fill="#5cb8c9"/>
+    <path class="w2" d="M-40 98 C 180 72, 380 122, 600 96 S 960 70, 1160 100 S 1380 118, 1480 94 V200 H-40 Z" fill="#2c8fa6"/>
+    <path d="M0 132 C 220 108, 420 154, 660 130 S 1000 110, 1220 134 S 1380 148, 1440 132 V200 H0 Z" fill="#0b4f6c"/>
+    <path d="M0 162 C 260 144, 520 180, 820 160 S 1240 144, 1440 160 V200 H0 Z" fill="#ead0a0"/>
+    <path d="M0 172 C 260 156, 520 190, 820 170 S 1240 154, 1440 170 V200 H0 Z" fill="#f3dcb0"/>
+    <path d="M0 190 C 300 180, 600 198, 900 188 S 1300 182, 1440 190 V200 H0 Z" fill="#fbf4e6"/>
+  </svg>
 </section>
 
 <article class="doc">
   <div class="wrap narrow">
     <div class="sheet">
 <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">Releases</li></ol></nav>
+    <div class="callout"><p>Before December 2026, Driftwood was called Nova (SuperNova = Driftwood Harbor, Nova Light = Driftwood Buoy). Older entries use the old names.</p></div>
     <ul class="toc" aria-label="Versions">
       <li><a href="#next">Coming next</a></li>
       <li><a href="#v3-4-0">3.4.0</a></li>
@@ -73,11 +84,17 @@
       <li><a href="#v3-3-0">3.3.0</a></li>
       <li><a href="#v3-2-0">3.2.0</a></li>
       <li><a href="#v3-1-0">3.1.0</a></li>
+      <li><a href="#driftwood">Driftwood</a></li>
     </ul>
 
     <h2 id="next">Coming next</h2>
     <p>Not released yet: what the changelog lists for the next version.</p>
     <ul class="release-notes">
+      <li>The apps now use the Driftwood look: Shell and white by day and deep sea at night (following the phone's setting), the Sora and Nunito Sans fonts, a beach header on the Live tab with its text on a panel, clearer status pills and chips, and bigger buttons. The app keeps its name and icon</li>
+      <li>The app opens on a choice: OBD (the dashboard, battery, trips and fault codes through your adapter) or Driftwood Harbor. Back (Android) or Home (iPhone) returns to it</li>
+      <li>Driftwood Harbor: pair your phone with a Driftwood Harbor using the code on the car screen (you approve it in the car). Then, once it is tested on Driftwood Harbor, lock, unlock and run the climate from your phone, and see the car's last check-in and 12V. Your phone's key is made on the phone and never leaves it; every command is signed and checked by the car. Waiting for approval survives leaving the page or the app, and a code that runs out says so instead of waiting forever</li>
+      <li>Driftwood Harbor dashboard: once paired, the Driftwood Harbor page shows your car at a glance: online or not and when it last checked in, parked or driving, the 12V and its health, LTE signal, speed and gear, where it is (open it in Maps), your recent commands with whether the car did them and, once they are tested on Driftwood Harbor, big lock, unlock, climate and flash-the-lights buttons</li>
+      <li>Driftwood Buoy: pair your phone with the 12-letter code printed inside the box (no car screen needed); the dashboard then shows your Buoy's 12V, signal and data use</li>
       <li>News by email: sign up at <a href="/news">oceanlive.org/news</a> (or in the downloads section of the home page) to get an email when there's a new release or an important fix. Nobody is added without confirming by email, and every email has a one-click unsubscribe that deletes your address</li>
       <li>Help on the website: <a href="/help">oceanlive.org/help</a> explains the adapter you need, getting connected, each tab, the 12V watch, car screens and watches, your account and what to do when something doesn't work</li>
       <li>Fault codes on the website: <a href="/codes">oceanlive.org/codes</a> explains how Ocean fault codes are built, lists the codes confirmed on real Ocean cars (search by code or word) and the modules the app scans, and says when clearing codes is safe. It is not a full code table</li>
@@ -145,6 +162,25 @@
     </ul>
     <p class="file-meta"><a href="/releases/3-1-0">Page for 3.1.0</a></p>
 
+    <h2 id="driftwood">Driftwood, the car-screen launcher</h2>
+    <p>Driftwood has its own version numbers. Turn-by-turn on the driver display is coming soon. <a href="/driftwood">Get Driftwood</a> · <a href="/driftwood-guide">The guide</a>.</p>
+    <h3 id="driftwood-2-0">Driftwood 2.0: The public release</h3>
+    <ul class="release-notes">
+      <li>Five spaces: <strong>Home</strong>, <strong>Drive</strong>, <strong>Media</strong>, <strong>Car</strong> and <strong>Apps</strong>, all usable while you drive. Chips at the top of each space pick a part of it, such as Navigate, Route and Charge in Drive</li>
+      <li>A new dock on the left with a label under each key and the cabin temperature pinned at the bottom; with the screen upright it becomes a bar along the bottom. Right-hand drive puts Home nearest the driver</li>
+      <li>The Driftwood look: light by day, deep sea at night, with the beach on Home. It's the new default, and the 13 other looks are still there</li>
+      <li>Driftwood's own navigation in Drive → Navigate: the next turn, the turns after it, your battery on arrival and your arrival time</li>
+      <li>Car data from <strong>Both (recommended)</strong>: the car's head unit and a Bluetooth OBD adapter at the same time</li>
+      <li>Test builds (0.1.x) move to the regular Driftwood by themselves: a card in Park, 3 taps, and your layout and favourites come along</li>
+      <li>Install on the centre screen with a Driftwood Shell key (<a href="/driftwood-shell">oceanlive.org/driftwood-shell</a>)</li>
+      <li>Video opens in Park only. The cabin temperature you set is saved; the car's own buttons set it until Driftwood Harbor</li>
+      <li>Report a problem privately at <a href="/driftwood/report">oceanlive.org/driftwood/report</a></li>
+    </ul>
+    <h3 id="driftwood-1-0-0">Driftwood 1.0.0: The first public release, then called Nova</h3>
+    <ul class="release-notes">
+      <li>Driftwood (then Nova) for the Ocean's centre screen, signed with Ocean Live's release key and updating itself</li>
+    </ul>
+
     <h2 id="get">Get it</h2>
     <ul>
       <li>Android phone and Wear OS: the APKs in <a href="/#download">Downloads</a> (also on <a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/releases" rel="noopener">GitHub Releases</a>).</li>
@@ -158,19 +194,23 @@
 </main>
 
 <footer class="site-footer">
+  <svg class="foot-waves" viewBox="0 0 1440 44" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 18 C 240 0, 480 36, 720 18 S 1200 0, 1440 18 V44 H0 Z" fill="#ead0a0"/><path d="M0 26 C 240 10, 480 42, 720 26 S 1200 10, 1440 26 V44 H0 Z" fill="#f3dcb0"/></svg>
   <div class="wrap">
     <div class="foot-grid">
       <div class="foot-brand">
         <a class="brand" href="/">
-          <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+          <span class="brand-logo"><img src="/img/driftwood-mark.svg" width="38" height="38" alt="" decoding="async"></span>
           Ocean Live
         </a>
-        <p>Battery, 12V, trips and fault codes for the Fisker Ocean, read from the car through a Bluetooth OBD adapter.</p>
+        <p>Driftwood for the Ocean's screens, and the Ocean Live app: battery, 12V, trips and fault codes, read from the car through a Bluetooth OBD adapter.</p>
       </div>
       <div>
-        <h2>App</h2>
+        <h2>Apps</h2>
         <ul>
           <li><a href="/#download">Download</a></li>
+          <li><a href="/driftwood">Driftwood</a></li>
+          <li><a href="/driftwood-guide">Driftwood guide</a></li>
+          <li><a href="/driftwood/report">Report a Driftwood problem</a></li>
           <li><a href="/releases">Releases</a></li>
           <li><a href="/roadmap">Roadmap</a></li>
           <li><a href="/help">Help</a></li>
@@ -186,6 +226,7 @@
         <h2>Project</h2>
         <ul>
           <li><a href="/about">About</a></li>
+          <li><a href="/plan">The plan</a></li>
           <li><a href="/press">Press kit</a></li>
           <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps" rel="noopener">GitHub</a></li>
           <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/blob/main/LICENSE" rel="noopener">License</a></li>

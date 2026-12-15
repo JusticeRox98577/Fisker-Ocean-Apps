@@ -25,7 +25,7 @@ struct TripsView: View {
     @Environment(\.isLandscape) private var landscape
 
     var body: some View {
-        Page {
+        Page(title: String(localized: "Trips"), band: true) {
             let history = car.history
             let settings = car.settings
             HStack(spacing: 8) {
@@ -67,13 +67,13 @@ struct TripsView: View {
             SectionTitle(list.isEmpty ? String(localized: "Nothing yet") : String(localized: "Recent"))
             if list.isEmpty {
                 Text("Drives and charging sessions appear here once the app has been connected through them.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 13)).foregroundStyle(Theme.dim)
             }
             LazyVStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(list.enumerated()), id: \.element.id) { index, e in
                     let day = Self.dayFormat.string(from: Format.date(e.start))
                     if index == 0 || Self.dayFormat.string(from: Format.date(list[index - 1].start)) != day {
-                        Text(day).font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6).padding(.leading, 4)
+                        Text(day).font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6).padding(.leading, 4)
                     }
                     EntryRow(entry: e, settings: settings) { car.deleteHistory(e) }
                 }
@@ -119,11 +119,16 @@ private struct Chip: View {
     var body: some View {
         Button(action: { withAnimation(.easeInOut(duration: 0.2)) { action() } }) {
             Text(text)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.ds(size: 13, weight: .semibold))
                 .foregroundStyle(selected ? Theme.aqua : Theme.dim)
                 .padding(.horizontal, 16).padding(.vertical, 8)
-                .background(selected ? Theme.aqua.opacity(0.18) : Theme.card, in: Capsule())
+                // Tint on top of the card ground (a later .background draws behind an earlier one).
+                .background(selected ? Theme.aqua.opacity(0.18) : Color.clear, in: Capsule())
+                .background(Theme.card, in: Capsule())
                 .overlay(Capsule().stroke(selected ? Theme.aqua : Theme.edge, lineWidth: 1))
+                // 44 pt tap area; the visible chip keeps its size.
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
     }
@@ -159,13 +164,13 @@ private struct EntryRow: View {
             HStack(spacing: 10) {
                 Circle().fill(color).frame(width: 10, height: 10)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                    Text(title).font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
                     Text(subtitle)
-                        .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                        .font(.ds(size: 12)).foregroundStyle(Theme.dim)
                 }
                 Spacer()
                 Text([e.socStart, e.socEnd].compactMap { $0 }.map { "\(Int($0.rounded()))%" }.joined(separator: " → "))
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(color)
+                    .font(.ds(size: 13, weight: .medium)).foregroundStyle(color)
             }
             if open {
                 VStack(alignment: .leading, spacing: 0) {
@@ -184,7 +189,7 @@ private struct EntryRow: View {
                         KeyValue(String(localized: "Implied capacity"), e.impliedCapacityKwh.map { Format.n($0, 1) + " kWh" })
                     }
                     Button("Delete this entry", role: .destructive, action: onDelete)
-                        .font(.system(size: 13)).foregroundStyle(Theme.bad).padding(.top, 6)
+                        .font(.ds(size: 13)).foregroundStyle(Theme.bad).padding(.top, 6)
                 }
                 .padding(.top, 10)
                 .transition(.opacity.combined(with: .move(edge: .top)))
@@ -235,7 +240,7 @@ private struct ChargeCurveChart: View {
         let peak = ChargeCurve.peak(points)
         let top = Swift.max((peak?.kw ?? 0) * 1.25, 5)
         VStack(alignment: .leading, spacing: 8) {
-            Text("Charging curve").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.dim)
+            Text("Charging curve").font(.ds(size: 13, weight: .semibold)).foregroundStyle(Theme.dim)
             Chart {
                 ForEach(points) { p in
                     AreaMark(x: .value("Charge", p.soc), y: .value("Power", shown ? p.kw : 0))
@@ -254,7 +259,7 @@ private struct ChargeCurveChart: View {
                         .annotation(position: .top, alignment: .center, spacing: 4,
                                     overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                             Text(String(localized: "Peak \(Format.n(peak.kw, 0)) kW"))
-                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.aqua)
+                                .font(.ds(size: 11, weight: .semibold)).foregroundStyle(Theme.aqua)
                                 .opacity(shown ? 1 : 0)
                         }
                 }
@@ -265,7 +270,7 @@ private struct ChargeCurveChart: View {
                 AxisMarks(values: [0.0, 50.0, 100.0]) { value in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Theme.edge)
                     AxisValueLabel {
-                        Text(verbatim: "\(Int(value.as(Double.self) ?? 0)) %").font(.system(size: 11)).foregroundStyle(Theme.dim)
+                        Text(verbatim: "\(Int(value.as(Double.self) ?? 0)) %").font(.ds(size: 11)).foregroundStyle(Theme.dim)
                     }
                 }
             }
@@ -273,7 +278,7 @@ private struct ChargeCurveChart: View {
                 AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Theme.edge)
                     AxisValueLabel {
-                        Text(verbatim: "\(Int(value.as(Double.self) ?? 0)) kW").font(.system(size: 11)).foregroundStyle(Theme.dim)
+                        Text(verbatim: "\(Int(value.as(Double.self) ?? 0)) kW").font(.ds(size: 11)).foregroundStyle(Theme.dim)
                     }
                 }
             }

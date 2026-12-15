@@ -1,4 +1,4 @@
-// Tests for the Nova report form's endpoint (src/report.js, routed by src/worker.js): validation, the honeypot,
+// Tests for the Driftwood report form's endpoint (src/report.js, routed by src/worker.js): validation, the honeypot,
 // rate limits, photo sizes and types, storage under private/, the email (and none without REPORT_TO), and that
 // the /downloads/ route can never serve the private reports. Fake R2 bucket and Notify binding.
 // Usage (from site/): node --test tools/report.test.mjs   (Node 20+, no dependencies)
@@ -74,7 +74,7 @@ function fakeEnv(extra = {}) {
 const GOOD = {
   discord: "oceanfan42",
   kind: "problem",
-  version: "1.0.0",
+  version: "2.0",
   build: "72",
   os: "2.6.1",
   installed: "coastplay",
@@ -147,6 +147,8 @@ test("a good report is stored under private/, emailed to REPORT_TO and answered 
   assert.match(mail.subject, /oceanfan42/);
   assert.match(mail.subject, new RegExp(body.number));
   assert.match(mail.text, /Car OS: 2\.6\.1/);
+  assert.match(mail.text, /Driftwood: 2\.0 \(public\), build 72/);
+  assert.doesNotMatch(mail.text, /Runs on|Car data/, "the optional setup rows are left out when not given");
   assert.match(mail.text, /> Media tab freezes/);
   assert.deepEqual(mail.attachments.map((a) => [a.filename, a.contentType, a.content.byteLength]), [["photo-1.jpg", "image/jpeg", JPEG.length], ["photo-2.png", "image/png", PNG.length]]);
 });
@@ -186,12 +188,14 @@ test("required fields, choices, patterns and lengths are checked on the server",
     [{ discord: "x".repeat(41) }, "discord"],
     [{ discord: "bad name\nBcc: x@y.z" }, "discord"],
     [{ kind: "rant" }, "kind"],
-    [{ version: "2.0" }, "version"],
+    [{ version: "1.1" }, "version"],
     [{ build: "72a" }, "build"],
     [{ build: "12345678" }, "build"],
     [{ build: "" }, "build"],
     [{ os: "3.0" }, "os"],
     [{ installed: "magic" }, "installed"],
+    [{ platform: "phone" }, "platform"],
+    [{ source: "magic" }, "source"],
     [{ what: "" }, "what"],
     [{ what: "short" }, "what"],
     [{ what: "x".repeat(5001) }, "what"],
@@ -219,6 +223,19 @@ test("required fields, choices, patterns and lengths are checked on the server",
   const ok = validateFields({ ...GOOD, discord: "@Ocean_Fan.42", what: "é".repeat(5000) });
   assert.equal(ok.ok, true);
   assert.equal(ok.report.discord, "Ocean_Fan.42");
+});
+
+test("the release version, the Driftwood Switch install and the optional platform and car data are accepted and emailed", async () => {
+  const r = validateFields({ ...GOOD, installed: "switch", platform: "centre_screen", source: "both" });
+  assert.equal(r.ok, true);
+  const { text } = reportEmail(r.report, "NR-123456", []);
+  assert.match(text, /Installed with: Moved automatically from a test build \(Driftwood Switch\)/);
+  assert.match(text, /Runs on: Centre screen/);
+  assert.match(text, /Car data: Both \(recommended\): head unit and OBD adapter/);
+  for (const version of ["2.0", "1.0.0", "0.1.x", "unsure"]) assert.equal(validateFields({ ...GOOD, version }).ok, true, version);
+  const blank = validateFields(GOOD);
+  assert.equal(blank.report.platform, "");
+  assert.equal(blank.report.source, "");
 });
 
 test("unknown and repeated fields are refused", async () => {
@@ -351,7 +368,7 @@ test("the email is plain, safe text: no control characters, no clickable links, 
   });
   assert.equal(r.ok, true);
   const { subject, text } = reportEmail(r.report, "NR-123456", []);
-  assert.equal(subject, "Nova problem NR-123456 from oceanfan42");
+  assert.equal(subject, "Driftwood problem NR-123456 from oceanfan42");
   assert.ok(!/[\u0000-\u0008\u000b-\u001f‮]/.test(text + subject), "no control or direction characters");
   assert.ok(!/https?:\/\//.test(text), "links are defanged");
   assert.match(text, /https\[:\]\/\/evil\.example\/login/);
@@ -360,7 +377,7 @@ test("the email is plain, safe text: no control characters, no clickable links, 
   const what = text.split("What happened:\n")[1].split("\n\n")[0].split("\n");
   assert.ok(what.every((l) => l.startsWith("> ")), what.join("|"));
   assert.ok(text.includes("> Report: NR-000000"));
-  assert.ok(text.startsWith("A new Nova report"));
+  assert.ok(text.startsWith("A new Driftwood report"));
   assert.match(text, /^Report: NR-123456$/m);
   // The HTML version is made by the mail Worker, which escapes every character (mail/src/letter.ts); here
   // the markup stays inert text and is never turned into a link.

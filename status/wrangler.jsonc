@@ -34,6 +34,8 @@
     "SITE_URL": "https://oceanlive.org/",
     "API_URL": "https://api.oceanlive.org/health",
     "MAIL_URL": "https://mail.oceanlive.org/api/health",
+    // Driftwood updates and maps (the hardware Worker). Needs the hardware Worker with /api/health deployed first.
+    "HARDWARE_URL": "https://hardware.oceanlive.org/api/health",
     // A short message shown at the top of the page, for example planned work. Empty: no message.
     "NOTICE": "",
     // How long a /api/status answer is reused, in seconds.

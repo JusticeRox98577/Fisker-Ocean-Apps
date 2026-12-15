@@ -11,7 +11,7 @@ struct TipsView: View {
             HStack {
                 Spacer()
                 Button { dismiss() } label: {
-                    Text("Done").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
+                    Text("Done").font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
                         .frame(minWidth: 44, minHeight: 44)
                 }
             }
@@ -21,10 +21,10 @@ struct TipsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Support Ocean Live")
-                        .font(.system(size: 26, weight: .bold)).foregroundStyle(.white)
+                        .font(.ds(size: 26, weight: .bold)).foregroundStyle(Theme.text)
                         .accessibilityAddTraits(.isHeader)
                     Text("Ocean Live is made by one owner in spare time. Tips help pay for the AI questions and keep the app going. A tip unlocks nothing; everything stays free.")
-                        .font(.system(size: 15)).foregroundStyle(Theme.dim)
+                        .font(.ds(size: 15)).foregroundStyle(Theme.dim)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 8)
 
@@ -99,7 +99,7 @@ struct TipsView: View {
                     Message(text: e, color: Theme.bad, symbol: "exclamationmark.circle")
                 }
                 Text("Prices are set by the App Store in your currency. Payment goes through Apple.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 12)).foregroundStyle(Theme.dim)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             }
@@ -121,15 +121,15 @@ private struct TipRow: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: symbol)
-                    .font(.system(size: 20, weight: .medium))
+                    .font(.ds(size: 20, weight: .medium))
                     .foregroundStyle(Theme.aqua)
                     .frame(width: 40, height: 40)
                     .background(Theme.aqua.opacity(0.12), in: Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: name).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                    Text(verbatim: name).font(.ds(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
                     if !product.description.isEmpty {
-                        Text(verbatim: product.description).font(.system(size: 13)).foregroundStyle(Theme.dim)
+                        Text(verbatim: product.description).font(.ds(size: 13)).foregroundStyle(Theme.dim)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -161,7 +161,7 @@ private struct TipRow: View {
             Text(verbatim: product.displayPrice).opacity(busy ? 0 : 1)
             if busy { ProgressView().tint(featured ? Theme.ink : Theme.aqua) }
         }
-        .font(.system(size: 15, weight: .bold, design: .rounded))
+        .font(.ds(size: 15, weight: .bold, design: .rounded))
         .foregroundStyle(featured ? Theme.ink : Theme.aqua)
         .padding(.horizontal, 14)
         .frame(minHeight: 36)
@@ -209,7 +209,7 @@ private struct Problem: View {
     var body: some View {
         CardBox {
             Label {
-                Text(verbatim: text).font(.system(size: 15)).foregroundStyle(.white)
+                Text(verbatim: text).font(.ds(size: 15)).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warn)
@@ -228,7 +228,7 @@ private struct Message: View {
 
     var body: some View {
         Label {
-            Text(verbatim: text).font(.system(size: 13)).foregroundStyle(color)
+            Text(verbatim: text).font(.ds(size: 13)).foregroundStyle(color)
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: symbol).foregroundStyle(color)
@@ -259,16 +259,16 @@ private struct ThanksCard: View {
                         }
                     }
                     Image(systemName: "heart.fill")
-                        .font(.system(size: 44))
+                        .font(.ds(size: 44))
                         .foregroundStyle(Theme.ocean)
                         .scaleEffect(burst || reduceMotion ? 1 : 0.5)
                 }
                 .frame(height: 100)
                 .accessibilityHidden(true)
-                Text("Thank you!").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+                Text("Thank you!").font(.ds(size: 22, weight: .bold)).foregroundStyle(Theme.text)
                     .accessibilityAddTraits(.isHeader)
                 Text("Your tip helps keep Ocean Live going.")
-                    .font(.system(size: 15)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 15)).foregroundStyle(Theme.dim)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 GradientButton(title: String(localized: "Done"), action: done).padding(.top, 8)
@@ -300,18 +300,18 @@ struct TipBannerCard: View {
             if tips.bannerVisible(mode: car.state.mode) {
                 HStack(alignment: .center, spacing: 12) {
                     Image(systemName: "heart")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.ds(size: 18, weight: .medium))
                         .foregroundStyle(Theme.aqua)
                         .frame(width: 36, height: 36)
                         .background(Theme.aqua.opacity(0.12), in: Circle())
                         .accessibilityHidden(true)
                     Text("Enjoying Ocean Live? Support it with a tip")
-                        .font(.system(size: 14, weight: .medium)).foregroundStyle(.white)
+                        .font(.ds(size: 14, weight: .medium)).foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     Button { showTips = true } label: {
                         Text("Support")
-                            .font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
+                            .font(.ds(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 36)
                             .background(Theme.ocean, in: Capsule())
@@ -323,7 +323,7 @@ struct TipBannerCard: View {
                         withAnimation(.easeInOut(duration: 0.25)) { tips.dismissBanner() }
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.ds(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.dim)
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
@@ -354,19 +354,19 @@ struct SupportSection: View {
                 CardBox {
                     HStack(spacing: 12) {
                         Image(systemName: "heart.fill")
-                            .font(.system(size: 18))
+                            .font(.ds(size: 18))
                             .foregroundStyle(Theme.ink)
                             .frame(width: 44, height: 44)
                             .background(Theme.ocean, in: Circle())
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Support Ocean Live").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                            Text("Support Ocean Live").font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
                             Text("Leave a tip. It unlocks nothing; everything stays free.")
-                                .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                                .font(.ds(size: 12)).foregroundStyle(Theme.dim)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 4)
-                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.dim)
+                        Image(systemName: "chevron.right").font(.ds(size: 13, weight: .semibold)).foregroundStyle(Theme.dim)
                             .accessibilityHidden(true)
                     }
                 }
