@@ -19,7 +19,11 @@ describe("app library", () => {
     const apk = Uint8Array.from([0x50, 0x4b, 3, 4, 9, 9]);
     const up = await call("/api/admin/apps?package=org.mozilla.firefox&label=Firefox&version=42", { method: "POST", body: apk, headers: { Authorization: `Bearer ${KEY}` } });
     expect(up.status).toBe(200);
-    expect((await call(`/api/apps?id=${ID}`)).status).toBe(403);
+    // a stored copy is hidden from an unapproved ID (the list is still answered) and its file refused
+    const hidden = (await (await call(`/api/apps?id=${ID}`)).json()) as any;
+    expect(hidden.apps).toEqual([]);
+    expect((await call(`/api/apps/file?id=${ID}&package=org.mozilla.firefox`)).status).toBe(403);
+    expect((await call(`/api/apps?id=nope`)).status).toBe(400);
     await env.RELEASES!.put(`apps-allow/${ID}`, "1");
     const list = (await (await call(`/api/apps?id=${ID}`)).json()) as any;
     expect(list.apps.map((a: any) => [a.package, a.version])).toEqual([["org.mozilla.firefox", 42]]);
@@ -28,8 +32,7 @@ describe("app library", () => {
     expect((await call(`/api/apps/file?id=${"f".repeat(32)}&package=org.mozilla.firefox`)).status).toBe(403);
   });
 
-  it("keeps link entries that point to the maker's download", async () => {
-    await env.RELEASES!.put(`apps-allow/${ID}`, "1");
+  it("lists link entries that point to the maker's download to every library ID", async () => {
     const up = await call("/api/admin/apps?package=org.mozilla.firefox&label=Firefox&version=7&url=https%3A%2F%2Farchive.mozilla.org%2Ff.apk", { method: "POST", headers: { Authorization: `Bearer ${KEY}` } });
     expect(up.status).toBe(200);
     const list = (await (await call(`/api/apps?id=${ID}`)).json()) as any;

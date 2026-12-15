@@ -1,8 +1,10 @@
 /**
  * The app library for the owner's own head unit (the Fisker Ocean's ICC running Nova): APKs of apps the
  * owner wants on the car, kept in the release bucket under apps/, installed by Nova through the ICC's
- * own ADB. Private: these are other companies' apps, so only head units whose library ID was approved
- * (an object apps-allow/<id> in the bucket, added by the owner) can list or download them.
+ * own ADB. Link entries (the maker's own download URL, nothing stored here) are listed to every head unit
+ * with a well-formed library ID. APK copies stored here are other companies' files, so those are listed
+ * and served only to head units whose library ID was approved (an object apps-allow/<id> in the bucket,
+ * added by the owner).
  *
  *   GET  /api/apps?id=<library id>                      -> { apps: [{ package, label, version, size, sha256, url }] }
  *   GET  /api/apps/file?id=<library id>&package=<pkg>   the APK
@@ -24,9 +26,10 @@ async function allowed(env: Env, id: string | null): Promise<boolean> {
 
 export async function list(env: Env, url: URL): Promise<Response> {
   const id = url.searchParams.get("id");
-  if (!(await allowed(env, id))) return json({ error: "This library ID isn't approved." }, 403);
-  const res = await env.RELEASES!.list({ prefix: "apps/", include: ["customMetadata"] } as R2ListOptions);
-  const apps = res.objects.map((o) => ({
+  if (!id || !ID.test(id) || !env.RELEASES) return json({ error: "A library ID is 32 hex digits." }, 400);
+  const approved = await allowed(env, id);
+  const res = await env.RELEASES.list({ prefix: "apps/", include: ["customMetadata"] } as R2ListOptions);
+  const apps = res.objects.filter((o) => approved || !!o.customMetadata?.link).map((o) => ({
     package: o.customMetadata?.package ?? "",
     label: o.customMetadata?.label ?? "",
     version: Number(o.customMetadata?.version ?? 0),
