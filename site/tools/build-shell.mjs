@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { PUB, page, docHero } from "./site-layout.mjs";
 
-const PAGES = ["driftwood.html", "driftwood-guide.html", "plan.html", "inside.html"];
+const PAGES = ["driftwood.html", "driftwood-guide.html", "driftwood-shell.html", "plan.html", "inside.html"];
 
 const attr = (html, re, what, file) => {
   const m = html.match(re);

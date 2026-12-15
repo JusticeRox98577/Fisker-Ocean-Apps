@@ -624,3 +624,13 @@ tr:last-child td { border-bottom: 0; }
 
 /* Stagger steps (no inline styles: the CSP allows none). */
 [data-i="1"] { --i: 1; } [data-i="2"] { --i: 2; } [data-i="3"] { --i: 3; } [data-i="4"] { --i: 4; } [data-i="5"] { --i: 5; } [data-i="6"] { --i: 6; }
+
+/* Diagrams drawn as inline SVG (the Driftwood Shell guide): colours come from these classes, never inline styles. */
+.diagram { margin: 18px 0 0; padding: 18px; border-radius: 22px; background: var(--white); border: 1px solid var(--line); }
+.diagram svg { display: block; width: 100%; height: auto; }
+.diagram figcaption { font-size: 1.0625rem; color: var(--ink-muted); margin-top: 10px; }
+.diagram-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.diagram text { font-family: var(--font-body); font-size: 16px; fill: var(--ink); }
+.diagram text.b { font-weight: 700; }
+.diagram text.m { fill: var(--ink-muted); }
+.dl-btn { display: inline-flex; align-items: center; gap: 10px; }
