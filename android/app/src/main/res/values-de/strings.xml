@@ -673,8 +673,8 @@
     <string name="tips_banner_close">Trinkgeld-Hinweis ausblenden</string>
 
     <!-- SuperNova remote commands -->
-    <string name="nova_title">SuperNova</string>
-    <string name="nova_intro">Mit diesem Handy verriegeln, entriegeln und die Klimatisierung starten. Zuerst im Auto koppeln: Auf dem Bildschirm im Auto zeigt Einstellungen → Diese Nova → Handy koppeln einen Code.</string>
+    <string name="nova_title">Driftwood Harbor</string>
+    <string name="nova_intro">Mit diesem Handy verriegeln, entriegeln und die Klimatisierung starten. Zuerst im Auto koppeln: Auf dem Bildschirm im Auto zeigt Einstellungen → Diese Driftwood → Handy koppeln einen Code.</string>
     <string name="nova_code">Code vom Bildschirm im Auto</string>
     <string name="nova_pair">Dieses Handy koppeln</string>
     <string name="nova_waiting">Warte auf Bestätigung im Auto…</string>
@@ -687,13 +687,13 @@
     <string name="nova_speed">Geschwindigkeit</string>
     <string name="nova_phones">Gekoppelte Telefone</string>
     <string name="nova_slot">Dieses ist Platz %1$d</string>
-    <string name="nova_this_nova">Diese Nova</string>
+    <string name="nova_this_nova">Diese Driftwood</string>
     <string name="nova_device_id">Geräte-ID</string>
     <string name="nova_firmware">Firmware</string>
     <string name="nova_your_ocean">Dein Ocean</string>
     <string name="nova_checked_in">Gemeldet %1$s</string>
     <string name="nova_seen">Zuletzt gemeldet %1$s</string>
-    <string name="nova_not_checked_in">Die Nova hat sich noch nicht gemeldet. Das tut sie, sobald sie im Auto ist und Empfang hat.</string>
+    <string name="nova_not_checked_in">Deine Box hat sich noch nicht gemeldet. Das tut sie, sobald sie im Auto ist und Empfang hat.</string>
     <string name="nova_online">Online</string>
     <string name="nova_offline">Offline</string>
     <string name="nova_checking">Wird geprüft…</string>
@@ -720,7 +720,7 @@
     <string name="nova_signal_excellent">Ausgezeichnet</string>
     <string name="nova_location">Standort</string>
     <string name="nova_open_maps">In Karten öffnen</string>
-    <string name="nova_no_gps">Noch keine GPS-Position. Die Nova sendet eine, sobald sie Empfang hat.</string>
+    <string name="nova_no_gps">Noch keine GPS-Position. Deine Box sendet eine, sobald sie Empfang hat.</string>
     <string name="nova_recent">Letzte Befehle</string>
     <string name="nova_nothing_sent">Noch nichts gesendet.</string>
     <string name="nova_cmd_expired">Abgelaufen</string>
@@ -731,14 +731,14 @@
     <string name="nova_cmd_v12">12 V zu niedrig</string>
     <string name="nova_cmd_setup">Noch nicht eingerichtet</string>
     <string name="nova_cmd_other">Befehl</string>
-    <string name="nova_light_listens">Diese Nova Light hört nur zu. Verriegeln, Entriegeln und Klima brauchen eine SuperNova.</string>
+    <string name="nova_light_listens">Diese Driftwood Buoy hört nur zu. Verriegeln, Entriegeln und Klima brauchen eine Driftwood Harbor.</string>
     <string name="nova_data_month">Daten diesen Monat</string>
     <string name="nova_data_of">von 3.000 kB</string>
     <string name="nova_saving_12v">12 V wird geschont</string>
-    <string name="nova_light_no_gps">Die Nova Light hat kein GPS und kann nicht zeigen, wo das Auto steht.</string>
-    <string name="nova_light_code_hint">Nova Light: Gib den 12-stelligen Code ein, der in der Verpackung liegt.</string>
-    <string name="nova_demo">Demo einer Nova Light ansehen</string>
-    <string name="nova_demo_banner">Demo: Beispieldaten einer erfundenen Nova Light, nicht deines Autos.</string>
+    <string name="nova_light_no_gps">Die Driftwood Buoy hat kein GPS und kann nicht zeigen, wo das Auto steht.</string>
+    <string name="nova_light_code_hint">Driftwood Buoy: Gib den 12-stelligen Code ein, der in der Verpackung liegt.</string>
+    <string name="nova_demo">Demo einer Driftwood Buoy ansehen</string>
+    <string name="nova_demo_banner">Demo: Beispieldaten einer erfundenen Driftwood Buoy, nicht deines Autos.</string>
     <string name="nova_demo_leave">Demo beenden</string>
     <string name="nova_lock">Verriegeln</string>
     <string name="nova_unlock">Entriegeln</string>
@@ -750,7 +750,8 @@
 
     <!-- start page: OBD or Nova -->
     <string name="home_obd_title">OBD</string>
+    <string name="home_subtitle">Was möchtest du öffnen?</string>
     <string name="home_obd_body">Live-Daten, Batterie, Fahrten und Fehlercodes über deinen OBD-Adapter.</string>
-    <string name="home_nova_title">Nova</string>
-    <string name="home_nova_body">Deine Nova: verriegeln, entriegeln und Klima vom Handy aus, und der Zustand deines Autos.</string>
+    <string name="home_nova_title">Driftwood</string>
+    <string name="home_nova_body">Deine Driftwood: verriegeln, entriegeln und Klima vom Handy aus, und der Zustand deines Autos.</string>
 </resources>

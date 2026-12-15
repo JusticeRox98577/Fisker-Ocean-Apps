@@ -1,6 +1,34 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "What would you like to open?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was möchtest du öffnen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué quieres abrir?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que voulez-vous ouvrir ?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat wil je openen?"
+          }
+        }
+      }
+    },
     "%@ V a night": {
       "localizations": {
         "de": {
@@ -7597,30 +7625,30 @@
         }
       }
     },
-    "Lock, unlock and run the climate from this phone. First pair it in the car: on the car screen, Settings → This Nova → Pair a phone shows a code.": {
+    "Lock, unlock and run the climate from this phone. First pair it in the car: on the car screen, Settings → This Driftwood → Pair a phone shows a code.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mit diesem Handy verriegeln, entriegeln und die Klimatisierung starten. Zuerst im Auto koppeln: Auf dem Bildschirm im Auto zeigt Einstellungen → Diese Nova → Handy koppeln einen Code."
+            "value": "Mit diesem Handy verriegeln, entriegeln und die Klimatisierung starten. Zuerst im Auto koppeln: Auf dem Bildschirm im Auto zeigt Einstellungen → Diese Driftwood → Handy koppeln einen Code."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bloquea, desbloquea y enciende el climatizador desde este teléfono. Primero vincúlalo en el coche: en la pantalla del coche, Ajustes → Esta Nova → Vincular un teléfono muestra un código."
+            "value": "Bloquea, desbloquea y enciende el climatizador desde este teléfono. Primero vincúlalo en el coche: en la pantalla del coche, Ajustes → Esta Driftwood → Vincular un teléfono muestra un código."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verrouillez, déverrouillez et lancez la climatisation depuis ce téléphone. Associez-le d’abord dans la voiture : sur l’écran de la voiture, Réglages → Cette Nova → Associer un téléphone affiche un code."
+            "value": "Verrouillez, déverrouillez et lancez la climatisation depuis ce téléphone. Associez-le d’abord dans la voiture : sur l’écran de la voiture, Réglages → Cette Driftwood → Associer un téléphone affiche un code."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vergrendel, ontgrendel en start de klimaatregeling met deze telefoon. Koppel hem eerst in de auto: op het scherm in de auto toont Instellingen → Deze Nova → Telefoon koppelen een code."
+            "value": "Vergrendel, ontgrendel en start de klimaatregeling met deze telefoon. Koppel hem eerst in de auto: op het scherm in de auto toont Instellingen → Deze Driftwood → Telefoon koppelen een code."
           }
         }
       }
@@ -8885,30 +8913,30 @@
         }
       }
     },
-    "Nova": {
+    "Driftwood": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nova"
+            "value": "Driftwood"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nova"
+            "value": "Driftwood"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nova"
+            "value": "Driftwood"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nova"
+            "value": "Driftwood"
           }
         }
       }
@@ -12553,30 +12581,30 @@
         }
       }
     },
-    "SuperNova": {
+    "Driftwood Harbor": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "SuperNova"
+            "value": "Driftwood Harbor"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "SuperNova"
+            "value": "Driftwood Harbor"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "SuperNova"
+            "value": "Driftwood Harbor"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "SuperNova"
+            "value": "Driftwood Harbor"
           }
         }
       }
@@ -15307,30 +15335,30 @@
         }
       }
     },
-    "Your Nova: lock, unlock and climate from your phone, and your car's status.": {
+    "Your Driftwood: lock, unlock and climate from your phone, and your car's status.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine Nova: verriegeln, entriegeln und Klima vom Handy aus, und der Zustand deines Autos."
+            "value": "Deine Driftwood: verriegeln, entriegeln und Klima vom Handy aus, und der Zustand deines Autos."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu Nova: bloquear, desbloquear y clima desde el teléfono, y el estado de tu coche."
+            "value": "Tu Driftwood: bloquear, desbloquear y clima desde el teléfono, y el estado de tu coche."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Votre Nova : verrouillage, déverrouillage et climatisation depuis votre téléphone, et l’état de votre voiture."
+            "value": "Votre Driftwood : verrouillage, déverrouillage et climatisation depuis votre téléphone, et l’état de votre voiture."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Je Nova: vergrendelen, ontgrendelen en klimaat vanaf je telefoon, en de status van je auto."
+            "value": "Je Driftwood: vergrendelen, ontgrendelen en klimaat vanaf je telefoon, en de status van je auto."
           }
         }
       }
@@ -17071,30 +17099,30 @@
         }
       }
     },
-    "No GPS position yet. The Nova sends one when it has a fix.": {
+    "No GPS position yet. Your box sends one when it has a fix.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Noch keine GPS-Position. Die Nova sendet eine, sobald sie Empfang hat."
+            "value": "Noch keine GPS-Position. Deine Box sendet eine, sobald sie Empfang hat."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aún no hay posición GPS. La Nova la envía cuando tiene señal."
+            "value": "Aún no hay posición GPS. Tu caja la envía cuando tiene señal."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pas encore de position GPS. La Nova en envoie une dès qu’elle capte."
+            "value": "Pas encore de position GPS. Votre boîtier en envoie une dès qu’il capte."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nog geen GPS-positie. De Nova stuurt er een zodra hij ontvangst heeft."
+            "value": "Nog geen GPS-positie. Je kastje stuurt er een zodra het ontvangst heeft."
           }
         }
       }
@@ -17491,30 +17519,30 @@
         }
       }
     },
-    "The Nova hasn't checked in yet. It does once it's in the car with signal.": {
+    "Your box hasn't checked in yet. It does once it's in the car with signal.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Nova hat sich noch nicht gemeldet. Das tut sie, sobald sie im Auto ist und Empfang hat."
+            "value": "Deine Box hat sich noch nicht gemeldet. Das tut sie, sobald sie im Auto ist und Empfang hat."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La Nova aún no se ha conectado. Lo hará cuando esté en el coche y tenga señal."
+            "value": "Tu caja aún no se ha conectado. Lo hará cuando esté en el coche y tenga señal."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La Nova ne s’est pas encore connectée. Elle le fera une fois dans la voiture, avec du signal."
+            "value": "Votre boîtier ne s’est pas encore connecté. Il le fera une fois dans la voiture, avec du signal."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De Nova heeft zich nog niet gemeld. Dat doet hij zodra hij in de auto zit en ontvangst heeft."
+            "value": "Je kastje heeft zich nog niet gemeld. Dat doet het zodra het in de auto zit en ontvangst heeft."
           }
         }
       }
@@ -17547,30 +17575,30 @@
         }
       }
     },
-    "This Nova": {
+    "This Driftwood": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Nova"
+            "value": "Diese Driftwood"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta Nova"
+            "value": "Esta Driftwood"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette Nova"
+            "value": "Cette Driftwood"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deze Nova"
+            "value": "Deze Driftwood"
           }
         }
       }
@@ -17715,30 +17743,30 @@
         }
       }
     },
-    "This Nova Light only listens to the car. Lock, unlock and climate need a SuperNova.": {
+    "This Driftwood Buoy only listens to the car. Lock, unlock and climate need a Driftwood Harbor.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Nova Light hört nur zu. Verriegeln, Entriegeln und Klima brauchen eine SuperNova."
+            "value": "Diese Driftwood Buoy hört nur zu. Verriegeln, Entriegeln und Klima brauchen eine Driftwood Harbor."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta Nova Light solo escucha al coche. Bloquear, desbloquear y la climatización necesitan una SuperNova."
+            "value": "Esta Driftwood Buoy solo escucha al coche. Bloquear, desbloquear y la climatización necesitan una Driftwood Harbor."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette Nova Light ne fait qu’écouter la voiture. Verrouiller, déverrouiller et la climatisation demandent une SuperNova."
+            "value": "Cette Driftwood Buoy ne fait qu’écouter la voiture. Verrouiller, déverrouiller et la climatisation demandent une Driftwood Harbor."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deze Nova Light luistert alleen naar de auto. Vergrendelen, ontgrendelen en klimaat hebben een SuperNova nodig."
+            "value": "Deze Driftwood Buoy luistert alleen naar de auto. Vergrendelen, ontgrendelen en klimaat hebben een Driftwood Harbor nodig."
           }
         }
       }
@@ -17827,114 +17855,114 @@
         }
       }
     },
-    "The Nova Light has no GPS, so it can't show where the car is.": {
+    "The Driftwood Buoy has no GPS, so it can't show where the car is.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Nova Light hat kein GPS und kann nicht zeigen, wo das Auto steht."
+            "value": "Die Driftwood Buoy hat kein GPS und kann nicht zeigen, wo das Auto steht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La Nova Light no tiene GPS, así que no puede mostrar dónde está el coche."
+            "value": "La Driftwood Buoy no tiene GPS, así que no puede mostrar dónde está el coche."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La Nova Light n’a pas de GPS : elle ne peut pas montrer où est la voiture."
+            "value": "La Driftwood Buoy n’a pas de GPS : elle ne peut pas montrer où est la voiture."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De Nova Light heeft geen GPS en kan dus niet laten zien waar de auto staat."
+            "value": "De Driftwood Buoy heeft geen GPS en kan dus niet laten zien waar de auto staat."
           }
         }
       }
     },
-    "Nova Light: type the 12-letter code printed inside its box.": {
+    "Driftwood Buoy: type the 12-letter code printed inside its box.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nova Light: Gib den 12-stelligen Code ein, der in der Verpackung liegt."
+            "value": "Driftwood Buoy: Gib den 12-stelligen Code ein, der in der Verpackung liegt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nova Light: escribe el código de 12 letras impreso dentro de la caja."
+            "value": "Driftwood Buoy: escribe el código de 12 letras impreso dentro de la caja."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nova Light : saisissez le code de 12 lettres imprimé dans la boîte."
+            "value": "Driftwood Buoy : saisissez le code de 12 lettres imprimé dans la boîte."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nova Light: typ de code van 12 tekens die in de doos ligt."
+            "value": "Driftwood Buoy: typ de code van 12 tekens die in de doos ligt."
           }
         }
       }
     },
-    "See a demo Nova Light": {
+    "See a demo Driftwood Buoy": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demo einer Nova Light ansehen"
+            "value": "Demo einer Driftwood Buoy ansehen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ver una Nova Light de demostración"
+            "value": "Ver una Driftwood Buoy de demostración"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voir une Nova Light de démonstration"
+            "value": "Voir une Driftwood Buoy de démonstration"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Een demo-Nova Light bekijken"
+            "value": "Een demo-Driftwood Buoy bekijken"
           }
         }
       }
     },
-    "Demo: sample data from a made-up Nova Light, not your car.": {
+    "Demo: sample data from a made-up Driftwood Buoy, not your car.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demo: Beispieldaten einer erfundenen Nova Light, nicht deines Autos."
+            "value": "Demo: Beispieldaten einer erfundenen Driftwood Buoy, nicht deines Autos."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demostración: datos de ejemplo de una Nova Light inventada, no de tu coche."
+            "value": "Demostración: datos de ejemplo de una Driftwood Buoy inventada, no de tu coche."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Démo : données d’exemple d’une Nova Light fictive, pas de votre voiture."
+            "value": "Démo : données d’exemple d’une Driftwood Buoy fictive, pas de votre voiture."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demo: voorbeeldgegevens van een verzonnen Nova Light, niet van jouw auto."
+            "value": "Demo: voorbeeldgegevens van een verzonnen Driftwood Buoy, niet van jouw auto."
           }
         }
       }

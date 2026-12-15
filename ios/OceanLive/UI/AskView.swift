@@ -27,12 +27,12 @@ struct AskView: View {
         VStack(spacing: 0) {
             HStack {
                 Button { dismiss() } label: {
-                    Text("Done").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
+                    Text("Done").font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
                 }
                 Spacer()
                 if !ask.turns.isEmpty && !ask.waiting {
                     Button { ask.clear() } label: {
-                        Text("New chat").font(.system(size: 14)).foregroundStyle(Theme.dim)
+                        Text("New chat").font(.ds(size: 14)).foregroundStyle(Theme.dim)
                     }
                 }
             }
@@ -50,7 +50,7 @@ struct AskView: View {
                                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                                         if let charged = turn.chargedCents {
                                             Text(Ask.paidNote(charged: charged, left: turn.balanceCents))
-                                                .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                                                .font(.ds(size: 12)).foregroundStyle(Theme.dim)
                                         }
                                         Spacer(minLength: 0)
                                         if !turn.fromOwner, let qid = turn.questionId {
@@ -65,21 +65,21 @@ struct AskView: View {
                         if ask.waiting {
                             HStack(spacing: 10) {
                                 ProgressView().tint(Theme.aqua)
-                                Text("Thinking…").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                                Text("Thinking…").font(.ds(size: 13)).foregroundStyle(Theme.dim)
                             }
                             .padding(4)
                         }
                         if let e = ask.error {
-                            Text(e).font(.system(size: 13)).foregroundStyle(Theme.bad).padding(4)
+                            Text(e).font(.ds(size: 13)).foregroundStyle(Theme.bad).padding(4)
                         }
                         if !ask.waiting, ask.error == nil,
                            let notice = Ask.notice(freeLeft: ask.freeLeft, paid: ask.paidLast, day: ask.day,
                                                    today: Ask.utcDay(Date()), balanceCents: accounts.account?.balanceCents) {
                             Text(verbatim: Ask.noticeText(notice))
-                                .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(4)
+                                .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(4)
                         }
                         Text("AI answers can be wrong. Check anything important with a qualified EV shop. Questions, answers and the readings sent with them go to Ocean Live's server and to Anthropic, and Ocean Live keeps them for 90 days for research. For web searches, words from your question can be sent through Anthropic to a search provider.")
-                            .font(.system(size: 11)).foregroundStyle(Theme.dim)
+                            .font(.ds(size: 11)).foregroundStyle(Theme.dim)
                             .padding(.top, 4)
                             .id("bottom")
                     }
@@ -96,7 +96,7 @@ struct AskView: View {
                 TextField(String(localized: "Ask a question"), text: $input, axis: .vertical)
                     .lineLimit(1...5)
                     .focused($focused)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
                     .padding(12)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(focused ? Theme.aqua : Theme.edge, lineWidth: 1))
@@ -104,7 +104,7 @@ struct AskView: View {
                 let canSend = !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !ask.waiting
                 Button { send(input) } label: {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.ds(size: 18, weight: .bold))
                         .foregroundStyle(canSend ? Theme.ink : Theme.dim)
                         .frame(width: 46, height: 46)
                         .background {
@@ -131,12 +131,12 @@ struct AskView: View {
     private func reportAction(_ turn: AskTurn, questionId: String) -> some View {
         if ask.reported.contains(questionId) {
             Label("Reported", systemImage: "flag.fill")
-                .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                .font(.ds(size: 12)).foregroundStyle(Theme.dim)
                 .labelStyle(.titleAndIcon)
         } else {
             Button { reporting = turn } label: {
                 Label("Report answer", systemImage: "flag")
-                    .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 12)).foregroundStyle(Theme.dim)
                     .labelStyle(.titleAndIcon)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
@@ -148,27 +148,27 @@ struct AskView: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Any questions?").font(.system(size: 26, weight: .bold)).foregroundStyle(.white)
+            Text("Any questions?").font(.ds(size: 26, weight: .bold)).foregroundStyle(Theme.text)
             Text("Ask about your Fisker Ocean or Ocean Live. Answers come from Claude, an AI by Anthropic, using an Ocean guide, a fault code table, web search and Ocean Live's GitHub.")
-                .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                .font(.ds(size: 13)).foregroundStyle(Theme.dim)
             CardBox {
                 Toggle(isOn: Binding(get: { car.settings.askShareCar }, set: { v in car.updateSettings { $0.askShareCar = v } })) {
-                    Text("Include my car's readings").font(.system(size: 15)).foregroundStyle(.white)
+                    Text("Include my car's readings").font(.ds(size: 15)).foregroundStyle(Theme.text)
                 }
                 .tint(Theme.aqua)
                 Text(car.settings.askShareCar
                      ? LocalizedStringKey("Your latest readings and fault codes go with each question, never your VIN or location. Asking never wakes the car.")
                      : LocalizedStringKey("Only your question is sent."))
-                    .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 12)).foregroundStyle(Theme.dim)
                     .padding(.top, 4)
                 Button { withAnimation { showSent.toggle() } } label: {
-                    Text(showSent ? LocalizedStringKey("Hide") : LocalizedStringKey("Show what's sent")).font(.system(size: 13)).foregroundStyle(Theme.aqua)
+                    Text(showSent ? LocalizedStringKey("Hide") : LocalizedStringKey("Show what's sent")).font(.ds(size: 13)).foregroundStyle(Theme.aqua)
                 }
                 .padding(.top, 6)
                 if showSent {
                     if car.settings.askShareCar {
                         Text(carSummary)
-                            .font(.system(size: 12, design: .monospaced)).foregroundStyle(.white)
+                            .font(.ds(size: 12, design: .monospaced)).foregroundStyle(Theme.text)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(10)
@@ -182,7 +182,7 @@ struct AskView: View {
                     HStack(spacing: 8) {
                         ForEach(examples, id: \.self) { q in
                             Button { send(q) } label: {
-                                Text(q).font(.system(size: 13)).foregroundStyle(Theme.aqua)
+                                Text(q).font(.ds(size: 13)).foregroundStyle(Theme.aqua)
                                     .padding(.horizontal, 12).padding(.vertical, 8)
                                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.aqua.opacity(0.4), lineWidth: 1))
                             }
@@ -211,8 +211,8 @@ private struct Bubble: View {
         HStack {
             if mine { Spacer(minLength: 40) }
             Text(text)
-                .font(.system(size: 15))
-                .foregroundStyle(mine ? Theme.ink : .white)
+                .font(.ds(size: 15))
+                .foregroundStyle(mine ? Theme.ink : Theme.text)
                 .textSelection(.enabled)
                 .padding(12)
                 .background {
@@ -248,7 +248,7 @@ private struct ReportSheet: View {
                     Spacer()
                     Button { dismiss() } label: {
                         Text(sent ? LocalizedStringKey("Done") : LocalizedStringKey("Cancel"))
-                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
+                            .font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
                     }
                     .disabled(sending)
                 }
@@ -269,22 +269,22 @@ private struct ReportSheet: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Report this answer").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+            Text("Report this answer").font(.ds(size: 22, weight: .bold)).foregroundStyle(Theme.text)
             Text(answer)
-                .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                .font(.ds(size: 13)).foregroundStyle(Theme.dim)
                 .lineLimit(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            Text("What's wrong with this answer?").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+            Text("What's wrong with this answer?").font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
                 .padding(.top, 4)
             CardBox {
                 ForEach(ReportReason.allCases) { r in
                     Button { reason = r } label: {
                         HStack(spacing: 12) {
                             Image(systemName: reason == r ? "largecircle.fill.circle" : "circle")
-                                .font(.system(size: 18)).foregroundStyle(reason == r ? Theme.aqua : Theme.dim)
-                            Text(verbatim: r.label).font(.system(size: 15)).foregroundStyle(.white)
+                                .font(.ds(size: 18)).foregroundStyle(reason == r ? Theme.aqua : Theme.dim)
+                            Text(verbatim: r.label).font(.ds(size: 15)).foregroundStyle(Theme.text)
                             Spacer(minLength: 0)
                         }
                         .frame(minHeight: 44)
@@ -297,14 +297,14 @@ private struct ReportSheet: View {
             TextField(String(localized: "Add a note (optional)"), text: $note, axis: .vertical)
                 .lineLimit(2...5)
                 .focused($noteFocused)
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
                 .padding(12)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(noteFocused ? Theme.aqua : Theme.edge, lineWidth: 1))
                 .disabled(sending)
                 .onChange(of: note) { _, v in if v.utf16.count > AskReport.maxNote { note = AskReport.cut(v, utf16: AskReport.maxNote) } }
             if let error {
-                Text(error).font(.system(size: 13)).foregroundStyle(Theme.bad)
+                Text(error).font(.ds(size: 13)).foregroundStyle(Theme.bad)
             }
             let canSend = reason != nil && !sending
             Button { send() } label: {
@@ -312,7 +312,7 @@ private struct ReportSheet: View {
                     if sending {
                         ProgressView().tint(Theme.ink)
                     } else {
-                        Text("Send").font(.system(size: 16, weight: .semibold))
+                        Text("Send").font(.ds(size: 16, weight: .semibold))
                             .foregroundStyle(canSend ? Theme.ink : Theme.dim)
                     }
                 }
@@ -328,16 +328,16 @@ private struct ReportSheet: View {
             .disabled(!canSend)
             .accessibilityLabel(Text("Send"))
             Text("Your report is kept with this question and answer and deleted with them.")
-                .font(.system(size: 11)).foregroundStyle(Theme.dim)
+                .font(.ds(size: 11)).foregroundStyle(Theme.dim)
         }
     }
 
     private var thanks: some View {
         VStack(alignment: .leading, spacing: 12) {
             Image(systemName: "checkmark.circle")
-                .font(.system(size: 34)).foregroundStyle(Theme.aqua)
+                .font(.ds(size: 34)).foregroundStyle(Theme.aqua)
                 .accessibilityHidden(true)
-            Text("Thanks. We'll look at it.").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
+            Text("Thanks. We'll look at it.").font(.ds(size: 20, weight: .semibold)).foregroundStyle(Theme.text)
         }
         .padding(.top, 20)
     }

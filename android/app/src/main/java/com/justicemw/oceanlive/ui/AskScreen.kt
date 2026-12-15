@@ -126,21 +126,21 @@ fun AskScreen(
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item {
                     Column {
-                        Text(stringResource(R.string.ask_title), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.ask_title), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
                         Text(stringResource(R.string.ask_intro), color = Dim, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
                         Card {
                             Row(Modifier.fillMaxWidth().clickable { onShareCar(!shareCar) }, verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(R.string.ask_share_car), color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                                Text(stringResource(R.string.ask_share_car), color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
                                 Switch(
                                     checked = shareCar, onCheckedChange = onShareCar,
-                                    colors = SwitchDefaults.colors(checkedTrackColor = Aqua, checkedThumbColor = Color(0xFF04121C), uncheckedTrackColor = Bg, uncheckedBorderColor = CardEdge),
+                                    colors = SwitchDefaults.colors(checkedTrackColor = Aqua, checkedThumbColor = OnPrimary, uncheckedTrackColor = Bg, uncheckedBorderColor = CardEdge),
                                 )
                             }
                             Text(
                                 stringResource(if (shareCar) R.string.ask_share_car_on else R.string.ask_share_car_off),
-                                color = Dim, fontSize = 12.sp,
+                                color = Dim, fontSize = 13.sp,
                             )
                             Text(
                                 stringResource(if (showSent) R.string.ask_hide_sent else R.string.ask_show_sent), color = Aqua, fontSize = 13.sp,
@@ -151,7 +151,7 @@ fun AskScreen(
                                     Column {
                                         if (shareCar) {
                                             Text(
-                                                carSummary(), color = Color.White, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                                                carSummary(), color = Ink, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
                                                 modifier = Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Bg).padding(10.dp),
                                             )
                                         }
@@ -195,7 +195,7 @@ fun AskScreen(
                         Text(text, color = Dim, fontSize = 13.sp, modifier = Modifier.padding(4.dp))
                     }
                 }
-                item { Text(stringResource(R.string.ask_disclaimer), color = Dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)) }
+                item { Text(stringResource(R.string.ask_disclaimer), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)) }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
@@ -205,7 +205,7 @@ fun AskScreen(
                     modifier = Modifier.weight(1f),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Aqua, unfocusedBorderColor = CardEdge,
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Aqua,
+                        focusedTextColor = Ink, unfocusedTextColor = Ink, cursorColor = Aqua,
                     ),
                 )
                 Spacer(Modifier.width(8.dp))
@@ -217,7 +217,7 @@ fun AskScreen(
                         .clickable(enabled = canSend) { send(input) }
                         .semantics { contentDescription = sendLabel },
                     contentAlignment = Alignment.Center,
-                ) { Text("↑", color = if (canSend) Color(0xFF04121C) else Dim, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("↑", color = if (canSend) OnPrimary else Dim, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -234,7 +234,7 @@ private fun Bubble(turn: AskTurn, onReport: ((questionId: String) -> Unit)?) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         SelectionContainer {
             Text(
-                turn.text, color = if (mine) Color(0xFF04121C) else Color.White, fontSize = 15.sp,
+                turn.text, color = if (mine) OnPrimary else Ink, fontSize = 15.sp,
                 modifier = Modifier.widthIn(max = 560.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .then(if (mine) Modifier.background(OceanBrush) else Modifier.background(CardBg).border(1.dp, CardEdge, RoundedCornerShape(16.dp)))
@@ -246,17 +246,17 @@ private fun Bubble(turn: AskTurn, onReport: ((questionId: String) -> Unit)?) {
             val left = turn.balanceCents
             Text(
                 if (left != null) stringResource(R.string.ask_paid_left, money(paid), money(left)) else stringResource(R.string.ask_paid, money(paid)),
-                color = Dim, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp),
+                color = Dim, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp),
             )
         }
         val id = turn.questionId
         if (!mine && id != null && onReport != null) {
             if (turn.reported) {
-                Text(stringResource(R.string.ask_report_done), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp))
+                Text(stringResource(R.string.ask_report_done), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp))
             } else {
                 val label = stringResource(R.string.ask_report_label)
                 Text(
-                    stringResource(R.string.ask_report), color = Dim, fontSize = 12.sp,
+                    stringResource(R.string.ask_report), color = Dim, fontSize = 13.sp,
                     // At least 48dp to tap: a plain clickable Text doesn't get Material's minimum.
                     modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(8.dp))
                         .clickable(role = Role.Button) { onReport(id) }
@@ -287,7 +287,7 @@ private fun ReportDialog(onSend: suspend (ReportReason, String?) -> Ask.ReportRe
             title = { Text(stringResource(R.string.ask_report_title)) },
             text = { Text(stringResource(R.string.ask_report_thanks)) },
             confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.done), color = Aqua) } },
-            containerColor = CardBg, titleContentColor = Color.White, textContentColor = Dim,
+            containerColor = CardBg, titleContentColor = Ink, textContentColor = Dim,
         )
         return
     }
@@ -311,7 +311,7 @@ private fun ReportDialog(onSend: suspend (ReportReason, String?) -> Ask.ReportRe
                                 colors = RadioButtonDefaults.colors(selectedColor = Aqua, unselectedColor = Dim),
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text(stringResource(r.label), color = Color.White, fontSize = 15.sp)
+                            Text(stringResource(r.label), color = Ink, fontSize = 15.sp)
                         }
                     }
                 }
@@ -324,7 +324,7 @@ private fun ReportDialog(onSend: suspend (ReportReason, String?) -> Ask.ReportRe
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Aqua, unfocusedBorderColor = CardEdge, focusedLabelColor = Aqua, unfocusedLabelColor = Dim,
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Aqua,
+                        focusedTextColor = Ink, unfocusedTextColor = Ink, cursorColor = Aqua,
                     ),
                 )
                 error?.let { Text(stringResource(it), color = Bad, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
@@ -352,6 +352,6 @@ private fun ReportDialog(onSend: suspend (ReportReason, String?) -> Ask.ReportRe
             }
         },
         dismissButton = { TextButton(onClick = onClose, enabled = !busy) { Text(stringResource(R.string.cancel), color = Dim) } },
-        containerColor = CardBg, titleContentColor = Color.White, textContentColor = Dim,
+        containerColor = CardBg, titleContentColor = Ink, textContentColor = Dim,
     )
 }

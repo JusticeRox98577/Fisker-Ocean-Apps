@@ -10,17 +10,31 @@ struct StartView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(verbatim: "Ocean Live")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(.white)
-                    .accessibilityAddTraits(.isHeader)
+                // The beach scene with the name on a Shell panel over its sand (brand/driftwood.md).
+                VStack(alignment: .leading, spacing: 0) {
+                    BeachScene().frame(height: 210).padding(.horizontal, -18)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: "Ocean Live")
+                            .font(.custom(BrandFont.soraBold, fixedSize: 34))
+                            .foregroundStyle(Theme.text)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("What would you like to open?")
+                            .font(.ds(size: 16))
+                            .foregroundStyle(Theme.dim)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18).padding(.vertical, 14)
+                    .background(Theme.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Theme.edge, lineWidth: 1))
+                    .padding(.top, -62)
+                }
                 choice("bolt.circle", String(localized: "OBD"),
                        String(localized: "Live data, battery, trips and fault codes through your OBD adapter."), onObd)
-                choice("sparkles", String(localized: "Nova"),
-                       String(localized: "Your Nova: lock, unlock and climate from your phone, and your car's status."), onNova)
+                choice("water.waves", String(localized: "Driftwood"),
+                       String(localized: "Your Driftwood: lock, unlock and climate from your phone, and your car's status."), onNova)
             }
             .padding(.horizontal, 18)
-            .padding(.vertical, 24)
+            .padding(.bottom, 24)
             .frame(maxWidth: 720)
         }
         .background(Theme.background.ignoresSafeArea())
@@ -30,10 +44,10 @@ struct StartView: View {
         Button(action: action) {
             CardBox {
                 HStack(spacing: 16) {
-                    Image(systemName: symbol).font(.system(size: 30)).foregroundStyle(Theme.aqua)
+                    Image(systemName: symbol).font(.ds(size: 30)).foregroundStyle(Theme.aqua)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(title).font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
-                        Text(text).font(.system(size: 14)).foregroundStyle(Theme.dim).multilineTextAlignment(.leading)
+                        Text(title).font(.ds(size: 20, weight: .semibold)).foregroundStyle(Theme.text)
+                        Text(text).font(.ds(size: 14)).foregroundStyle(Theme.dim).multilineTextAlignment(.leading)
                     }
                     Spacer()
                     Image(systemName: "chevron.right").foregroundStyle(Theme.aqua)
@@ -60,15 +74,15 @@ struct NovaView: View {
                     Label("Back", systemImage: "chevron.left").foregroundStyle(Theme.aqua)
                 }
                 .frame(minHeight: 44)
-                Text("Nova").font(.system(size: 24, weight: .bold)).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
+                Text("Driftwood").font(.ds(size: 24, weight: .bold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                 if phone.paired {
                     dashboard
                 } else {
-                    SectionTitle(String(localized: "SuperNova"))
+                    SectionTitle(String(localized: "Driftwood Harbor"))
                     CardBox {
                         VStack(alignment: .leading, spacing: 10) {
                             pairing
-                            if let message { Text(message).font(.system(size: 13)).foregroundStyle(Theme.dim) }
+                            if let message { Text(message).font(.ds(size: 13)).foregroundStyle(Theme.dim) }
                         }
                     }
                 }
@@ -105,14 +119,14 @@ struct NovaView: View {
 
     private var pairing: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Lock, unlock and run the climate from this phone. First pair it in the car: on the car screen, Settings → This Nova → Pair a phone shows a code.")
-                .font(.system(size: 14)).foregroundStyle(.white)
-            Text("Nova Light: type the 12-letter code printed inside its box.")
-                .font(.system(size: 13)).foregroundStyle(Theme.dim)
+            Text("Lock, unlock and run the climate from this phone. First pair it in the car: on the car screen, Settings → This Driftwood → Pair a phone shows a code.")
+                .font(.ds(size: 14)).foregroundStyle(Theme.text)
+            Text("Driftwood Buoy: type the 12-letter code printed inside its box.")
+                .font(.ds(size: 13)).foregroundStyle(Theme.dim)
             TextField(String(localized: "Code from the car screen"), text: $code)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
-                .font(.system(size: 20, design: .monospaced))
+                .font(.ds(size: 20, design: .monospaced))
                 .padding(12)
                 .background(Theme.track, in: RoundedRectangle(cornerRadius: 12))
             if phone.pendingCode == nil {
@@ -125,11 +139,11 @@ struct NovaView: View {
                         } else if await run({ try await phone.requestPairing(code: code) }) { message = nil }
                     }
                 }
-                GhostButton(title: String(localized: "See a demo Nova Light"), color: Theme.dim) { phone.startDemo() }
+                GhostButton(title: String(localized: "See a demo Driftwood Buoy"), color: Theme.dim) { phone.startDemo() }
             } else {
                 HStack(spacing: 10) {
                     ProgressView().tint(Theme.aqua)
-                    Text("Waiting for approval on the car screen…").font(.system(size: 14)).foregroundStyle(.white)
+                    Text("Waiting for approval on the car screen…").font(.ds(size: 14)).foregroundStyle(Theme.text)
                 }
                 GhostButton(title: String(localized: "Cancel"), color: Theme.dim) { phone.cancelPairing() }
             }
@@ -142,20 +156,20 @@ struct NovaView: View {
         let s = phone.status
         if phone.demo {
             CardBox(glow: Theme.violet) {
-                Text("Demo: sample data from a made-up Nova Light, not your car.")
-                    .font(.system(size: 14)).foregroundStyle(.white)
+                Text("Demo: sample data from a made-up Driftwood Buoy, not your car.")
+                    .font(.ds(size: 14)).foregroundStyle(Theme.text)
                 GhostButton(title: String(localized: "Leave the demo"), color: Theme.violet) { phone.forget() }
                     .padding(.top, 8)
             }
         }
         hero(s)
         if let message {
-            Text(message).font(.system(size: 13)).foregroundStyle(Theme.dim).padding(.horizontal, 4)
+            Text(message).font(.ds(size: 13)).foregroundStyle(Theme.dim).padding(.horizontal, 4)
         }
         if s?.isLight == true {
             CardBox {
-                Text("This Nova Light only listens to the car. Lock, unlock and climate need a SuperNova.")
-                    .font(.system(size: 14)).foregroundStyle(.white)
+                Text("This Driftwood Buoy only listens to the car. Lock, unlock and climate need a Driftwood Harbor.")
+                    .font(.ds(size: 14)).foregroundStyle(Theme.text)
             }
         } else {
             controlsSection
@@ -178,7 +192,7 @@ struct NovaView: View {
         locationCard(s)
         if s?.isLight != true { activityCard(s) }
 
-        SectionTitle(String(localized: "This Nova"))
+        SectionTitle(String(localized: "This Driftwood"))
         CardBox {
             KeyValue(String(localized: "Device ID"), phone.uid.map { String($0.suffix(8)).uppercased() })
             KeyValue(String(localized: "Firmware"), s.flatMap { $0.firmware > 0 ? "\($0.firmware)" : nil })
@@ -197,7 +211,7 @@ struct NovaView: View {
         }
         control(NovaCommands.lights, "light.beacon.max.fill", String(localized: "Flash the lights"), wide: true)
         Text("The car acts on a command at its next check-in, usually within a minute. It only acts while parked, with a healthy 12 V battery.")
-            .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.horizontal, 4)
+            .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.horizontal, 4)
     }
 
     /// Where the car is in words, with a pill for whether it's reachable right now.
@@ -207,15 +221,15 @@ struct NovaView: View {
         return CardBox(glow: online ? Theme.aqua : nil) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Your Ocean").font(.system(size: 13)).foregroundStyle(Theme.dim)
-                    Text(headline(s)).font(.system(size: 26, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Text("Your Ocean").font(.ds(size: 13)).foregroundStyle(Theme.dim)
+                    Text(headline(s)).font(.ds(size: 26, weight: .bold, design: .rounded)).foregroundStyle(Theme.text)
                     if let seen {
                         Text(online ? String(localized: "Checked in \(seen.formatted(.relative(presentation: .named)))")
                                     : String(localized: "Seen \(seen.formatted(.relative(presentation: .named)))"))
-                            .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                            .font(.ds(size: 13)).foregroundStyle(Theme.dim)
                     } else if s != nil {
-                        Text("The Nova hasn't checked in yet. It does once it's in the car with signal.")
-                            .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                        Text("Your box hasn't checked in yet. It does once it's in the car with signal.")
+                            .font(.ds(size: 13)).foregroundStyle(Theme.dim)
                     }
                 }
                 Spacer(minLength: 8)
@@ -227,7 +241,7 @@ struct NovaView: View {
                 }
             }
             Image(systemName: "car.side.fill")
-                .font(.system(size: 54))
+                .font(.ds(size: 54))
                 .foregroundStyle(Theme.ocean)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.top, 4)
@@ -284,7 +298,7 @@ struct NovaView: View {
     private func locationCard(_ s: NovaPhone.Status?) -> some View {
         CardBox {
             HStack {
-                Text("Location").font(.system(size: 12)).foregroundStyle(Theme.dim)
+                Text("Location").font(.ds(size: 12)).foregroundStyle(Theme.dim)
                 Spacer()
                 if let l = s?.location {
                     Button {
@@ -292,7 +306,7 @@ struct NovaView: View {
                         item.name = String(localized: "Your Ocean")
                         item.openInMaps()
                     } label: {
-                        Label("Open in Maps", systemImage: "arrow.up.right.square").font(.system(size: 13, weight: .semibold))
+                        Label("Open in Maps", systemImage: "arrow.up.right.square").font(.ds(size: 13, weight: .semibold))
                     }
                     .foregroundStyle(Theme.aqua)
                 }
@@ -308,11 +322,11 @@ struct NovaView: View {
                 .frame(height: 190)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             } else if s?.isLight == true {
-                Text("The Nova Light has no GPS, so it can't show where the car is.")
-                    .font(.system(size: 14)).foregroundStyle(.white)
+                Text("The Driftwood Buoy has no GPS, so it can't show where the car is.")
+                    .font(.ds(size: 14)).foregroundStyle(Theme.text)
             } else {
-                Text("No GPS position yet. The Nova sends one when it has a fix.")
-                    .font(.system(size: 14)).foregroundStyle(.white)
+                Text("No GPS position yet. Your box sends one when it has a fix.")
+                    .font(.ds(size: 14)).foregroundStyle(Theme.text)
             }
         }
     }
@@ -323,14 +337,14 @@ struct NovaView: View {
             SectionTitle(String(localized: "Recent commands"))
             CardBox {
                 if cmds.isEmpty {
-                    Text("Nothing sent yet.").font(.system(size: 14)).foregroundStyle(Theme.dim)
+                    Text("Nothing sent yet.").font(.ds(size: 14)).foregroundStyle(Theme.dim)
                 }
                 ForEach(Array(cmds.enumerated()), id: \.element.id) { i, c in
                     HStack(spacing: 12) {
                         Image(systemName: symbol(c.action)).frame(width: 24).foregroundStyle(Theme.aqua)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(actionName(c.action)).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                            Text(c.sent.formatted(.relative(presentation: .named))).font(.system(size: 12)).foregroundStyle(Theme.dim)
+                            Text(actionName(c.action)).font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+                            Text(c.sent.formatted(.relative(presentation: .named))).font(.ds(size: 12)).foregroundStyle(Theme.dim)
                         }
                         Spacer()
                         resultPill(c)
@@ -394,8 +408,8 @@ struct NovaView: View {
             Group {
                 if wide {
                     HStack(spacing: 12) {
-                        Image(systemName: icon).font(.system(size: 22))
-                        Text(title).font(.system(size: 15, weight: .semibold))
+                        Image(systemName: icon).font(.ds(size: 22))
+                        Text(title).font(.ds(size: 15, weight: .semibold))
                         Spacer()
                         if sending == action { ProgressView().tint(Theme.aqua) }
                     }
@@ -404,17 +418,17 @@ struct NovaView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Image(systemName: icon).font(.system(size: 26))
+                            Image(systemName: icon).font(.ds(size: 26))
                             Spacer()
                             if sending == action { ProgressView().tint(Theme.aqua) }
                         }
-                        Text(title).font(.system(size: 15, weight: .semibold))
+                        Text(title).font(.ds(size: 15, weight: .semibold))
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.text)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.edge, lineWidth: 1))
         }

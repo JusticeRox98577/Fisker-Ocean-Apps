@@ -20,19 +20,19 @@ struct BusinessLogSection: View {
                 CardBox {
                     HStack(spacing: 12) {
                         Image(systemName: "book.closed.fill")
-                            .font(.system(size: 18))
+                            .font(.ds(size: 18))
                             .foregroundStyle(Theme.ink)
                             .frame(width: 44, height: 44)
                             .background(Theme.ocean, in: Circle())
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: "Business use log").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                            Text(verbatim: "Business use log").font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
                             Text(verbatim: "Test sessions, business trips and odometer readings. Kept only on this phone.")
-                                .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                                .font(.ds(size: 12)).foregroundStyle(Theme.dim)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 4)
-                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.dim)
+                        Image(systemName: "chevron.right").font(.ds(size: 13, weight: .semibold)).foregroundStyle(Theme.dim)
                             .accessibilityHidden(true)
                     }
                 }
@@ -89,7 +89,7 @@ struct BusinessLogView: View {
                 SectionTitle(inYear.isEmpty ? "Nothing logged in \(String(year))" : "Entries")
                 if inYear.isEmpty {
                     Text(verbatim: "Log an odometer reading on the first and last day of the year, and each business trip or test session as it happens.")
-                        .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                        .font(.ds(size: 13)).foregroundStyle(Theme.dim)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 LazyVStack(alignment: .leading, spacing: 8) {
@@ -106,7 +106,7 @@ struct BusinessLogView: View {
                 }
 
                 Text(verbatim: "Kept only on this phone: nothing here is sent anywhere. It is a record of what you enter, not tax advice.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 18)
+                    .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 18)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 18)
@@ -150,14 +150,14 @@ struct BusinessLogView: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "Business use log").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+                Text(verbatim: "Business use log").font(.ds(size: 22, weight: .bold)).foregroundStyle(Theme.text)
                     .accessibilityAddTraits(.isHeader)
                 Text(verbatim: "\(store.entries.count) entries · kept only on this phone")
-                    .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 13)).foregroundStyle(Theme.dim)
             }
             Spacer()
             Button { dismiss() } label: {
-                Image(systemName: "xmark.circle.fill").font(.system(size: 24)).foregroundStyle(Theme.dim)
+                Image(systemName: "xmark.circle.fill").font(.ds(size: 24)).foregroundStyle(Theme.dim)
             }
             .accessibilityLabel(Text(verbatim: "Close"))
         }
@@ -172,11 +172,16 @@ struct BusinessLogView: View {
                     let selected = y == year
                     Button { withAnimation(.easeInOut(duration: 0.2)) { year = y } } label: {
                         Text(verbatim: String(y))
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.ds(size: 13, weight: .semibold))
                             .foregroundStyle(selected ? Theme.aqua : Theme.dim)
                             .padding(.horizontal, 16).padding(.vertical, 8)
-                            .background(selected ? Theme.aqua.opacity(0.18) : Theme.card, in: Capsule())
+                            // Tint on top of the card ground (a later .background draws behind an earlier one).
+                            .background(selected ? Theme.aqua.opacity(0.18) : Color.clear, in: Capsule())
+                            .background(Theme.card, in: Capsule())
                             .overlay(Capsule().stroke(selected ? Theme.aqua : Theme.edge, lineWidth: 1))
+                            // 44 pt tap area; the visible chip keeps its size.
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(PressStyle())
                     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -247,8 +252,8 @@ private struct BusinessLogRow: View {
             HStack(spacing: 10) {
                 Circle().fill(color).frame(width: 10, height: 10)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                    Text(verbatim: subtitle).font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    Text(verbatim: title).font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+                    Text(verbatim: subtitle).font(.ds(size: 12)).foregroundStyle(Theme.dim)
                         .lineLimit(open ? nil : 2)
                 }
                 Spacer(minLength: 0)
@@ -262,15 +267,15 @@ private struct BusinessLogRow: View {
                         KeyValue("Odometer", Format.distance(e.startOdometerKm, settings, decimals: 1))
                     }
                     if !e.notes.isEmpty {
-                        Text(verbatim: e.notes).font(.system(size: 13)).foregroundStyle(Theme.dim).padding(.top, 6)
+                        Text(verbatim: e.notes).font(.ds(size: 13)).foregroundStyle(Theme.dim).padding(.top, 6)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     HStack(spacing: 24) {
                         Button(action: onEdit) { Text(verbatim: "Edit") }
-                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.aqua)
+                            .font(.ds(size: 13, weight: .semibold)).foregroundStyle(Theme.aqua)
                             .frame(minHeight: 44)
                         Button(role: .destructive, action: onDelete) { Text(verbatim: "Delete") }
-                            .font(.system(size: 13)).foregroundStyle(Theme.bad)
+                            .font(.ds(size: 13)).foregroundStyle(Theme.bad)
                             .frame(minHeight: 44)
                     }
                     .padding(.top, 4)
@@ -323,12 +328,12 @@ private struct BusinessLogEditor: View {
         VStack(spacing: 0) {
             HStack {
                 Button { dismiss() } label: {
-                    Text(verbatim: "Cancel").font(.system(size: 15)).foregroundStyle(Theme.dim)
+                    Text(verbatim: "Cancel").font(.ds(size: 15)).foregroundStyle(Theme.dim)
                         .frame(minWidth: 44, minHeight: 44)
                 }
                 Spacer()
                 Button { save() } label: {
-                    Text(verbatim: "Save").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
+                    Text(verbatim: "Save").font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
                         .frame(minWidth: 44, minHeight: 44)
                 }
             }
@@ -338,12 +343,12 @@ private struct BusinessLogEditor: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: title)
-                        .font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+                        .font(.ds(size: 22, weight: .bold)).foregroundStyle(Theme.text)
                         .accessibilityAddTraits(.isHeader)
 
                     CardBox {
                         DatePicker(selection: $draft.date, displayedComponents: [.date, .hourAndMinute]) {
-                            Text(verbatim: "Date and time").font(.system(size: 15)).foregroundStyle(.white)
+                            Text(verbatim: "Date and time").font(.ds(size: 15)).foregroundStyle(Theme.text)
                         }
                         .tint(Theme.aqua)
                         .padding(.bottom, 8)
@@ -355,7 +360,7 @@ private struct BusinessLogEditor: View {
                             BusinessLogField(label: "Odometer (\(unit))", text: $draft.startText, keyboard: .decimalPad)
                         }
                         Text(verbatim: "Filled in from the car's last known reading when there is one. Check it against the dash.")
-                            .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 2).padding(.bottom, 8)
+                            .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 2).padding(.bottom, 8)
                             .fixedSize(horizontal: false, vertical: true)
 
                         BusinessLogField(label: "Business purpose", hint: purposeHint, text: $draft.purpose)
@@ -364,7 +369,7 @@ private struct BusinessLogEditor: View {
                     .padding(.top, 14)
 
                     if let problem {
-                        Text(verbatim: problem).font(.system(size: 13)).foregroundStyle(Theme.warn).padding(.top, 10)
+                        Text(verbatim: problem).font(.ds(size: 13)).foregroundStyle(Theme.warn).padding(.top, 10)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
@@ -408,7 +413,7 @@ private struct BusinessLogField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: label).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.dim).accessibilityHidden(true)
+            Text(verbatim: label).font(.ds(size: 12, weight: .medium)).foregroundStyle(Theme.dim).accessibilityHidden(true)
             Group {
                 if multiline {
                     TextField(text: $text, prompt: prompt, axis: .vertical) { Text(verbatim: label) }
@@ -419,7 +424,7 @@ private struct BusinessLogField: View {
                         .submitLabel(.done)
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.text)
             .padding(12)
             .background(Theme.bg, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.edge, lineWidth: 1))

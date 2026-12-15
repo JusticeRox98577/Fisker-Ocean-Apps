@@ -680,8 +680,8 @@
     <string name="tips_banner_close">Hide tip suggestion</string>
 
     <!-- SuperNova remote commands -->
-    <string name="nova_title">SuperNova</string>
-    <string name="nova_intro">Lock, unlock and run the climate from this phone. First pair it in the car: on the car screen, Settings → This Nova → Pair a phone shows a code.</string>
+    <string name="nova_title">Driftwood Harbor</string>
+    <string name="nova_intro">Lock, unlock and run the climate from this phone. First pair it in the car: on the car screen, Settings → This Driftwood → Pair a phone shows a code.</string>
     <string name="nova_code">Code from the car screen</string>
     <string name="nova_pair">Pair this phone</string>
     <string name="nova_waiting">Waiting for approval on the car screen…</string>
@@ -694,13 +694,13 @@
     <string name="nova_speed">Speed</string>
     <string name="nova_phones">Phones paired</string>
     <string name="nova_slot">This one is slot %1$d</string>
-    <string name="nova_this_nova">This Nova</string>
+    <string name="nova_this_nova">This Driftwood</string>
     <string name="nova_device_id">Device ID</string>
     <string name="nova_firmware">Firmware</string>
     <string name="nova_your_ocean">Your Ocean</string>
     <string name="nova_checked_in">Checked in %1$s</string>
     <string name="nova_seen">Seen %1$s</string>
-    <string name="nova_not_checked_in">The Nova hasn\'t checked in yet. It does once it\'s in the car with signal.</string>
+    <string name="nova_not_checked_in">Your box hasn\'t checked in yet. It does once it\'s in the car with signal.</string>
     <string name="nova_online">Online</string>
     <string name="nova_offline">Offline</string>
     <string name="nova_checking">Checking…</string>
@@ -727,7 +727,7 @@
     <string name="nova_signal_excellent">Excellent</string>
     <string name="nova_location">Location</string>
     <string name="nova_open_maps">Open in Maps</string>
-    <string name="nova_no_gps">No GPS position yet. The Nova sends one when it has a fix.</string>
+    <string name="nova_no_gps">No GPS position yet. Your box sends one when it has a fix.</string>
     <string name="nova_recent">Recent commands</string>
     <string name="nova_nothing_sent">Nothing sent yet.</string>
     <string name="nova_cmd_expired">Expired</string>
@@ -738,14 +738,14 @@
     <string name="nova_cmd_v12">12 V too low</string>
     <string name="nova_cmd_setup">Not set up yet</string>
     <string name="nova_cmd_other">Command</string>
-    <string name="nova_light_listens">This Nova Light only listens to the car. Lock, unlock and climate need a SuperNova.</string>
+    <string name="nova_light_listens">This Driftwood Buoy only listens to the car. Lock, unlock and climate need a Driftwood Harbor.</string>
     <string name="nova_data_month">Data this month</string>
     <string name="nova_data_of">of 3,000 kB</string>
     <string name="nova_saving_12v">Saving the 12 V</string>
-    <string name="nova_light_no_gps">The Nova Light has no GPS, so it can\'t show where the car is.</string>
-    <string name="nova_light_code_hint">Nova Light: type the 12-letter code printed inside its box.</string>
-    <string name="nova_demo">See a demo Nova Light</string>
-    <string name="nova_demo_banner">Demo: sample data from a made-up Nova Light, not your car.</string>
+    <string name="nova_light_no_gps">The Driftwood Buoy has no GPS, so it can\'t show where the car is.</string>
+    <string name="nova_light_code_hint">Driftwood Buoy: type the 12-letter code printed inside its box.</string>
+    <string name="nova_demo">See a demo Driftwood Buoy</string>
+    <string name="nova_demo_banner">Demo: sample data from a made-up Driftwood Buoy, not your car.</string>
     <string name="nova_demo_leave">Leave the demo</string>
     <string name="nova_lock">Lock</string>
     <string name="nova_unlock">Unlock</string>
@@ -758,7 +758,8 @@
     <!-- start page: OBD or Nova -->
     <string name="home_title" translatable="false">Ocean Live</string>
     <string name="home_obd_title">OBD</string>
+    <string name="home_subtitle">What would you like to open?</string>
     <string name="home_obd_body">Live data, battery, trips and fault codes through your OBD adapter.</string>
-    <string name="home_nova_title">Nova</string>
-    <string name="home_nova_body">Your Nova: lock, unlock and climate from your phone, and your car\'s status.</string>
+    <string name="home_nova_title">Driftwood</string>
+    <string name="home_nova_body">Your Driftwood: lock, unlock and climate from your phone, and your car\'s status.</string>
 </resources>

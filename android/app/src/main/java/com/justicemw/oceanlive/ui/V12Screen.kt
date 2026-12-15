@@ -63,7 +63,7 @@ enum class V12Range(@StringRes val label: Int, val ms: Long, @StringRes val word
 }
 
 /** One line of the 12V stats, shared by the screen and the shared picture. */
-data class StatLine(val key: String, val value: String?, val color: Color = Color.White)
+data class StatLine(val key: String, val value: String?, val color: Color = Ink)
 
 private fun ago(s: Strings, time: Long, now: Long) = s.get(R.string.time_ago, Format.span(((now - time).coerceAtLeast(0)) / 3_600_000.0, s))
 
@@ -72,8 +72,8 @@ private fun v(volts: Double) = Format.n(volts, 2) + " V"
 fun v12StatLines(s: Strings, stats: V12Stats, now: Long): List<StatLine> = buildList {
     add(StatLine(s.get(R.string.v12_latest), stats.latest?.let { v(it.volts) + " · " + ago(s, it.time, now) }))
     val rest = stats.latestRest
-    add(StatLine(s.get(R.string.v12_latest_resting), rest?.let { v(it.volts) + " · " + s.get(V12Log.restLabel(it.volts)) }, rest?.let { V12Chart.restColor(it.volts) } ?: Color.White))
-    add(StatLine(s.get(R.string.v12_lowest_resting), stats.lowestRest?.let { v(it) }, stats.lowestRest?.let { V12Chart.restColor(it) } ?: Color.White))
+    add(StatLine(s.get(R.string.v12_latest_resting), rest?.let { v(it.volts) + " · " + s.get(V12Log.restLabel(it.volts)) }, rest?.let { V12Chart.restColor(it.volts) } ?: Ink))
+    add(StatLine(s.get(R.string.v12_lowest_resting), stats.lowestRest?.let { v(it) }, stats.lowestRest?.let { V12Chart.restColor(it) } ?: Ink))
     add(StatLine(s.get(R.string.v12_average_resting), stats.averageRest?.let { v(it) }))
     add(StatLine(s.get(R.string.v12_charged_by_car), stats.chargedShare?.let { s.get(R.string.v12_awake_share, (it * 100).roundToInt()) }))
     add(StatLine(s.get(R.string.v12_last_charged), stats.lastCharged?.let { ago(s, it, now) }))
@@ -112,7 +112,7 @@ fun V12Screen(
     ) {
         Text("‹  " + stringResource(R.string.tab_battery), color = Aqua, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
-    Text(stringResource(R.string.v12_battery), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+    Text(stringResource(R.string.v12_battery), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
     if (state.status == Status.Watching) {
         Spacer(Modifier.height(8.dp))
         Pill(stringResource(state.watchStatus), Violet, pulse = true)
@@ -123,7 +123,7 @@ fun V12Screen(
     Spacer(Modifier.height(10.dp))
     Card(glow = Good) {
         if (points.isEmpty()) {
-            Text(stringResource(R.string.v12_no_readings, stringResource(range.words)), color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.v12_no_readings, stringResource(range.words)), color = Ink, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.v12_no_readings_hint),
                 color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         } else {
@@ -137,8 +137,8 @@ fun V12Screen(
             }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 val fmt = if (range == V12Range.Day) DateFormat.getTimeInstance(DateFormat.SHORT) else DateFormat.getDateInstance(DateFormat.SHORT)
-                Text(fmt.format(Date(from)), color = Dim, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.battery_now), color = Dim, fontSize = 11.sp)
+                Text(fmt.format(Date(from)), color = Dim, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.battery_now), color = Dim, fontSize = 13.sp)
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -158,10 +158,10 @@ fun V12Screen(
         v12StatLines(strings, stats, now).forEach { KeyValue(it.key, it.value, it.color) }
         night?.method?.let { m ->
             val text = if (m == V12Method.Quick) R.string.v12_checks_quick else R.string.v12_checks_kept
-            Text(stringResource(text), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            Text(stringResource(text), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         }
         night?.unreachable?.takeIf { it > 0 }?.let { n ->
-            Text(pluralStringResource(R.plurals.v12_checks_unreachable, n, n), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+            Text(pluralStringResource(R.plurals.v12_checks_unreachable, n, n), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
         }
     }
 
@@ -170,12 +170,12 @@ fun V12Screen(
         Card {
             stats.nights.takeLast(7).reversed().forEach { n ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(nightLine(strings, n), color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(nightLine(strings, n), color = Ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Text("−" + Format.n(n.drop.coerceAtLeast(0.0), 2) + " V", color = if (n.drop > 0.15) Warn else Dim, fontSize = 13.sp)
                 }
             }
             Text(stringResource(R.string.v12_overnight_note),
-                color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         }
     }
 
@@ -191,7 +191,7 @@ fun V12Screen(
         AlertDialog(
             onDismissRequest = { sharing = false },
             containerColor = CardBg,
-            title = { Text(stringResource(R.string.v12_share), color = Color.White) },
+            title = { Text(stringResource(R.string.v12_share), color = Ink) },
             text = {
                 androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.v12_share_from, stringResource(range.words)), color = Dim, fontSize = 13.sp)
@@ -210,6 +210,6 @@ private fun Legend(text: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(5.dp))
-        Text(text, color = Dim, fontSize = 11.sp)
+        Text(text, color = Dim, fontSize = 13.sp)
     }
 }

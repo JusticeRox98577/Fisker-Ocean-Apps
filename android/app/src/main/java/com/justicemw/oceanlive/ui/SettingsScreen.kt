@@ -64,7 +64,7 @@ fun SettingsScreen(
             }
         }
         Text(stringResource(R.string.settings_car_note),
-            color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
     }
 
     SectionTitle(stringResource(R.string.settings_charging_cost))
@@ -77,7 +77,7 @@ fun SettingsScreen(
         PriceField(stringResource(R.string.settings_home_price), s.homePrice) { v -> update { it.copy(homePrice = v) } }
         PriceField(stringResource(R.string.settings_dc_price), s.dcPrice) { v -> update { it.copy(dcPrice = v) } }
         Text(stringResource(R.string.settings_cost_note),
-            color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
     }
 
     SectionTitle(stringResource(R.string.settings_units))
@@ -100,17 +100,17 @@ fun SettingsScreen(
             if (v) onNeedNotifications()
             update { it.copy(watch12v = v) }
         }
-        Text(stringResource(R.string.settings_watch_quick_note), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        Text(stringResource(R.string.settings_watch_quick_note), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         if (s.watch12v) {
-            Text(stringResource(R.string.settings_check_every), color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+            Text(stringResource(R.string.settings_check_every), color = Ink, fontSize = 15.sp, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
             Chips(V12Watch.INTERVALS.map { "$it min" }, V12Watch.INTERVALS.indexOf(s.watchEveryMin).coerceAtLeast(0)) { i ->
                 update { it.copy(watchEveryMin = V12Watch.INTERVALS[i]) }
             }
-            Text(stringResource(R.string.settings_check_note), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.settings_check_note), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             Text(stringResource(R.string.settings_watch_warn_note),
-                color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
             Toggle(stringResource(R.string.settings_watch_keep), s.watchKeepConnected) { v -> update { it.copy(watchKeepConnected = v) } }
-            Text(stringResource(R.string.settings_watch_keep_note), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(stringResource(R.string.settings_watch_keep_note), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
 
@@ -129,7 +129,7 @@ fun SettingsScreen(
             if (v) onNeedNotifications()
             update { it.copy(healthAlerts = v) }
         }
-        Text(stringResource(R.string.settings_alerts_note), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        Text(stringResource(R.string.settings_alerts_note), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
     }
 
     SectionTitle(stringResource(R.string.abrp))
@@ -137,7 +137,7 @@ fun SettingsScreen(
         Field(stringResource(R.string.settings_abrp_token), s.abrpToken, secret = true) { v -> update { it.copy(abrpToken = v) } }
         Field(stringResource(R.string.settings_abrp_key), s.abrpKey, secret = true) { v -> update { it.copy(abrpKey = v) } }
         if (s.abrpToken.isNotBlank() != s.abrpKey.isNotBlank()) {
-            Text(stringResource(R.string.settings_abrp_both), color = Warn, fontSize = 12.sp)
+            Text(stringResource(R.string.settings_abrp_both), color = Warn, fontSize = 13.sp)
         }
         Percent(stringResource(R.string.settings_abrp_every), s.abrpEverySec, 5..60, suffix = " " + stringResource(R.string.unit_seconds)) { v -> update { it.copy(abrpEverySec = v) } }
         Toggle(stringResource(R.string.settings_abrp_location), s.abrpLocation) { v ->
@@ -145,17 +145,17 @@ fun SettingsScreen(
             update { it.copy(abrpLocation = v) }
         }
         Text(stringResource(R.string.settings_abrp_note),
-            color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
     }
 
     SectionTitle(stringResource(R.string.settings_advanced))
     Card {
         Toggle(stringResource(R.string.settings_flip_current), s.flipCurrent) { v -> update { it.copy(flipCurrent = v) } }
-        Text(stringResource(R.string.settings_flip_note), color = Dim, fontSize = 12.sp)
+        Text(stringResource(R.string.settings_flip_note), color = Dim, fontSize = 13.sp)
     }
 
     Spacer(Modifier.height(18.dp))
-    Text(stringResource(R.string.settings_about, "3.4"), color = Dim, fontSize = 12.sp)
+    Text(stringResource(R.string.settings_about, "3.4"), color = Dim, fontSize = 13.sp)
 }
 
 @Composable
@@ -171,10 +171,10 @@ private fun PriceField(label: String, value: Double, onChange: (Double) -> Unit)
 @Composable
 private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onChange(!value) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 15.sp)
+        Text(label, color = Ink, modifier = Modifier.weight(1f), fontSize = 15.sp)
         Switch(
             checked = value, onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = Aqua, checkedThumbColor = Color(0xFF04121C), uncheckedTrackColor = Bg, uncheckedBorderColor = CardEdge),
+            colors = SwitchDefaults.colors(checkedTrackColor = Aqua, checkedThumbColor = OnPrimary, uncheckedTrackColor = Bg, uncheckedBorderColor = CardEdge),
         )
     }
 }
@@ -186,14 +186,14 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
             .background(if (selected) Aqua.copy(alpha = 0.12f) else Color.Transparent)
             .border(1.dp, if (selected) Aqua.copy(alpha = 0.6f) else CardEdge, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick).padding(12.dp),
-    ) { Text(label, color = if (selected) Aqua else Color.White, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) }
+    ) { Text(label, color = if (selected) Aqua else Ink, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) }
 }
 
 @Composable
 private fun Percent(label: String, value: Int, range: IntRange, suffix: String = "%", onChange: (Int) -> Unit) {
     Column(Modifier.padding(vertical = 4.dp)) {
         Row {
-            Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 15.sp)
+            Text(label, color = Ink, modifier = Modifier.weight(1f), fontSize = 15.sp)
             Text("$value$suffix", color = Aqua, fontWeight = FontWeight.SemiBold)
         }
         Slider(
@@ -213,7 +213,7 @@ private fun Field(label: String, value: String, keyboard: KeyboardType = Keyboar
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Aqua, unfocusedBorderColor = CardEdge, focusedLabelColor = Aqua, unfocusedLabelColor = Dim,
-            focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Aqua,
+            focusedTextColor = Ink, unfocusedTextColor = Ink, cursorColor = Aqua,
         ),
     )
 }

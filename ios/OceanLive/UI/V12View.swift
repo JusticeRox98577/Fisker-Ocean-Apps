@@ -74,9 +74,9 @@ struct V12View: View {
                 CardBox {
                     if report.samples.isEmpty {
                         Text("No 12V readings in this range")
-                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                            .font(.ds(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
                         Text("Ocean Live saves the 12V every time it reads the car. Nothing extra is asked of the car for it.")
-                            .font(.system(size: 13)).foregroundStyle(Theme.dim).padding(.top, 4)
+                            .font(.ds(size: 13)).foregroundStyle(Theme.dim).padding(.top, 4)
                     } else {
                         V12Chart(report: report, animated: true).frame(height: 230)
                         V12Legend(report: report).padding(.top, 10)
@@ -85,14 +85,14 @@ struct V12View: View {
                 .padding(.top, 12)
                 V12StatsCard(report: report)
                 if let line = overnightLine {
-                    Text(line).font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 8)
+                    Text(line).font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 8)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !report.stats.nights.isEmpty { V12NightsCard(nights: report.stats.nights) }
                 shareMenu.padding(.top, 18)
                 SectionTitle(String(localized: "What the numbers mean"))
                 CardBox {
-                    Text(V12Text.meaning).font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    Text(V12Text.meaning).font(.ds(size: 13)).foregroundStyle(Theme.dim)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -109,13 +109,13 @@ struct V12View: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("12V battery").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+                Text("12V battery").font(.ds(size: 22, weight: .bold)).foregroundStyle(Theme.text)
                 Text("\(car.v12.count) saved readings · last 90 days")
-                    .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 13)).foregroundStyle(Theme.dim)
             }
             Spacer()
             Button { dismiss() } label: {
-                Image(systemName: "xmark.circle.fill").font(.system(size: 24)).foregroundStyle(Theme.dim)
+                Image(systemName: "xmark.circle.fill").font(.ds(size: 24)).foregroundStyle(Theme.dim)
             }
         }
         .padding(.top, 20)
@@ -143,7 +143,7 @@ struct V12View: View {
             Spacer()
             if let next = car.state.nextWatch {
                 Text("Next check \(Format.date(next).formatted(date: .omitted, time: .shortened))")
-                    .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 12)).foregroundStyle(Theme.dim)
             }
         }
         .padding(.top, 12)
@@ -158,8 +158,8 @@ struct V12View: View {
                     withAnimation(.snappy) { range = r }
                 } label: {
                     Text(r.label)
-                        .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                        .foregroundStyle(selected ? Theme.aqua : .white)
+                        .font(.ds(size: 13, weight: selected ? .semibold : .regular))
+                        .foregroundStyle(selected ? Theme.aqua : Theme.text)
                         .frame(maxWidth: .infinity, minHeight: 34)
                         .background(selected ? Theme.aqua.opacity(0.12) : Theme.card, in: Capsule())
                         .overlay(Capsule().stroke(selected ? Theme.aqua.opacity(0.6) : Theme.edge, lineWidth: 1))
@@ -182,7 +182,7 @@ struct V12View: View {
             }
         } label: {
             Text("Share 12V data")
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
+                .font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.aqua.opacity(0.4), lineWidth: 1))
         }
@@ -250,7 +250,7 @@ struct V12Chart: View {
             }
             ForEach(resting) { p in
                 PointMark(x: .value("Time", p.date), y: .value("Volts", p.volts))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(Theme.text)
                     .symbolSize(30)
             }
             // A lone reading has no line, so it gets a small dot.
@@ -274,7 +274,7 @@ struct V12Chart: View {
                 AxisGridLine().foregroundStyle(Color.clear)
                 AxisValueLabel {
                     if let v = value.as(Double.self) {
-                        Text(Format.n(v, 1)).font(.system(size: 10)).foregroundStyle(Theme.dim)
+                        Text(Format.n(v, 1)).font(.ds(size: 10)).foregroundStyle(Theme.dim)
                     }
                 }
             }
@@ -308,7 +308,7 @@ private struct V12Legend: View {
             HStack(spacing: 14) {
                 item(Theme.aqua, String(localized: "Awake"), line: true)
                 if hasAsleep { item(Theme.violet, String(localized: "Asleep"), line: true) }
-                if hasResting { item(.white, String(localized: "Resting"), line: false) }
+                if hasResting { item(Theme.text, String(localized: "Resting"), line: false) }
             }
             if hasCharging || hasDriving {
                 HStack(spacing: 14) {
@@ -326,14 +326,14 @@ private struct V12Legend: View {
             } else {
                 Circle().fill(color).frame(width: 7, height: 7)
             }
-            Text(text).font(.system(size: 11)).foregroundStyle(Theme.dim)
+            Text(text).font(.ds(size: 11)).foregroundStyle(Theme.dim)
         }
     }
 
     private func band(_ color: Color, _ text: String) -> some View {
         HStack(spacing: 6) {
             RoundedRectangle(cornerRadius: 2).fill(color.opacity(0.25)).frame(width: 14, height: 10)
-            Text(text).font(.system(size: 11)).foregroundStyle(Theme.dim)
+            Text(text).font(.ds(size: 11)).foregroundStyle(Theme.dim)
         }
     }
 }
@@ -354,16 +354,16 @@ struct V12StatsCard: View {
                         RollingText(text: Format.n(latest.volts, 2) + " V", color: v12StatusColor(latest.volts), size: 22, weight: .bold)
                     }
                     Text(V12Source.label(latest.source) + " · " + ago(latest.time, now: now))
-                        .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.bottom, 6)
+                        .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.bottom, 6)
                 }
                 KeyValue(String(localized: "Latest resting"), s.latestResting.map { Format.n($0.volts, 2) + " V · " + V12Log.status($0.volts) },
-                         color: s.latestResting.map { v12StatusColor($0.volts) } ?? .white)
+                         color: s.latestResting.map { v12StatusColor($0.volts) } ?? Theme.text)
                 if let r = s.latestResting {
-                    Text(ago(r.time, now: now)).font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    Text(ago(r.time, now: now)).font(.ds(size: 12)).foregroundStyle(Theme.dim)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 KeyValue(String(localized: "Lowest resting"), s.lowestResting.map { Format.n($0, 2) + " V" },
-                         color: s.lowestResting.map(v12StatusColor) ?? .white)
+                         color: s.lowestResting.map(v12StatusColor) ?? Theme.text)
                 KeyValue(String(localized: "Average resting"), s.averageResting.map { Format.n($0, 2) + " V" })
                 KeyValue(String(localized: "Charged by the car"), s.chargedShare.map { share -> String in
                     let pct = "\(Int((share * 100).rounded()))%"
@@ -392,19 +392,19 @@ private struct V12NightsCard: View {
             ForEach(Array(nights.suffix(7).reversed())) { n in
                 HStack {
                     Text(Format.date(n.start).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
-                        .font(.system(size: 14)).foregroundStyle(Theme.dim)
+                        .font(.ds(size: 14)).foregroundStyle(Theme.dim)
                     Spacer()
                     Text(verbatim: Format.n(n.from, 2) + " → " + Format.n(n.to, 2) + " V")
-                        .font(.system(size: 14, weight: .medium, design: .rounded)).foregroundStyle(.white)
+                        .font(.ds(size: 14, weight: .medium, design: .rounded)).foregroundStyle(Theme.text)
                     Text((n.drop >= 0 ? "−" : "+") + Format.n(abs(n.drop), 2))
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .font(.ds(size: 13, weight: .semibold, design: .rounded))
                         .foregroundStyle(n.drop > 0.15 ? Theme.warn : Theme.violet)
                         .frame(width: 52, alignment: .trailing)
                 }
                 .padding(.vertical, 5)
             }
             Text("Resting voltage when the car went to sleep against the reading in the morning. Only nights the 12V was watched.")
-                .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6)
+                .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6)
         }
     }
 }
@@ -463,9 +463,9 @@ private struct V12PdfPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Ocean Live · 12V battery").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+            Text("Ocean Live · 12V battery").font(.ds(size: 22, weight: .bold)).foregroundStyle(Theme.text)
             Text("\(Format.date(report.from).formatted(date: .abbreviated, time: .shortened)) to \(Format.date(report.to).formatted(date: .abbreviated, time: .shortened))")
-                .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 2)
+                .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 2)
             CardBox {
                 V12Chart(report: report, animated: false).frame(height: 230)
                 V12Legend(report: report).padding(.top, 10)
@@ -473,12 +473,12 @@ private struct V12PdfPage: View {
             .padding(.top, 14)
             V12StatsCard(report: report)
             if !report.stats.nights.isEmpty { V12NightsCard(nights: report.stats.nights) }
-            Text(V12Text.meaning).font(.system(size: 10)).foregroundStyle(Theme.dim).padding(.top, 14)
+            Text(V12Text.meaning).font(.ds(size: 10)).foregroundStyle(Theme.dim).padding(.top, 14)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(28)
         .frame(width: 612)
         .background(Theme.bg)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, .light)
     }
 }

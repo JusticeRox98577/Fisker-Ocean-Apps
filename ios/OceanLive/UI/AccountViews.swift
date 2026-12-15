@@ -11,6 +11,7 @@ private let appleSignInLog = Logger(subsystem: "com.justice.OceanABRP", category
 @MainActor
 struct SignInView: View {
     @StateObject private var accounts = Accounts.shared
+    @Environment(\.colorScheme) private var colorScheme
     @State private var config: AuthConfig?
     @State private var loaded = false
     @State private var reload = 0
@@ -39,7 +40,7 @@ struct SignInView: View {
                     methods.padding(.top, 28)
                     if let message = problem?.message {
                         Label(message, systemImage: "exclamationmark.circle.fill")
-                            .font(.subheadline.weight(.medium))
+                            .font(.custom(BrandFont.nunitoSemiBold, size: 16, relativeTo: .subheadline))
                             .foregroundStyle(Theme.bad)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -47,7 +48,7 @@ struct SignInView: View {
                             .transition(.opacity)
                         if let appleErrorCode {
                             Text(verbatim: "Apple error \(appleErrorCode)")
-                                .font(.caption.monospacedDigit())
+                                .font(.custom(BrandFont.nunito, size: 13, relativeTo: .caption).monospacedDigit())
                                 .foregroundStyle(Theme.dim)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.top, 4)
@@ -85,20 +86,20 @@ struct SignInView: View {
                 Circle().fill(Theme.ocean).frame(width: 76, height: 76)
                     .shadow(color: Theme.aqua.opacity(0.45), radius: 22)
                 Image(systemName: "bolt.car.fill")
-                    .font(.system(size: 32, weight: .semibold))
+                    .font(.ds(size: 32, weight: .semibold))
                     .foregroundStyle(Theme.ink)
             }
             .accessibilityHidden(true)
             .padding(.bottom, 8)
             Text(verbatim: "Ocean Live")
-                .font(.largeTitle.weight(.bold))
-                .foregroundStyle(.white)
+                .font(.custom(BrandFont.soraBold, size: 32, relativeTo: .largeTitle))
+                .foregroundStyle(Theme.text)
                 .accessibilityAddTraits(.isHeader)
             Text("Sign in to continue")
-                .font(.title3.weight(.semibold))
+                .font(.custom(BrandFont.soraSemiBold, size: 20, relativeTo: .title3))
                 .foregroundStyle(Theme.aqua)
             Text("An account keeps your AI questions, and later any AI balance, secure and tied to you, and lets you keep them when you change phones. Your car data stays on your phone. You only need internet to sign in; after that the app works offline.")
-                .font(.subheadline)
+                .font(.custom(BrandFont.nunito, size: 16, relativeTo: .subheadline))
                 .foregroundStyle(Theme.dim)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -122,8 +123,8 @@ struct SignInView: View {
             VStack(spacing: 14) {
                 Label(config == nil ? AuthProblem.network.message ?? "" : String(localized: "Sign-in isn't available right now. Try again later."),
                       systemImage: config == nil ? "wifi.exclamationmark" : "clock")
-                    .font(.subheadline)
-                    .foregroundStyle(.white)
+                    .font(.custom(BrandFont.nunito, size: 16, relativeTo: .subheadline))
+                    .foregroundStyle(Theme.text)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 GhostButton(title: String(localized: "Try again")) { reload += 1 }
@@ -161,15 +162,16 @@ struct SignInView: View {
                 problem = .failed
             }
         }
-        .signInWithAppleButtonStyle(.white)
+        // Apple's guidance: black on light grounds, white on dark ones.
+        .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
         .frame(height: 52)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .disabled(busy != nil)
         .opacity(busy != nil && busy != .apple ? 0.5 : 1)
         .overlay {
             if busy == .apple {
-                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white)
-                ProgressView().tint(.black)
+                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(colorScheme == .dark ? Color.white : Color.black)
+                ProgressView().tint(colorScheme == .dark ? Color.black : Color.white)
             }
         }
     }
@@ -186,7 +188,7 @@ struct SignInView: View {
                     GoogleG().frame(width: 20, height: 20).accessibilityHidden(true)
                 }
                 Text("Sign in with Google")
-                    .font(.body.weight(.medium))
+                    .font(.custom(BrandFont.nunitoSemiBold, size: 17, relativeTo: .body))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
@@ -204,7 +206,7 @@ struct SignInView: View {
     private var orDivider: some View {
         HStack(spacing: 12) {
             Rectangle().fill(Theme.dim.opacity(0.3)).frame(height: 1)
-            Text("or").font(.footnote.weight(.medium)).foregroundStyle(Theme.dim)
+            Text("or").font(.custom(BrandFont.nunitoSemiBold, size: 14, relativeTo: .footnote)).foregroundStyle(Theme.dim)
             Rectangle().fill(Theme.dim.opacity(0.3)).frame(height: 1)
         }
         .padding(.vertical, 6)
@@ -216,7 +218,7 @@ struct SignInView: View {
     @ViewBuilder private var emailForm: some View {
         if !codeSent {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Email").font(.footnote.weight(.medium)).foregroundStyle(Theme.dim).accessibilityHidden(true)
+                Text("Email").font(.custom(BrandFont.nunitoSemiBold, size: 14, relativeTo: .footnote)).foregroundStyle(Theme.dim).accessibilityHidden(true)
                 TextField("Email", text: $email, prompt: Text(verbatim: "name@example.com").foregroundStyle(Theme.dim.opacity(0.7)))
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
@@ -240,11 +242,11 @@ struct SignInView: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 Text("We sent a 6-digit code to \(email.trimmingCharacters(in: .whitespacesAndNewlines)). It works for 10 minutes.")
-                    .font(.subheadline)
-                    .foregroundStyle(.white)
+                    .font(.custom(BrandFont.nunito, size: 16, relativeTo: .subheadline))
+                    .foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 4)
-                Text("Code").font(.footnote.weight(.medium)).foregroundStyle(Theme.dim).accessibilityHidden(true)
+                Text("Code").font(.custom(BrandFont.nunitoSemiBold, size: 14, relativeTo: .footnote)).foregroundStyle(Theme.dim).accessibilityHidden(true)
                 TextField("Code", text: $code, prompt: Text(verbatim: "123456").foregroundStyle(Theme.dim.opacity(0.5)))
                     .textContentType(.oneTimeCode)
                     .keyboardType(.numberPad)
@@ -270,7 +272,7 @@ struct SignInView: View {
                             Group {
                                 if left > 0 { Text("Send a new code in \(left) s") } else { Text("Send a new code") }
                             }
-                            .font(.subheadline.weight(.semibold))
+                            .font(.custom(BrandFont.nunitoBold, size: 16, relativeTo: .subheadline))
                             .foregroundStyle(left > 0 ? Theme.dim : Theme.aqua)
                             .frame(minHeight: 44)
                         }
@@ -283,7 +285,7 @@ struct SignInView: View {
                         problem = nil
                         focus = .email
                     } label: {
-                        Text("Use a different email").font(.subheadline).foregroundStyle(Theme.dim).frame(minHeight: 44)
+                        Text("Use a different email").font(.custom(BrandFont.nunito, size: 16, relativeTo: .subheadline)).foregroundStyle(Theme.dim).frame(minHeight: 44)
                     }
                     .disabled(busy != nil)
                 }
@@ -295,12 +297,12 @@ struct SignInView: View {
     private var footer: some View {
         VStack(spacing: 6) {
             Text("No password needed. The privacy policy explains what an account stores.")
-                .font(.caption)
+                .font(.custom(BrandFont.nunito, size: 13, relativeTo: .caption))
                 .foregroundStyle(Theme.dim)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Link(destination: privacyURL) {
-                Text("Privacy policy").font(.footnote.weight(.semibold)).foregroundStyle(Theme.aqua)
+                Text("Privacy policy").font(.custom(BrandFont.nunitoBold, size: 14, relativeTo: .footnote)).foregroundStyle(Theme.aqua)
                     .frame(minHeight: 44)
             }
         }
@@ -379,24 +381,24 @@ struct AccountSection: View {
             CardBox {
                 HStack(spacing: 12) {
                     Text(initial)
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.ds(size: 18, weight: .bold))
                         .foregroundStyle(Theme.ink)
                         .frame(width: 44, height: 44)
                         .background(Theme.ocean, in: Circle())
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         if let email = accounts.account?.email {
-                            Text(verbatim: email).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                            Text(verbatim: email).font(.custom(BrandFont.nunitoBold, size: 16, relativeTo: .subheadline)).foregroundStyle(Theme.text)
                                 .lineLimit(1).truncationMode(.middle)
                         }
                         if let providers = providerNames {
-                            Text("Signed in with \(providers)").font(.footnote).foregroundStyle(Theme.dim)
+                            Text("Signed in with \(providers)").font(.custom(BrandFont.nunito, size: 14, relativeTo: .footnote)).foregroundStyle(Theme.dim)
                         }
                     }
                 }
                 .padding(.bottom, 12)
 
-                Text("Name").font(.footnote.weight(.medium)).foregroundStyle(Theme.dim).padding(.bottom, 6).accessibilityHidden(true)
+                Text("Name").font(.custom(BrandFont.nunitoSemiBold, size: 14, relativeTo: .footnote)).foregroundStyle(Theme.dim).padding(.bottom, 6).accessibilityHidden(true)
                 TextField("Name", text: $name)
                     .textContentType(.name)
                     .submitLabel(.done)
@@ -413,14 +415,14 @@ struct AccountSection: View {
                 }
                 if let id = accounts.account?.id {
                     Text("Account ID: \(id)")
-                        .font(.caption2)
+                        .font(.custom(BrandFont.nunito, size: 13, relativeTo: .caption2))
                         .foregroundStyle(Theme.dim)
                         .textSelection(.enabled)
                         .padding(.top, 10)
                 }
                 if let message = problem {
                     Label(message, systemImage: "exclamationmark.circle.fill")
-                        .font(.footnote).foregroundStyle(Theme.bad)
+                        .font(.custom(BrandFont.nunito, size: 14, relativeTo: .footnote)).foregroundStyle(Theme.bad)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 8)
                 }
@@ -431,14 +433,14 @@ struct AccountSection: View {
                 }
 
                 Rectangle().fill(Theme.edge).frame(height: 1).padding(.vertical, 14)
-                GhostButton(title: String(localized: "Sign out"), color: .white) { confirmSignOut = true }
+                GhostButton(title: String(localized: "Sign out"), color: Theme.text) { confirmSignOut = true }
                     .disabled(busy)
                 // Kept apart from everything else, in red, and always behind a confirmation.
                 Button {
                     confirmDelete = true
                 } label: {
                     Text("Delete account")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.custom(BrandFont.nunitoBold, size: 16, relativeTo: .subheadline))
                         .foregroundStyle(Theme.bad)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
@@ -473,19 +475,19 @@ struct AccountSection: View {
     @ViewBuilder private var balance: some View {
         if let cents = accounts.account?.balanceCents {
             HStack {
-                Text("Balance").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                Text("Balance").font(.custom(BrandFont.nunitoBold, size: 16, relativeTo: .subheadline)).foregroundStyle(Theme.text)
                 Spacer()
                 Text(verbatim: Money.format(cents: cents))
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .font(.custom(BrandFont.nunitoBold, size: 16, relativeTo: .subheadline).monospacedDigit())
                     .foregroundStyle(cents > 0 ? Theme.aqua : Theme.dim)
             }
             .accessibilityElement(children: .combine)
             Text("Pays for AI questions beyond the free ones each day, and for future add-ons.")
-                .font(.footnote).foregroundStyle(Theme.dim)
+                .font(.custom(BrandFont.nunito, size: 14, relativeTo: .footnote)).foregroundStyle(Theme.dim)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
             Text("Used automatically for extra Any questions? answers after your 10 free ones each day.")
-                .font(.footnote).foregroundStyle(Theme.dim)
+                .font(.custom(BrandFont.nunito, size: 14, relativeTo: .footnote)).foregroundStyle(Theme.dim)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
         }
@@ -497,8 +499,8 @@ struct AccountSection: View {
                     .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Early supporter").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                    Text("Thanks for supporting Ocean Live from the start.").font(.footnote).foregroundStyle(Theme.dim)
+                    Text("Early supporter").font(.custom(BrandFont.nunitoBold, size: 16, relativeTo: .subheadline)).foregroundStyle(Theme.text)
+                    Text("Thanks for supporting Ocean Live from the start.").font(.custom(BrandFont.nunito, size: 14, relativeTo: .footnote)).foregroundStyle(Theme.dim)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -575,7 +577,7 @@ private struct ActionButton: View {
                 Text(title).opacity(busy ? 0 : 1)
                 if busy { ProgressView().tint(primary ? Theme.ink : Theme.aqua) }
             }
-            .font(.callout.weight(.bold))
+            .font(.custom(BrandFont.nunitoBold, size: 16, relativeTo: .callout))
             .foregroundStyle(primary ? (lit ? Theme.ink : Theme.dim) : (lit ? Theme.aqua : Theme.dim))
             .frame(maxWidth: .infinity, minHeight: 52)
             .background {
@@ -609,7 +611,7 @@ private extension View {
     func authField(focused: Bool, invalid: Bool) -> some View {
         let edge = invalid ? Theme.bad : focused ? Theme.aqua : Theme.dim.opacity(0.35)
         return self
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.text)
             .tint(Theme.aqua)
             .padding(.horizontal, 14)
             .frame(minHeight: 52)

@@ -18,7 +18,7 @@ struct LiveView: View {
     }
 
     private var portrait: some View {
-        Page {
+        Page(title: String(localized: "Your Ocean")) {
             let state = car.state
             let snap = state.snapshot
             let showDash = state.status == .live || state.status == .reconnecting || snap.soc != nil
@@ -54,11 +54,11 @@ private struct Dashboard: View {
             SocRing(soc: snap.soc, charging: charging, live: state.status == .live) {
                 RollingText(text: snap.soc.map { Format.n($0, 1) + "%" } ?? "—", size: 46, weight: .bold)
                 Text(Format.range(snap.soc, settings, car.history) ?? String(localized: "range unknown"))
-                    .font(.system(size: 14)).foregroundStyle(Theme.dim)
+                    .font(.ds(size: 14)).foregroundStyle(Theme.dim)
             }
             .padding(.vertical, 6)
             RollingText(text: power.map { Format.n(abs($0), 1) + " kW" } ?? "— kW", color: powerColor(power), size: 22)
-            Text(powerLabel(power, charging: charging)).font(.system(size: 12)).foregroundStyle(Theme.dim)
+            Text(powerLabel(power, charging: charging)).font(.ds(size: 12)).foregroundStyle(Theme.dim)
         }
         .frame(maxWidth: .infinity)
 
@@ -100,7 +100,7 @@ private struct Dashboard: View {
         }
 
         if let abrp = state.abrpStatus {
-            Text("ABRP: " + abrp).font(.system(size: 12))
+            Text("ABRP: " + abrp).font(.ds(size: 12))
                 .foregroundStyle(abrp == Abrp.sentMessage ? Theme.dim : Theme.warn)
                 .padding(.top, 8)
         }
@@ -159,7 +159,7 @@ private struct StartCard: View {
 
     var body: some View {
         CardBox {
-            Text("Connect to your Ocean").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+            Text("Connect to your Ocean").font(.ds(size: 20, weight: .bold)).foregroundStyle(Theme.text)
             if let stopped = car.state.stopped {
                 // Stopped on purpose so the car can sleep: not an error.
                 Label(stopped, systemImage: "moon.zzz")
@@ -169,7 +169,7 @@ private struct StartCard: View {
                     .foregroundStyle(Theme.dim).padding(.top, 6)
             }
             if car.state.watching {
-                Text(watchNote).font(.system(size: 13)).foregroundStyle(Theme.dim).padding(.top, 6)
+                Text(watchNote).font(.ds(size: 13)).foregroundStyle(Theme.dim).padding(.top, 6)
             }
             if let m = car.state.message {
                 Text(m).foregroundStyle(Theme.bad).padding(.top, 10)
@@ -177,7 +177,7 @@ private struct StartCard: View {
             if let moved = car.state.movedAdapter {
                 // Only offered: another Ocean's adapter with the same name may be parked next to you.
                 Text("Found \(moved.name) nearby at a new Bluetooth address. Use it only if it's the adapter in your car.")
-                    .foregroundStyle(.white).padding(.top, 10)
+                    .foregroundStyle(Theme.text).padding(.top, 10)
                 HStack(spacing: 10) {
                     SmallButton(title: String(localized: "Use it"), filled: true) { car.useMovedAdapter() }
                     SmallButton(title: String(localized: "Not now"), color: Theme.dim) { car.dismissMovedAdapter() }
@@ -218,9 +218,9 @@ private struct Connecting: View {
     var body: some View {
         VStack(spacing: 8) {
             ProgressView().controlSize(.large).tint(Theme.aqua)
-            Text("Connecting to \(name ?? String(localized: "adapter"))").font(.system(size: 17)).foregroundStyle(.white).padding(.top, 8)
+            Text("Connecting to \(name ?? String(localized: "adapter"))").font(.ds(size: 17)).foregroundStyle(Theme.text).padding(.top, 8)
             Text("Setting up the adapter and waking the car's modules")
-                .font(.system(size: 13)).foregroundStyle(Theme.dim).multilineTextAlignment(.center)
+                .font(.ds(size: 13)).foregroundStyle(Theme.dim).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, topPadding)
@@ -240,17 +240,17 @@ private struct ScanList: View {
         .padding(.top, 8)
         if car.found.isEmpty {
             Text("Make sure the adapter is plugged in and the car is on.")
-                .font(.system(size: 13)).foregroundStyle(Theme.dim).padding(.top, 10)
+                .font(.ds(size: 13)).foregroundStyle(Theme.dim).padding(.top, 10)
             Text("If it's asleep, press its button or replug it, and close other apps that use it.")
-                .font(.system(size: 13)).foregroundStyle(Theme.dim).padding(.top, 4)
+                .font(.ds(size: 13)).foregroundStyle(Theme.dim).padding(.top, 4)
         }
         VStack(spacing: 8) {
             ForEach(car.found) { adapter in
                 Button { car.connect(adapter) } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(adapter.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
-                            Text(String(adapter.id.uuidString.prefix(8)) + "…").font(.system(size: 12)).foregroundStyle(Theme.dim)
+                            Text(adapter.name).font(.ds(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+                            Text(String(adapter.id.uuidString.prefix(8)) + "…").font(.ds(size: 12)).foregroundStyle(Theme.dim)
                         }
                         Spacer()
                         SignalBars(rssi: adapter.rssi)
@@ -336,12 +336,12 @@ private struct ParkedCard: View {
             SectionTitle(String(localized: "While parked"))
             CardBox(glow: Theme.violet) {
                 Text(Format.drain(d, settings))
-                    .font(.system(size: 17, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                    .font(.ds(size: 17, weight: .semibold, design: .rounded)).foregroundStyle(Theme.text)
                 KeyValue(String(localized: "Per day"), Format.perDay(d.perDay, settings), color: Theme.violet)
                     .padding(.top, 6)
                 KeyValue(String(localized: "Parked since"), Format.date(d.start).formatted(date: .abbreviated, time: .shortened))
                 Text("Charge the car used while you were away and the app wasn't connected.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 4)
+                    .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 4)
             }
         }
     }
@@ -434,7 +434,7 @@ private struct SmallButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 14, weight: .bold))
+                .font(.ds(size: 14, weight: .bold))
                 .foregroundStyle(filled ? Theme.ink : color)
                 .lineLimit(1)
                 .padding(.horizontal, 16)
@@ -473,11 +473,11 @@ private struct RingPane: View {
             SocRing(soc: snap.soc, charging: charging, live: state.status == .live, size: ring) {
                 RollingText(text: snap.soc.map { Format.n($0, 1) + "%" } ?? "—", size: Swift.max(46 * scale, 26), weight: .bold)
                 Text(Format.range(snap.soc, settings, car.history) ?? String(localized: "range unknown"))
-                    .font(.system(size: Swift.max(14 * scale, 11))).foregroundStyle(Theme.dim)
+                    .font(.ds(size: Swift.max(14 * scale, 11))).foregroundStyle(Theme.dim)
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
             RollingText(text: power.map { Format.n(abs($0), 1) + " kW" } ?? "— kW", color: powerColor(power), size: 20)
-            Text(powerLabel(power, charging: charging)).font(.system(size: 12)).foregroundStyle(Theme.dim)
+            Text(powerLabel(power, charging: charging)).font(.ds(size: 12)).foregroundStyle(Theme.dim)
         }
         .frame(width: width, height: height, alignment: .top)
     }
@@ -526,10 +526,10 @@ private struct LandscapeDashboard: View {
 
         CardBox {
             KeyValue(String(localized: "Cell spread"), snap.cellSpread.map { "\(Int($0.rounded())) mV · " + balanceLabel($0) },
-                     color: snap.cellSpread.map(Theme.balanceColor) ?? .white)
+                     color: snap.cellSpread.map(Theme.balanceColor) ?? Theme.text)
             Button { showV12 = true } label: {
                 KeyValue(String(localized: "12V battery"), snap.aux12v.map { Format.n($0, 2) + " V · " + auxStatus($0) },
-                         color: snap.aux12v.map { $0 < 12.4 ? auxColor($0) : Color.white } ?? .white)
+                         color: snap.aux12v.map { $0 < 12.4 ? auxColor($0) : Theme.text } ?? Theme.text)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
@@ -542,7 +542,7 @@ private struct LandscapeDashboard: View {
         }
 
         if let abrp = state.abrpStatus {
-            Text("ABRP: " + abrp).font(.system(size: 12))
+            Text("ABRP: " + abrp).font(.ds(size: 12))
                 .foregroundStyle(abrp == Abrp.sentMessage ? Theme.dim : Theme.warn)
                 .padding(.top, 8)
         }

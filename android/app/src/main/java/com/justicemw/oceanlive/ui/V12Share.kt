@@ -75,7 +75,7 @@ object V12Share {
         val text = Paint(Paint.ANTI_ALIAS_FLAG)
         var y = pad + 22 * d
 
-        text.color = android.graphics.Color.WHITE
+        text.color = Ink.toArgb()
         text.textSize = 22 * d
         text.typeface = Typeface.DEFAULT_BOLD
         c.drawText(s.get(R.string.v12_share_title), pad, y, text)

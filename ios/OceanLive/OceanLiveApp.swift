@@ -15,7 +15,8 @@ struct OceanLiveApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(car)
-                .preferredColorScheme(.dark)
+                // Driftwood body text everywhere a view doesn't set its own font (toggles, fields, labels).
+                .font(.custom(BrandFont.nunito, size: 17, relativeTo: .body))
         }
     }
 }
@@ -29,10 +30,19 @@ struct RootView: View {
     @State private var section: String?
 
     init() {
+        // Driftwood tab bar: white (night: card) with a Sand hairline, Deep sea for the selected tab,
+        // Muted ink for the others, labels in Nunito Sans Bold.
         let bar = UITabBarAppearance()
         bar.configureWithOpaqueBackground()
-        bar.backgroundColor = UIColor(Theme.bg)
-        bar.shadowColor = UIColor(Theme.edge)
+        bar.backgroundColor = Theme.uiCard
+        bar.shadowColor = Theme.uiEdge
+        let label = UIFont(name: BrandFont.nunitoBold, size: 12) ?? .systemFont(ofSize: 12, weight: .bold)
+        for item in [bar.stackedLayoutAppearance, bar.inlineLayoutAppearance, bar.compactInlineLayoutAppearance] {
+            item.normal.iconColor = Theme.uiDim
+            item.normal.titleTextAttributes = [.foregroundColor: Theme.uiDim, .font: label]
+            item.selected.iconColor = Theme.uiAqua
+            item.selected.titleTextAttributes = [.foregroundColor: Theme.uiAqua, .font: label]
+        }
         UITabBar.appearance().standardAppearance = bar
         UITabBar.appearance().scrollEdgeAppearance = bar
     }
@@ -55,11 +65,11 @@ struct RootView: View {
                     FaultsView().tabItem { Label("Faults", systemImage: "exclamationmark.triangle") }.tag(3)
                     SettingsView().tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
                 }
-                .tint(Theme.aqua)
+                .tint(Theme.cyan)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     HStack {
                         Button { section = nil } label: {
-                            Label("Home", systemImage: "chevron.left").font(.system(size: 14, weight: .semibold))
+                            Label("Home", systemImage: "chevron.left").font(.ds(size: 15, weight: .bold))
                         }
                         .foregroundStyle(Theme.aqua)
                         .frame(minHeight: 36)

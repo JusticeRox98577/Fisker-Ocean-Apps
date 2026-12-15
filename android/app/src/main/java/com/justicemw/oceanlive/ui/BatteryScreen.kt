@@ -53,17 +53,17 @@ fun BatteryScreen(
             val pct = measured / rated * 100
             Row(Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.battery_measured_capacity), color = Dim, modifier = Modifier.weight(1f))
-                Text("${pct.roundToInt()}%", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("${pct.roundToInt()}%", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(8.dp))
-            MeterBar((pct / 100).toFloat(), Brush.linearGradient(listOf(Violet, Cyan, Aqua)))
+            MeterBar((pct / 100).toFloat(), Brush.linearGradient(listOf(Driftwood.Lagoon, Driftwood.SeaFoam)))
             Spacer(Modifier.height(10.dp))
             KeyValue(stringResource(R.string.battery_usable_now), Format.n(measured, 1) + " kWh")
             KeyValue(stringResource(R.string.rated_usable), Format.n(rated, 1) + " kWh")
             Text(pluralStringResource(R.plurals.battery_from_sessions, samples, samples) + " " + stringResource(R.string.battery_measure_note, 20),
-                color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         } else {
-            Text(stringResource(R.string.not_measured_title), color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.not_measured_title), color = Ink, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.battery_health_explain, 20), color = Dim, fontSize = 13.sp)
         }
     }
@@ -74,14 +74,14 @@ fun BatteryScreen(
         if (perDay != null) {
             Row(Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.average_per_day), color = Dim, modifier = Modifier.weight(1f))
-                Text("${Format.n(perDay, 1)}%", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("${Format.n(perDay, 1)}%", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
             if (settings.usableKwh > 0) KeyValue(stringResource(R.string.battery_energy_per_day), stringResource(R.string.about_kwh, Format.n(perDay / 100 * settings.usableKwh, 1)))
             KeyValue(stringResource(R.string.time_measured), Format.span(parked.sumOf { it.hours }, strings))
             Text(pluralStringResource(R.plurals.battery_from_parked, parked.size, parked.size),
-                color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         } else {
-            Text(stringResource(R.string.not_measured_title), color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.not_measured_title), color = Ink, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.battery_drain_explain),
                 color = Dim, fontSize = 13.sp)
         }
@@ -92,12 +92,12 @@ fun BatteryScreen(
         val volts = s.aux12v ?: v12.lastOrNull()?.volts
         Row(Modifier.fillMaxWidth()) {
             Text(stringResource(if (s.aux12v != null) R.string.battery_now else R.string.last_reading), color = Dim, modifier = Modifier.weight(1f))
-            Text(volts?.let { Format.n(it, 2) + " V" } ?: "—", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(volts?.let { Format.n(it, 2) + " V" } ?: "—", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
-        s.aux12vSource?.let { Text(stringResource(v12SourceLabel(it)), color = Dim, fontSize = 12.sp) }
+        s.aux12vSource?.let { Text(stringResource(v12SourceLabel(it)), color = Dim, fontSize = 13.sp) }
         val rest = v12.lastOrNull { it.atRest }
-        KeyValue(stringResource(R.string.v12_latest_resting), rest?.let { Format.n(it.volts, 2) + " V · " + stringResource(V12Log.restLabel(it.volts)) }, rest?.let { V12Chart.restColor(it.volts) } ?: Color.White)
-        if (state.status == Status.Watching) Text(stringResource(state.watchStatus), color = Violet, fontSize = 12.sp)
+        KeyValue(stringResource(R.string.v12_latest_resting), rest?.let { Format.n(it.volts, 2) + " V · " + stringResource(V12Log.restLabel(it.volts)) }, rest?.let { V12Chart.restColor(it.volts) } ?: Ink)
+        if (state.status == Status.Watching) Text(stringResource(state.watchStatus), color = Violet, fontSize = 13.sp)
         Text(stringResource(R.string.battery_see_12v), color = Aqua, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
     }
 
@@ -115,7 +115,7 @@ fun BatteryScreen(
             }
             Spacer(Modifier.height(8.dp))
             MeterBar((spread / 150).toFloat(), Brush.linearGradient(listOf(Good, Warn, Bad)))
-            Text(stringResource(R.string.battery_spread_note), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.battery_spread_note), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
 
@@ -128,7 +128,7 @@ fun BatteryScreen(
         KeyValue(stringResource(R.string.coolant_out), Format.temp(s.coolantOut, settings))
         s.tempAvg?.let {
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(tempAdvice(it)), color = Dim, fontSize = 12.sp)
+            Text(stringResource(tempAdvice(it)), color = Dim, fontSize = 13.sp)
         }
     }
 

@@ -91,7 +91,7 @@ fun TripsScreen(history: List<HistoryEntry>, settings: Settings, onExport: () ->
             MonthTile(month, monthTotals(history, settings, now, 1), settings, Modifier.weight(1f), Violet)
         }
         if (settings.homePrice <= 0 && settings.dcPrice <= 0) {
-            Text(stringResource(R.string.trips_add_price), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
+            Text(stringResource(R.string.trips_add_price), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
         }
     }
 
@@ -107,7 +107,7 @@ fun TripsScreen(history: List<HistoryEntry>, settings: Settings, onExport: () ->
             val day = dayFmt.format(Date(e.start))
             if (day != lastDay) {
                 lastDay = day
-                Text(day, color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+                Text(day, color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
             }
             EntryRow(e, settings, onDelete)
         }
@@ -165,9 +165,9 @@ private fun EntryRow(e: HistoryEntry, s: Settings, onDelete: (HistoryEntry) -> U
                 } else {
                     stringResource(R.string.trips_drive) + " · " + (Format.distance(e.distanceKm, s, 1) ?: "—")
                 }
-                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(title, color = Ink, fontWeight = FontWeight.SemiBold)
                 val cost = Format.money(s.chargeCost(e), s)?.let { " · $it" } ?: ""
-                Text(time.format(Date(e.start)) + " · " + Format.duration(e.minutes) + cost, color = Dim, fontSize = 12.sp)
+                Text(time.format(Date(e.start)) + " · " + Format.duration(e.minutes) + cost, color = Dim, fontSize = 13.sp)
             }
             Text(
                 listOfNotNull(e.socStart?.roundToInt(), e.socEnd?.roundToInt()).joinToString(" → ") { "$it%" },
@@ -186,7 +186,7 @@ private fun EntryRow(e: HistoryEntry, s: Settings, onDelete: (HistoryEntry) -> U
                     }
                 } else {
                     e.samples?.let { samples ->
-                        Text(stringResource(R.string.trips_charging_curve), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+                        Text(stringResource(R.string.trips_charging_curve), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
                         ChargeCurveGraph(samples)
                         Spacer(Modifier.height(8.dp))
                     }

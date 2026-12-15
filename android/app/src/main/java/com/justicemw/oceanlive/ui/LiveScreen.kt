@@ -131,7 +131,7 @@ fun LiveScreen(
 
     state.abrpStatus?.let {
         Spacer(Modifier.height(4.dp))
-        Text(stringResource(R.string.live_abrp, it), color = if (it == stringResource(R.string.abrp_sent)) Dim else Warn, fontSize = 12.sp)
+        Text(stringResource(R.string.live_abrp, it), color = if (it == stringResource(R.string.abrp_sent)) Dim else Warn, fontSize = 13.sp)
     }
     Spacer(Modifier.height(16.dp))
     if (state.status == Status.Live || state.status == Status.Reconnecting || state.status == Status.Watching) {
@@ -162,11 +162,11 @@ private fun RingBlock(state: CarState, settings: Settings, history: List<History
     // The numbers inside shrink with the ring, so they still fit in a small window.
     val scale = (ringSize / 230.dp).coerceIn(0.5f, 1f)
     SocRing(snap.soc, charging, state.status == Status.Live, ringSize) {
-        RollingText(snap.soc?.let { Format.n(it, 1) + "%" } ?: "—", Color.White, (46 * scale).sp, FontWeight.Bold)
+        RollingText(snap.soc?.let { Format.n(it, 1) + "%" } ?: "—", Ink, (46 * scale).sp, FontWeight.Bold)
         Text(Format.range(snap.soc, settings, history) ?: stringResource(R.string.range_unknown), color = Dim, fontSize = (14 * scale).coerceAtLeast(11f).sp)
     }
     RollingText(power?.let { Format.n(abs(it), 1) + " kW" } ?: "— kW", powerColor(power), if (compact) 18.sp else 22.sp, FontWeight.SemiBold)
-    Text(stringResource(powerLabel(power, charging)), color = Dim, fontSize = if (compact) 11.sp else 12.sp)
+    Text(stringResource(powerLabel(power, charging)), color = Dim, fontSize = 13.sp)
 }
 
 /** Power colour by direction: into the battery, out of it, or idle. */
@@ -346,7 +346,7 @@ private fun LandscapeDash(
 
     state.abrpStatus?.let {
         Spacer(Modifier.height(6.dp))
-        Text(stringResource(R.string.live_abrp, it), color = if (it == stringResource(R.string.abrp_sent)) Dim else Warn, fontSize = 12.sp)
+        Text(stringResource(R.string.live_abrp, it), color = if (it == stringResource(R.string.abrp_sent)) Dim else Warn, fontSize = 13.sp)
     }
     if (state.status == Status.Live || state.status == Status.Reconnecting || state.status == Status.Watching) {
         Spacer(Modifier.height(12.dp))
@@ -370,10 +370,10 @@ private fun ParkedCard(d: ParkedDrain, settings: Settings, compact: Boolean = fa
                 kwh > 0 -> stringResource(R.string.parked_drop_kwh, Format.n(d.drop, 1), span, Format.n(kwh, 1))
                 else -> stringResource(R.string.parked_drop, Format.n(d.drop, 1), span)
             }
-            Text(main, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(main, color = Ink, fontWeight = FontWeight.SemiBold)
             val since = stringResource(R.string.parked_since)
             val text = if (d.hours >= 2 && d.drop >= 0.05) stringResource(R.string.parked_per_day, Format.n(d.perDay, 1)) + " " + since else since
-            Text(text, color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(text, color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -390,7 +390,7 @@ private fun StartCard(
 ) {
     if (!buttonsFirst) Spacer(Modifier.height(24.dp))
     Card {
-        Text(stringResource(R.string.start_title), color = Color.White, fontSize = if (buttonsFirst) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.start_title), color = Ink, fontSize = if (buttonsFirst) 17.sp else 20.sp, fontWeight = FontWeight.Bold)
         if (buttonsFirst) {
             Spacer(Modifier.height(10.dp))
             StartButtons(settings, onScan, onConnectSaved)
@@ -413,7 +413,7 @@ private fun StartCard(
         state.movedAdapter?.let { moved ->
             // Only offered: it could be another Ocean's adapter with the same name.
             Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.moved_adapter_found, moved.name.trim()), color = Color.White)
+            Text(stringResource(R.string.moved_adapter_found, moved.name.trim()), color = Ink)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GhostButton(stringResource(R.string.moved_adapter_use), onUseMovedAdapter, Modifier.weight(1f))
@@ -443,7 +443,7 @@ private fun Connecting(name: String?, top: Dp = 90.dp) {
     Column(Modifier.fillMaxWidth().padding(top = top), horizontalAlignment = Alignment.CenterHorizontally) {
         CircularProgressIndicator(color = Aqua, strokeWidth = 3.dp, modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.connecting_to, name ?: stringResource(R.string.adapter_generic)), color = Color.White, fontSize = 17.sp)
+        Text(stringResource(R.string.connecting_to, name ?: stringResource(R.string.adapter_generic)), color = Ink, fontSize = 17.sp)
         Text(stringResource(R.string.connecting_hint), color = Dim, fontSize = 13.sp, textAlign = TextAlign.Center)
     }
 }
@@ -471,8 +471,8 @@ private fun ScanList(found: List<FoundAdapter>, onConnect: (FoundAdapter) -> Uni
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(adapter.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Text(adapter.address, color = Dim, fontSize = 12.sp)
+                    Text(adapter.name, color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text(adapter.address, color = Dim, fontSize = 13.sp)
                 }
                 SignalBars(adapter.rssi)
             }

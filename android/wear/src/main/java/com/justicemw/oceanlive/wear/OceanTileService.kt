@@ -114,15 +114,20 @@ class OceanTileService : TileService() {
     }
 }
 
-/** The Ocean Live colours as ARGB ints, for the tile. */
+/**
+ * The Driftwood night palette (brand/driftwood.md) as ARGB ints, for the tile and the watch app: the watch
+ * is always dark. The names stay: AQUA is Sea foam, CYAN the sky blue, VIOLET Sand, WHITE the night text.
+ */
 object Palette {
-    const val AQUA = 0xFF2EE6C9.toInt()
-    const val CYAN = 0xFF38BDF8.toInt()
-    const val VIOLET = 0xFF8B7CF6.toInt()
-    const val GOOD = 0xFF4ADE80.toInt()
-    const val WARN = 0xFFFBBF24.toInt()
-    const val BAD = 0xFFFB7185.toInt()
-    const val DIM = 0xFF7E92A6.toInt()
-    const val TRACK = 0xFF13233A.toInt()
-    const val WHITE = 0xFFFFFFFF.toInt()
+    const val AQUA = 0xFF7FD6CB.toInt()
+    const val CYAN = 0xFF8FD6EE.toInt()
+    const val VIOLET = 0xFFF3DCB0.toInt()
+    const val GOOD = 0xFF6FDCA8.toInt()
+    const val WARN = 0xFFFFC861.toInt()
+    const val BAD = 0xFFFF7A59.toInt()
+    const val DIM = 0xFFA9CDD2.toInt()
+    const val TRACK = 0xFF145068.toInt()
+    const val WHITE = 0xFFEAF6F5.toInt()
+    const val BG = 0xFF062A3A.toInt()
+    const val CARD = 0xFF0D3B4F.toInt()
 }

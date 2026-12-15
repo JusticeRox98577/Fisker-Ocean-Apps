@@ -30,27 +30,27 @@ enum BatteryReportPdf {
                 blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
     }
 
-    private static let aqua = color(0x2EE6C9)
-    private static let cyan = color(0x38BDF8)
-    private static let violet = color(0x8B7CF6)
-    private static let good = color(0x4ADE80)
-    private static let warn = color(0xFBBF24)
-    private static let bad = color(0xFB7185)
-    private static let bg = color(0x060B12)
-    private static let bgTop = color(0x0B1A2A)
-    private static let dim = color(0x7E92A6)
-    private static let bandText = color(0xC9D6E2)
+    private static let aqua = color(0x7FD6CB)
+    private static let cyan = color(0x2C8FA6)
+    private static let violet = color(0xFFC861)
+    private static let good = color(0x3FB58A)
+    private static let warn = color(0xFFC861)
+    private static let bad = color(0xFF7A59)
+    private static let bg = color(0x0B4F6C)
+    private static let bgTop = color(0x0B4F6C)
+    private static let dim = color(0xCFE7EA)
+    private static let bandText = color(0xEAF6F5)
 
     // Light page colours, dark enough to read on paper.
-    private static let ink = color(0x0B1A2A)
-    private static let inkDim = color(0x5B6B7C)
-    private static let inkFaint = color(0x94A3B8)
-    private static let rule = color(0xE6ECF2)
-    private static let tileBg = color(0xF5F8FB)
-    private static let sectionInk = color(0x6D5BD0)
-    private static let goodInk = color(0x15803D)
-    private static let warnInk = color(0xB45309)
-    private static let badInk = color(0xE11D48)
+    private static let ink = color(0x0E2A36)
+    private static let inkDim = color(0x4B6B77)
+    private static let inkFaint = color(0x7F97A0)
+    private static let rule = color(0xEAD9B8)
+    private static let tileBg = color(0xFBF4E6)
+    private static let sectionInk = color(0x0B4F6C)
+    private static let goodInk = color(0x1D7A5F)
+    private static let warnInk = color(0x9A6200)
+    private static let badInk = color(0xB5432A)
 
     private static let margin: CGFloat = 36
     private static let band: CGFloat = 112
@@ -89,7 +89,7 @@ enum BatteryReportPdf {
         linear(cg, bandRect, [bgTop, bg], vertical: true)
         cg.saveGState()
         cg.clip(to: bandRect)
-        if let glow = gradient([color(0x2EE6C9, alpha: 70 / 255), color(0x8B7CF6, alpha: 30 / 255), color(0x8B7CF6, alpha: 0)]) {
+        if let glow = gradient([color(0xFFC861, alpha: 110 / 255), color(0xFFC861, alpha: 40 / 255), color(0xFFC861, alpha: 0)]) {
             let center = CGPoint(x: w - 70, y: 10)
             cg.drawRadialGradient(glow, startCenter: center, startRadius: 0, endCenter: center, endRadius: 170, options: [])
         }
@@ -97,7 +97,7 @@ enum BatteryReportPdf {
         linear(cg, CGRect(x: 0, y: band, width: w, height: 4), [aqua, cyan, violet], vertical: false)
 
         text("OCEAN LIVE", x: margin, baseline: margin + 2, font: font(8, .bold), color: aqua, kern: 1.6)
-        text(r.title, x: margin, baseline: margin + 30, font: font(22, .bold), color: .white)
+        text(r.title, x: margin, baseline: margin + 30, font: UIFont(name: BrandFont.soraBold, size: 22) ?? font(22, .bold), color: .white)
         text(r.date, x: margin, baseline: margin + 50, font: font(10), color: dim)
         text(fit(r.carLine, font(10), content), x: margin, baseline: margin + 66, font: font(10), color: bandText)
 
@@ -240,7 +240,10 @@ enum BatteryReportPdf {
     // MARK: Drawing helpers
 
     private static func font(_ size: CGFloat, _ weight: UIFont.Weight = .regular) -> UIFont {
-        .systemFont(ofSize: size, weight: weight)
+        // Nunito Sans (bundled, see Shared/BrandFont.swift), with the system font if it ever fails to load.
+        let name = weight.rawValue >= UIFont.Weight.bold.rawValue ? BrandFont.nunitoBold
+            : weight.rawValue >= UIFont.Weight.medium.rawValue ? BrandFont.nunitoSemiBold : BrandFont.nunito
+        return UIFont(name: name, size: size) ?? .systemFont(ofSize: size, weight: weight)
     }
 
     private static func attributes(_ font: UIFont, _ color: UIColor, _ kern: CGFloat) -> [NSAttributedString.Key: Any] {

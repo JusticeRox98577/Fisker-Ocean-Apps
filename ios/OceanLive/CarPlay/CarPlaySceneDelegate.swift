@@ -53,8 +53,8 @@ final class CarPlayDashboard {
         // updates only swap content and never change a row's height. That is what made CarPlay jump.
         charge = CPListItem(text: "—", detailText: String(localized: "Connecting…"),
                             image: CarPlayDashboard.ring(soc: nil, charging: false, live: false))
-        power = CPListItem(text: "— kW", detailText: String(localized: "power"), image: CarPlayDashboard.symbol("bolt.circle.fill", Theme.aqua))
-        session = CPListItem(text: String(localized: "Parked"), detailText: String(localized: "No charge or drive in progress"), image: CarPlayDashboard.symbol("car.fill", Theme.aqua))
+        power = CPListItem(text: "— kW", detailText: String(localized: "power"), image: CarPlayDashboard.symbol("bolt.circle.fill", OceanPalette.aqua))
+        session = CPListItem(text: String(localized: "Parked"), detailText: String(localized: "No charge or drive in progress"), image: CarPlayDashboard.symbol("car.fill", OceanPalette.aqua))
 
         func tile(_ symbol: String, _ color: Color, value: @escaping (CarState, Settings, [HistoryEntry]) -> String,
                   caption: @escaping (CarState, Settings, [HistoryEntry]) -> String) -> Tile {
@@ -62,24 +62,24 @@ final class CarPlayDashboard {
         }
 
         tiles = [
-            tile("bolt.fill", Theme.violet,
+            tile("bolt.fill", OceanPalette.violet,
                  value: { s, _, _ in s.snapshot.packV.map { Format.n($0, 1) + " V" } ?? "—" },
                  caption: { _, _, _ in String(localized: "Pack voltage") }),
-            tile("arrow.left.arrow.right", Theme.cyan,
+            tile("arrow.left.arrow.right", OceanPalette.cyan,
                  value: { s, _, _ in s.snapshot.packA.map { Format.n($0, 1) + " A" } ?? "—" },
                  caption: { _, _, _ in String(localized: "Current") }),
-            tile("thermometer.medium", Theme.warn,
+            tile("thermometer.medium", OceanPalette.warn,
                  value: { s, settings, _ in Format.temp(s.snapshot.tempAvg, settings) ?? "—" },
                  caption: { s, settings, _ in
                      String(localized: "Battery temp") + (Format.temp(s.snapshot.tempMax, settings).map { " · " + String(localized: "max \($0)") } ?? "")
                  }),
-            tile("chart.bar.fill", Theme.aqua,
+            tile("chart.bar.fill", OceanPalette.aqua,
                  value: { s, _, _ in s.snapshot.cellSpread.map { "\(Int($0.rounded())) mV" } ?? "—" },
                  caption: { s, _, _ in String(localized: "Cell spread") + (s.snapshot.cellSpread.map { " · " + balanceLabel($0) } ?? "") }),
-            tile("minus.plus.batteryblock.fill", Theme.good,
+            tile("minus.plus.batteryblock.fill", OceanPalette.good,
                  value: { s, _, _ in s.snapshot.aux12v.map { Format.n($0, 2) + " V" } ?? "—" },
                  caption: { s, _, _ in String(localized: "12V battery") + (s.snapshot.aux12v.map { " · " + auxStatus($0) } ?? "") }),
-            tile("road.lanes", Theme.violet,
+            tile("road.lanes", OceanPalette.violet,
                  value: { s, settings, _ in Format.distance(s.snapshot.odometerKm, settings) ?? "—" },
                  caption: { _, settings, history in
                      String(localized: "Odometer") + (Format.efficiency(Format.whPerKm(history), settings).map { " · " + String(localized: "avg \($0)") } ?? "")
@@ -204,11 +204,11 @@ final class CarPlayDashboard {
         let size = CPListItem.maximumImageSize
         let colors: [UIColor]
         if charging {
-            colors = [Theme.good, Theme.aqua, Theme.good].map { UIColor($0) }
+            colors = [OceanPalette.good, OceanPalette.aqua, OceanPalette.good].map { UIColor($0) }
         } else if let soc, soc < 20 {
-            colors = [Theme.bad, Theme.warn, Theme.bad].map { UIColor($0) }
+            colors = [OceanPalette.bad, OceanPalette.warn, OceanPalette.bad].map { UIColor($0) }
         } else {
-            colors = [Theme.aqua, Theme.cyan, Theme.violet].map { UIColor($0) }
+            colors = [OceanPalette.aqua, OceanPalette.cyan, OceanPalette.violet].map { UIColor($0) }
         }
         return UIGraphicsImageRenderer(size: size).image { _ in
             let w = Swift.min(size.width, size.height)
@@ -221,7 +221,7 @@ final class CarPlayDashboard {
             let track = UIBezierPath(arcCenter: center, radius: radius, startAngle: start, endAngle: start + sweep, clockwise: true)
             track.lineWidth = line
             track.lineCapStyle = .round
-            UIColor(Theme.track).setStroke()
+            UIColor(OceanPalette.track).setStroke()
             track.stroke()
 
             guard let soc else { return }

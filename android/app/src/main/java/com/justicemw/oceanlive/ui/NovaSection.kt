@@ -174,7 +174,7 @@ fun NovaSection() {
             { m -> Control(m, "⏻", stringResource(R.string.nova_climate_off), sending, NovaCommands.CLIMATE_OFF, send) },
         ))
         Control(Modifier.fillMaxWidth().padding(top = 10.dp), "💡", stringResource(R.string.nova_flash_lights), sending, NovaCommands.LIGHTS, send, wide = true)
-        Text(stringResource(R.string.nova_acts_note), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+        Text(stringResource(R.string.nova_acts_note), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
     }
 
     SectionTitle(stringResource(R.string.nova_section_car))
@@ -237,8 +237,8 @@ private fun RecentCommands(s: NovaPhone.Status?) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(symbol(c.action), fontSize = 18.sp, modifier = Modifier.width(32.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(actionName(c.action)), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text(relative(c.sent), color = Dim, fontSize = 12.sp)
+                    Text(stringResource(actionName(c.action)), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(relative(c.sent), color = Dim, fontSize = 13.sp)
                 }
                 ResultPill(c)
             }
@@ -255,7 +255,7 @@ private fun Hero(s: NovaPhone.Status?) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.nova_your_ocean), color = Dim, fontSize = 13.sp)
-                Text(stringResource(headline(s)), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                Text(stringResource(headline(s)), color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(vertical = 4.dp))
                 when {
                     s == null -> Unit
@@ -269,7 +269,8 @@ private fun Hero(s: NovaPhone.Status?) {
             if (s == null) CircularProgressIndicator(Modifier.size(20.dp), color = Aqua, strokeWidth = 2.dp)
             else Pill(stringResource(if (online) R.string.nova_online else R.string.nova_offline), if (online) Good else Dim, pulse = online)
         }
-        Text("🚙", fontSize = 48.sp, modifier = Modifier.align(Alignment.End))
+        // The Driftwood mark instead of an emoji car (brand: simple drawn icons, no emoji).
+        DriftwoodMark(Modifier.align(Alignment.End).size(48.dp))
     }
 }
 
@@ -335,18 +336,18 @@ private fun Location(s: NovaPhone.Status?) {
     val context = LocalContext.current
     val title = stringResource(R.string.nova_your_ocean)
     Card {
-        Text(stringResource(R.string.nova_location), color = Dim, fontSize = 12.sp)
+        Text(stringResource(R.string.nova_location), color = Dim, fontSize = 13.sp)
         val lat = s?.lat
         val lon = s?.lon
         if (lat != null && lon != null) {
-            Text("%.5f, %.5f".format(lat, lon), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            Text("%.5f, %.5f".format(lat, lon), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 6.dp))
             GhostButton(stringResource(R.string.nova_open_maps), onClick = {
                 val uri = Uri.parse("geo:$lat,$lon?q=$lat,$lon(${Uri.encode(title)})")
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
             }, modifier = Modifier.padding(top = 10.dp))
         } else {
-            Text(stringResource(if (s?.isLight == true) R.string.nova_light_no_gps else R.string.nova_no_gps), color = Color.White, fontSize = 14.sp,
+            Text(stringResource(if (s?.isLight == true) R.string.nova_light_no_gps else R.string.nova_no_gps), color = Ink, fontSize = 14.sp,
                 modifier = Modifier.padding(top = 6.dp))
         }
     }
@@ -364,7 +365,7 @@ private fun Control(
         Row(base.heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(icon, fontSize = 20.sp)
             Spacer(Modifier.width(12.dp))
-            Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (sending == action) CircularProgressIndicator(Modifier.size(18.dp), color = Aqua, strokeWidth = 2.dp)
         }
     } else {
@@ -374,7 +375,7 @@ private fun Control(
                 if (sending == action) CircularProgressIndicator(Modifier.size(18.dp), color = Aqua, strokeWidth = 2.dp)
             }
             Box(Modifier.padding(top = 10.dp)) {
-                Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

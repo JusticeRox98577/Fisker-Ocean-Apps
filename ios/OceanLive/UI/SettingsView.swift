@@ -9,7 +9,7 @@ struct SettingsView: View {
     @State private var dcPrice = ""
 
     var body: some View {
-        Page {
+        Page(title: String(localized: "Settings"), band: true) {
             let s = car.settings
 
             if Accounts.required { AccountSection() }
@@ -23,8 +23,8 @@ struct SettingsView: View {
                         let selected = s.model == m
                         Button { car.updateSettings { $0.model = m } } label: {
                             Text(m.label + (m.usableKwh > 0 ? " · \(Format.n(m.usableKwh, 1)) kWh" : ""))
-                                .font(.system(size: 15, weight: selected ? .semibold : .regular))
-                                .foregroundStyle(selected ? Theme.aqua : .white)
+                                .font(.ds(size: 15, weight: selected ? .semibold : .regular))
+                                .foregroundStyle(selected ? Theme.aqua : Theme.text)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(12)
                                 .background(selected ? Theme.aqua.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 12))
@@ -88,14 +88,14 @@ struct SettingsView: View {
                 Note(V12Watch.settingNote)
                 Note(V12Watch.iPhoneNote)
                 if s.v12Watch {
-                    Text("Check every").font(.system(size: 15)).foregroundStyle(.white).padding(.top, 12)
+                    Text("Check every").font(.ds(size: 15)).foregroundStyle(Theme.text).padding(.top, 12)
                     HStack(spacing: 8) {
                         ForEach(V12Watch.intervals, id: \.self) { m in
                             let selected = s.v12WatchMinutes == m
                             Button { car.updateSettings { $0.v12WatchMinutes = m } } label: {
                                 Text(verbatim: "\(m) min")
-                                    .font(.system(size: 14, weight: selected ? .semibold : .regular))
-                                    .foregroundStyle(selected ? Theme.aqua : .white)
+                                    .font(.ds(size: 14, weight: selected ? .semibold : .regular))
+                                    .foregroundStyle(selected ? Theme.aqua : Theme.text)
                                     .frame(maxWidth: .infinity, minHeight: 36)
                                     .background(selected ? Theme.aqua.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 12))
                                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Theme.aqua.opacity(0.6) : Theme.edge, lineWidth: 1))
@@ -138,7 +138,7 @@ struct SettingsView: View {
                 Field(label: "ABRP generic token", text: binding(\.abrpToken), secret: true)
                 Field(label: "Telemetry API key", text: binding(\.abrpKey), secret: true)
                 if s.abrpToken.isEmpty != s.abrpKey.isEmpty {
-                    Text("Both the token and the API key are needed to send to ABRP.").font(.system(size: 12)).foregroundStyle(Theme.warn)
+                    Text("Both the token and the API key are needed to send to ABRP.").font(.ds(size: 12)).foregroundStyle(Theme.warn)
                 }
                 SliderRow(label: "Send every", value: s.abrpEverySec, range: 5...60, suffix: " sec") { v in car.updateSettings { $0.abrpEverySec = v } }
                 ToggleRow(label: "Include phone location", value: s.abrpLocation) { v in car.updateSettings { $0.abrpLocation = v } }
@@ -158,7 +158,7 @@ struct SettingsView: View {
             }
 
             let footer = Text("Ocean Live 3.3 · unofficial community app. It only reads from the car, except when you clear fault codes or restart a module from the Faults tab.")
-                .font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 18)
+                .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 18)
             if BusinessLog.buildAllows {
                 // Holding the version text for two seconds turns the business use log on or off, for when the
                 // owner is signed in with another address. App Store builds get the plain text, with no gesture.
@@ -192,7 +192,7 @@ private struct Note: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6)
+        Text(text).font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -204,7 +204,7 @@ private struct ToggleRow: View {
 
     var body: some View {
         Toggle(isOn: Binding(get: { value }, set: { onChange($0) })) {
-            Text(label).font(.system(size: 15)).foregroundStyle(.white)
+            Text(label).font(.ds(size: 15)).foregroundStyle(Theme.text)
         }
         .tint(Theme.aqua)
         .padding(.vertical, 6)
@@ -221,7 +221,7 @@ private struct SliderRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(label).font(.system(size: 15)).foregroundStyle(.white)
+                Text(label).font(.ds(size: 15)).foregroundStyle(Theme.text)
                 Spacer()
                 RollingText(text: "\(value)\(suffix)", color: Theme.aqua, size: 15)
             }
@@ -259,7 +259,7 @@ private struct Field: View {
             .onSubmit { focused = false }
             if needsDone && focused {
                 Button(String(localized: "Done")) { focused = false }
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.ds(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.aqua)
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel(Text("Done"))
@@ -267,7 +267,7 @@ private struct Field: View {
         }
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.text)
         .padding(12)
         .background(Theme.bg, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.edge, lineWidth: 1))

@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -66,7 +67,7 @@ import java.util.Date
 
 private data class Pending(val action: CarAction, val ecus: List<Ecu>)
 
-private val DangerBrush = Brush.linearGradient(listOf(Bad, Violet))
+private val DangerBrush: Brush get() = SolidColor(Bad)
 
 private fun dateTime(t: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t))
 
@@ -99,10 +100,10 @@ fun FaultsScreen(
         Spacer(Modifier.height(14.dp))
         when {
             scan.running -> {
-                Text(stringResource(R.string.faults_checking, scan.current ?: "…"), color = Color.White)
+                Text(stringResource(R.string.faults_checking, scan.current ?: "…"), color = Ink)
                 Spacer(Modifier.height(8.dp))
                 MeterBar(scan.progress.toFloat() / scan.total)
-                Text(stringResource(R.string.faults_progress, scan.progress, scan.total), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                Text(stringResource(R.string.faults_progress, scan.progress, scan.total), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             }
             !state.connected -> Text(stringResource(R.string.blocked_not_connected), color = Warn)
             else -> GradientButton(stringResource(if (scan.finishedAt == null) R.string.faults_scan_all else R.string.faults_scan_again), onScan, enabled = !action.running && !versions.running)
@@ -126,7 +127,7 @@ fun FaultsScreen(
         Spacer(Modifier.height(12.dp))
         GhostButton(stringResource(if (importedCount > 0) R.string.faults_import_more else R.string.faults_import), onImport)
         if (importedCount > 0) {
-            Text(pluralStringResource(R.plurals.faults_imported_loaded, importedCount, importedCount), color = Good, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Text(pluralStringResource(R.plurals.faults_imported_loaded, importedCount, importedCount), color = Good, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             TextButton(onClick = onClearImported) { Text(stringResource(R.string.faults_remove_imported), color = Bad, fontSize = 13.sp) }
         }
     }
@@ -165,7 +166,7 @@ private fun Results(
         Tile(stringResource(R.string.faults_stored), (codes.size - active).toString(), Modifier.weight(1f), accent = Warn)
         Tile(stringResource(R.string.faults_modules), "$answered", Modifier.weight(1f), accent = Cyan, caption = stringResource(R.string.faults_answered))
     }
-    scan.finishedAt?.let { Text(stringResource(R.string.faults_scanned_at, dateTime(it)), color = Dim, fontSize = 12.sp) }
+    scan.finishedAt?.let { Text(stringResource(R.string.faults_scanned_at, dateTime(it)), color = Dim, fontSize = 13.sp) }
     val diff = scan.diff
     if (!scan.running) diff.previousTime?.let { prev ->
         val changes = listOfNotNull(
@@ -175,12 +176,12 @@ private fun Results(
         Text(
             if (changes.isEmpty()) stringResource(R.string.faults_no_changes, dateTime(prev))
             else stringResource(R.string.faults_changes, dateTime(prev), changes.joinToString(", ")),
-            color = if (diff.newKeys.isNotEmpty()) Violet else Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp),
+            color = if (diff.newKeys.isNotEmpty()) Violet else Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp),
         )
     }
     val incomplete = scan.modules.filterValues { it == "incomplete" }.keys
     if (incomplete.isNotEmpty()) {
-        Text(stringResource(R.string.faults_incomplete, incomplete.joinToString()), color = Warn, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(stringResource(R.string.faults_incomplete, incomplete.joinToString()), color = Warn, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
     }
 
     if (codes.isEmpty() && scan.finishedAt != null) {
@@ -196,7 +197,7 @@ private fun Results(
             { onConfirm(Pending(CarAction.Clear, groups.map { it.key })) },
             enabled = blockedReason == null, brush = DangerBrush,
         )
-        blockedReason?.let { Text(it, color = Warn, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
+        blockedReason?.let { Text(it, color = Warn, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
     }
     if (scan.finishedAt != null && !scan.running) {
         TextButton(
@@ -216,7 +217,7 @@ private fun Results(
         Column(Modifier.fillMaxWidth()) {
             if (sorted) {
                 val now = codes.filter { it.state == DtcState.Active }.sortedBy { moduleOrder(it.ecu) }
-                Text(stringResource(R.string.dtc_active).uppercase() + " · ${now.size}", color = Bad, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
+                Text(stringResource(R.string.dtc_active).uppercase() + " · ${now.size}", color = Bad, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
                     modifier = Modifier.padding(top = 18.dp, bottom = 6.dp, start = 4.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     now.forEach { CodeRow(it, module = it.ecu.displayName(), isNew = FaultHistory.key(it) in scan.diff.newKeys) }
@@ -238,13 +239,13 @@ private fun Results(
                 val info = c.toDtc().info
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(info.title, color = Color.White, fontSize = 14.sp)
+                        Text(info.title, color = Ink, fontSize = 14.sp)
                         Row {
-                            Text(c.code, color = Aqua, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text("  ·  " + c.ecu.displayName(), color = Dim, fontSize = 11.sp)
+                            Text(c.code, color = Aqua, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("  ·  " + c.ecu.displayName(), color = Dim, fontSize = 13.sp)
                         }
                     }
-                    Text(stringResource(R.string.faults_cleared), color = Good, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.faults_cleared), color = Good, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -265,13 +266,13 @@ private fun Results(
                 reachable.forEach { ecu ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(ecu.displayName(), color = Color.White)
-                            Text(ecu.code + if (ecu.hardRestart) " · " + stringResource(R.string.faults_full_restart) else "", color = Dim, fontSize = 11.sp)
+                            Text(ecu.displayName(), color = Ink)
+                            Text(ecu.code + if (ecu.hardRestart) " · " + stringResource(R.string.faults_full_restart) else "", color = Dim, fontSize = 13.sp)
                         }
                         SmallAction(stringResource(R.string.restart), Cyan, blockedReason == null) { onConfirm(Pending(CarAction.Restart, listOf(ecu))) }
                     }
                 }
-                blockedReason?.let { Text(it, color = Warn, fontSize = 12.sp) }
+                blockedReason?.let { Text(it, color = Warn, fontSize = 13.sp) }
             }
         }
     }
@@ -285,7 +286,7 @@ private fun Results(
 @Composable
 private fun ModuleGroup(ecu: Ecu, list: List<Dtc>, scan: FaultScan, blockedReason: String?, onConfirm: (Pending) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("${ecu.displayName().uppercase()} · ${list.size}", color = Dim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+        Text("${ecu.displayName().uppercase()} · ${list.size}", color = Dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             letterSpacing = 1.2.sp, modifier = Modifier.weight(1f).padding(start = 4.dp))
         SmallAction(stringResource(R.string.clear), Bad, blockedReason == null) { onConfirm(Pending(CarAction.Clear, listOf(ecu))) }
         if (ecu.offersRestart) {
@@ -306,10 +307,10 @@ private fun VersionsSection(state: CarState, scan: FaultScan, action: ActionRun,
         Spacer(Modifier.height(14.dp))
         when {
             run.running -> {
-                Text(stringResource(R.string.versions_reading, run.current ?: "…"), color = Color.White)
+                Text(stringResource(R.string.versions_reading, run.current ?: "…"), color = Ink)
                 Spacer(Modifier.height(8.dp))
                 MeterBar(if (run.total == 0) 0f else run.progress.toFloat() / run.total)
-                Text(stringResource(R.string.progress_of, run.progress, run.total), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                Text(stringResource(R.string.progress_of, run.progress, run.total), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             }
             !state.connected -> if (run.versions.isEmpty()) Text(stringResource(R.string.blocked_not_connected), color = Warn)
             scan.running || action.running -> Text(stringResource(R.string.blocked_scan_running), color = Warn, fontSize = 13.sp)
@@ -322,14 +323,14 @@ private fun VersionsSection(state: CarState, scan: FaultScan, action: ActionRun,
         run.versions.forEach { v ->
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(v.ecu.displayName(), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text(v.softwareVersion ?: "—", color = Aqua, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(v.ecu.displayName(), color = Ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text(v.softwareVersion ?: "—", color = Aqua, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
                 val details = listOfNotNull(
                     v.partNumber?.let { stringResource(R.string.versions_part, it) },
                     v.softwareNumber?.let { stringResource(R.string.versions_software_no, it) },
                 )
-                if (details.isNotEmpty()) Text(details.joinToString("  ·  "), color = Dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                if (details.isNotEmpty()) Text(details.joinToString("  ·  "), color = Dim, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
             }
         }
     }
@@ -362,10 +363,10 @@ private fun PastScanRow(s: SavedScan) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(dateTime(s.time), color = Color.White, fontSize = 14.sp)
+                Text(dateTime(s.time), color = Ink, fontSize = 14.sp)
                 Row {
-                    Text(pluralStringResource(R.plurals.faults_n_active, s.active, s.active), color = if (s.active > 0) Bad else Good, fontSize = 12.sp)
-                    Text("  ·  " + pluralStringResource(R.plurals.faults_n_stored, s.stored, s.stored), color = if (s.stored > 0) Warn else Dim, fontSize = 12.sp)
+                    Text(pluralStringResource(R.plurals.faults_n_active, s.active, s.active), color = if (s.active > 0) Bad else Good, fontSize = 13.sp)
+                    Text("  ·  " + pluralStringResource(R.plurals.faults_n_stored, s.stored, s.stored), color = if (s.stored > 0) Warn else Dim, fontSize = 13.sp)
                 }
             }
             Text(stringResource(if (open) R.string.hide else R.string.show), color = Aqua, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -376,7 +377,7 @@ private fun PastScanRow(s: SavedScan) {
                     Text(stringResource(R.string.faults_none_in_scan), color = Good, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
                 }
                 s.codes.map { it.toDtc() }.groupBy { it.ecu }.entries.sortedBy { moduleOrder(it.key) }.forEach { (ecu, list) ->
-                    Text("${ecu.displayName().uppercase()} · ${list.size}", color = Dim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                    Text("${ecu.displayName().uppercase()} · ${list.size}", color = Dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp, start = 4.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         list.sortedBy { it.state.ordinal }.forEach { CodeRow(it, inCard = true) }
@@ -419,16 +420,16 @@ private fun ActionCard(run: ActionRun, onDismiss: () -> Unit) {
             SectionTitle(stringResource(if (run.action == CarAction.Restart) R.string.restart else R.string.action_clearing))
             Card(Modifier.animateContentSize(), glow = if (run.running) Cyan else null) {
                 if (run.running) {
-                    Text(stringResource(run.action?.label ?: R.string.action_working) + ": " + (run.current ?: "…"), color = Color.White)
+                    Text(stringResource(run.action?.label ?: R.string.action_working) + ": " + (run.current ?: "…"), color = Ink)
                     Spacer(Modifier.height(8.dp))
                     MeterBar(if (run.total == 0) 0f else run.done.toFloat() / run.total)
-                    Text(stringResource(R.string.action_keep_parked), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text(stringResource(R.string.action_keep_parked), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                 }
                 run.outcomes.forEach { OutcomeRow(it) }
                 if (!run.running) {
                     if (run.outcomes.size < run.total) {
-                        Text(pluralStringResource(R.plurals.action_stopped_early, run.total, run.outcomes.size, run.total), color = Warn, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                        run.stoppedBy?.let { Text(stringResource(it.text), color = Warn, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)) }
+                        Text(pluralStringResource(R.plurals.action_stopped_early, run.total, run.outcomes.size, run.total), color = Warn, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                        run.stoppedBy?.let { Text(stringResource(it.text), color = Warn, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp)) }
                     }
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.done), color = Aqua) }
                 }
@@ -452,8 +453,8 @@ private fun OutcomeRow(o: ActionOutcome) {
         UdsResult.Unclear -> stringResource(R.string.outcome_unclear) to Warn
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(o.ecu.displayName(), color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
-        Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(o.ecu.displayName(), color = Ink, modifier = Modifier.weight(1f), fontSize = 14.sp)
+        Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -469,7 +470,7 @@ private fun SmallAction(text: String, color: Color, enabled: Boolean, onClick: (
         Modifier.clip(RoundedCornerShape(50)).border(1.dp, c.copy(alpha = 0.5f), RoundedCornerShape(50))
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp, vertical = 5.dp),
-    ) { Text(text, color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+    ) { Text(text, color = c, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
 }
 
 
@@ -491,27 +492,32 @@ private fun CodeRow(d: Dtc, module: String? = null, isNew: Boolean = false, inCa
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(info.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(info.title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(d.code, color = Aqua, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("  ·  " + (module ?: stringResource(info.sourceLabel)), color = Dim, fontSize = 11.sp)
+                    Text(d.code, color = Aqua, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("  ·  " + (module ?: stringResource(info.sourceLabel)), color = Dim, fontSize = 13.sp)
                     info.severity?.takeIf { it != DtcSeverity.Info }?.let {
-                        Text("  ·  " + stringResource(it.label), color = if (it == DtcSeverity.Critical) Bad else Warn, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("  ·  " + stringResource(it.label), color = if (it == DtcSeverity.Critical) Bad else Warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                info.note?.let { Text(it, color = Warn, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp)) }
-                if (info.hasDetails && !open) Text(stringResource(R.string.code_tap_details), color = Cyan, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                info.note?.let { Text(it, color = Warn, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp)) }
+                if (info.hasDetails && !open) Text(stringResource(R.string.code_tap_details), color = Cyan, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
             }
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
-                Box(Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.15f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text(stringResource(d.state.label), color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                // Solid card ground with a coloured edge: coloured text on a tint of itself fell below 4.5:1.
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(CardBg)
+                        .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(stringResource(d.state.label), color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
                 if (isNew) {
                     Spacer(Modifier.height(4.dp))
                     Box(Modifier.clip(RoundedCornerShape(50)).background(Violet.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                        Text(stringResource(R.string.code_new), color = Violet, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.code_new), color = Violet, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -521,22 +527,22 @@ private fun CodeRow(d: Dtc, module: String? = null, isNew: Boolean = false, inCa
                 info.impact?.let { DetailBlock(stringResource(R.string.code_affects), listOf(it), numbered = false) }
                 if (info.causes.isNotEmpty()) DetailBlock(stringResource(R.string.code_causes), info.causes, numbered = false)
                 if (info.steps.isNotEmpty()) DetailBlock(stringResource(R.string.code_fixed), info.steps, numbered = info.steps.size > 1)
-                Text(stringResource(R.string.code_technician), color = Dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                Text(stringResource(R.string.code_technician), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
 }
 
 /** Background for rows that sit inside a card. */
-private val InsetBg = Color(0xFF13233A)
+private val InsetBg: Color get() = Track
 
 @Composable
 private fun DetailBlock(heading: String, items: List<String>, numbered: Boolean) {
-    Text(heading, color = Aqua, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 3.dp))
+    Text(heading, color = Aqua, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 3.dp))
     items.forEachIndexed { i, t ->
         Row(Modifier.padding(bottom = 3.dp)) {
-            Text(if (numbered) "${i + 1}." else "•", color = Dim, fontSize = 12.sp, modifier = Modifier.width(18.dp))
-            Text(t, color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp)
+            Text(if (numbered) "${i + 1}." else "•", color = Dim, fontSize = 13.sp, modifier = Modifier.width(18.dp))
+            Text(t, color = Ink.copy(alpha = 0.88f), fontSize = 13.sp)
         }
     }
     Spacer(Modifier.height(6.dp))

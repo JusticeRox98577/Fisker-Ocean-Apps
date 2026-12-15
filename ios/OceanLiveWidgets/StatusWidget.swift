@@ -61,11 +61,11 @@ struct StatusWidgetView: View {
                 GlanceRing(soc: data.soc, charging: data.charging, lineWidth: 9) {
                     VStack(spacing: 0) {
                         Text(OceanShared.percent(data.soc))
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
+                            .font(.ds(size: 24, weight: .bold, design: .rounded))
+                            .foregroundStyle(OceanPalette.text)
                             .minimumScaleFactor(0.6)
                         Text(data.rangeText ?? String(localized: "range unknown"))
-                            .font(.system(size: 10))
+                            .font(.ds(size: 10))
                             .foregroundStyle(OceanPalette.dim)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
@@ -75,10 +75,11 @@ struct StatusWidgetView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 HStack(spacing: 4) {
                     statusDot(data)
-                    Text(data.status).font(.system(size: 11, weight: .semibold)).foregroundStyle(statusColor(data))
-                        .lineLimit(1)
+                    Text(data.status).font(.ds(size: 11, weight: .semibold)).foregroundStyle(statusColor(data))
+                        .lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 2)
-                    Text(OceanShared.volts(data.aux12v)).font(.system(size: 11)).foregroundStyle(OceanPalette.dim)
+                    Text(OceanShared.volts(data.aux12v)).font(.ds(size: 11)).foregroundStyle(OceanPalette.dim)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 updated(data)
             } else {
@@ -92,15 +93,15 @@ struct StatusWidgetView: View {
             if let data {
                 GlanceRing(soc: data.soc, charging: data.charging, lineWidth: 11) {
                     Text(OceanShared.percent(data.soc))
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .font(.ds(size: 26, weight: .bold, design: .rounded))
+                        .foregroundStyle(OceanPalette.text)
                         .minimumScaleFactor(0.6)
                 }
                 .frame(width: 118, height: 118)
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
                         statusDot(data)
-                        Text(data.status).font(.system(size: 13, weight: .semibold)).foregroundStyle(statusColor(data))
+                        Text(data.status).font(.ds(size: 13, weight: .semibold)).foregroundStyle(statusColor(data))
                     }
                     row(String(localized: "Range"), data.rangeText ?? "—", OceanPalette.cyan)
                     row(String(localized: "12V battery"), OceanShared.volts(data.aux12v), OceanPalette.good)
@@ -119,7 +120,7 @@ struct StatusWidgetView: View {
             GlanceRing(soc: nil, charging: false, lineWidth: 8)
                 .frame(width: 56, height: 56)
             Text("Open Ocean Live and connect to see your car here.")
-                .font(.system(size: 12))
+                .font(.ds(size: 12))
                 .foregroundStyle(OceanPalette.dim)
                 .multilineTextAlignment(.center)
         }
@@ -129,18 +130,19 @@ struct StatusWidgetView: View {
     private func row(_ label: String, _ value: String, _ accent: Color) -> some View {
         HStack(spacing: 6) {
             Circle().fill(accent).frame(width: 6, height: 6)
-            Text(label).font(.system(size: 12)).foregroundStyle(OceanPalette.dim)
+            Text(label).font(.ds(size: 12)).foregroundStyle(OceanPalette.dim)
             Spacer(minLength: 4)
-            Text(value).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+            Text(value).font(.ds(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(OceanPalette.text)
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 
     private func updated(_ data: WidgetData) -> some View {
         Text("Updated \(data.updatedAt.formatted(date: .omitted, time: .shortened))")
-            .font(.system(size: 10))
+            .font(.ds(size: 10))
             .foregroundStyle(OceanPalette.dim)
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window theme: the Driftwood day ground (Shell), so a cold start in light mode doesn't flash a dark
+         window before Compose draws. values-night/themes.xml has the night ground. -->
+    <style name="Theme.OceanLive" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/driftwood_window</item>
+        <item name="android:colorBackground">@color/driftwood_window</item>
+    </style>
+    <color name="driftwood_window">#FBF4E6</color>
+</resources>
