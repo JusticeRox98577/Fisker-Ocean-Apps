@@ -1,7 +1,7 @@
 // oceanlive.org: the static site plus tiny proxies for the mailing list and the public roadmap, the
 // community notes pages and the APK downloads.
 //
-// wrangler.jsonc runs this script first only for /api/*, /community* and /downloads/*; every other path is served straight from
+// wrangler.jsonc runs this script first only for /api/*, /community*, /downloads/* and the old Nova page paths; every other path is served straight from
 // public/ by the assets binding. The mailing list itself lives in the mail Worker (ocean-live-mail,
 // bound as MAIL): this script only forwards its three public endpoints to it, so the pages can call
 // them same-origin and the site's CSP (connect-src 'self') stays as it is.
@@ -21,15 +21,20 @@
 //                                -> the APK downloads, from R2 (bucket ocean-live-downloads, bound as DOWNLOADS);
 //                                   the same under /downloads/preview/ (unlisted); anything else there is a 404
 //   GET  /downloads/nova/OceanLive-Nova.apk, /downloads/nova/latest.json
-//                                -> the Nova launcher for AI boxes and Pulse units, the same way (channel nova)
-//   POST /api/nova/report        -> the Nova report form (src/report.js): stored privately in R2 under
-//                                   private/ (never served), emailed to the secret REPORT_TO
-//   scheduled (daily cron)       -> deletes Nova reports after a year and ended rate-limit counters
+//                                -> the Driftwood launcher for AI boxes and Pulse units, the same way (channel
+//                                   nova; the channel, path and file name keep their old names on purpose)
+//   POST /api/nova/report        -> the Driftwood report form (src/report.js): stored privately in R2 under
+//                                   private/ (never served), emailed to the secret REPORT_TO. The path keeps
+//                                   its old name on purpose: the form and any app that posts to it use it.
+//   GET  /nova-launcher, /nova-guide, /nova/report (and /nova, .html and trailing-slash forms)
+//                                -> 301 to the renamed pages /driftwood, /driftwood-guide, /driftwood/report
+//                                   (Nova is now Driftwood; brand/driftwood.md). The query string is kept.
+//   scheduled (daily cron)       -> deletes Driftwood reports after a year and ended rate-limit counters
 //
 // Plain JS, no dependencies. Tested by tools/worker.test.mjs and tools/report.test.mjs (node --test).
 
 import { REPORT_PATH, PRIVATE_PREFIX, handleReport, cleanReports } from "./report.js";
-// The Nova report form's rate limits (a Durable Object, binding REPORT_LIMITS in wrangler.jsonc).
+// The Driftwood report form's rate limits (a Durable Object, binding REPORT_LIMITS in wrangler.jsonc).
 export { ReportLimits } from "./report-limits.js";
 
 const PUBLIC = new Set(["/api/list/subscribe", "/api/list/confirm", "/api/list/unsubscribe"]);
@@ -413,9 +418,58 @@ async function downloadApk(request, bucket, channel, key, size, name, head) {
   }
 }
 
+// Nova is now Driftwood: the renamed pages' old paths, each with the new one it moved to. Old links, bookmarks
+// and the QR codes printed before the rename keep working. wrangler.jsonc sends these paths to this script.
+export const RENAMED = new Map([
+  ["/nova", "/driftwood"],
+  ["/nova-launcher", "/driftwood"],
+  ["/nova-guide", "/driftwood-guide"],
+  ["/nova/report", "/driftwood/report"],
+]);
+
+// The page an old path moved to (with .html, index.html or a trailing slash too), or null.
+export function renamedPage(pathname) {
+  const p = pathname.replace(/(?:\/index)?\.html$/, "").replace(/\/+$/, "") || "/";
+  return RENAMED.get(p) || null;
+}
+
+function redirectRenamed(url, to) {
+  // Browsers keep the #fragment across a redirect by themselves.
+  const target = new URL(to + url.search, url.origin);
+  return new Response(null, { status: 301, headers: { Location: target.toString(), "Cache-Control": "public, max-age=86400" } });
+}
+
+// Private preview (only the preview Worker in wrangler.preview.jsonc sets the PREVIEW_KEY secret; the live
+// site never has it, so this does nothing there). Opening any page with ?key=<PREVIEW_KEY> once sets a
+// cookie holding the key's SHA-256; without that cookie every request gets a plain "private preview" page.
+async function sha256Hex(text) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+export async function previewGate(request, env) {
+  const key = env.PREVIEW_KEY;
+  if (!key) return null;
+  const url = new URL(request.url);
+  const want = await sha256Hex(key);
+  const cookies = (request.headers.get("Cookie") || "").split(/;\s*/);
+  const noindex = { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store" };
+  if (cookies.includes(`dw_preview=${want}`)) return null;
+  const given = url.searchParams.get("key");
+  if (given && (await sha256Hex(given)) === want) {
+    url.searchParams.delete("key");
+    return new Response(null, { status: 302, headers: { ...noindex, Location: url.toString(),
+      "Set-Cookie": `dw_preview=${want}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax` } });
+  }
+  return new Response("Private preview.", { status: 401, headers: { ...noindex, "Content-Type": "text/plain; charset=utf-8" } });
+}
+
 export default {
   async fetch(request, env) {
+    const locked = await previewGate(request, env);
+    if (locked) return locked;
     const url = new URL(request.url);
+    const moved = renamedPage(url.pathname);
+    if (moved && (request.method === "GET" || request.method === "HEAD")) return redirectRenamed(url, moved);
     if (url.pathname.startsWith("/downloads/")) return download(request, env, url);
     if (url.pathname === "/community" || url.pathname.startsWith("/community/") || url.pathname === "/community.html") return community(request, env, url);
     if (url.pathname === ROADMAP) return roadmap(request, env);
@@ -425,7 +479,7 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  // Daily (wrangler.jsonc "triggers"): Nova reports are kept for a year; ended rate-limit counters go.
+  // Daily (wrangler.jsonc "triggers"): Driftwood reports are kept for a year; ended rate-limit counters go.
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(cleanReports(env).then((r) => console.log(`nova reports clean-up: ${r.deleted} object(s) deleted`)));
   },

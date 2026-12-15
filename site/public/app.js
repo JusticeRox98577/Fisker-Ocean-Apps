@@ -1,5 +1,5 @@
 // Ocean Live website: page behaviour shared by every page. No trackers, no cookies, no storage.
-// The 3D drawing lives in /js/blueprint.js (home page only) and is independent of this file.
+// The old 3D drawing (/js/blueprint.js) is no longer on any page; nothing here depends on it.
 (function () {
   "use strict";
   var doc = document.documentElement;

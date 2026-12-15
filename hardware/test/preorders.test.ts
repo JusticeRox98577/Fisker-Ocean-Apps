@@ -79,7 +79,7 @@ beforeEach(async () => {
 });
 
 describe("pre-orders", () => {
-  it("lists the Light and SuperNova with volume prices and $100 deposits, and the Drive Assist interest list", async () => {
+  it("lists the Driftwood Buoy and Driftwood Harbor with volume prices and $100 deposits, and the Drive Assist interest list", async () => {
     const r = await call("/api/preorder/info");
     expect(r.body.open).toBe(true);
     expect(r.body.products.map((p: any) => [p.id, p.price, p.deposit, p.goal, p.needsLight, p.interest])).toEqual([
@@ -116,10 +116,10 @@ describe("pre-orders", () => {
   });
 
   it("refuses new Flare and Quasar reservations: they're retired", async () => {
-    for (const [product, name] of [["flare", "Nova Flare"], ["quasar", "Nova Quasar"]]) {
+    for (const [product, name] of [["flare", "Driftwood Flare"], ["quasar", "Driftwood Quasar"]]) {
       const r = await call("/api/preorder", { product, email: "sam@example.com", name: "Sam", ...signed });
       expect(r.status).toBe(400);
-      expect(r.body.error).toBe(`The ${name} isn't offered any more: the SuperNova does everything it did.`);
+      expect(r.body.error).toBe(`The ${name} isn't offered any more: the Driftwood Harbor does everything it did.`);
     }
     expect(sent).toHaveLength(0);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM preorders").first<{ n: number }>())!.n).toBe(0);
@@ -127,26 +127,26 @@ describe("pre-orders", () => {
     await existing("sam@example.com", "flare", "confirmed", "light", 47000);
     expect((await call("/api/preorder", { product: "flare", email: "sam@example.com", ...signed })).status).toBe(400);
     await call("/api/preorder/lookup", { email: "sam@example.com" });
-    expect(sent[0].text).toContain("Nova Flare:");
-    expect(sent[0].text).toContain("Nova Light:");
+    expect(sent[0].text).toContain("Driftwood Flare:");
+    expect(sent[0].text).toContain("Driftwood Buoy:");
   });
 
-  it("keeps an existing Flare and its bundle Light: confirm, show, cancel, at the bundle price", async () => {
+  it("keeps an existing Flare and its bundle Buoy: confirm, show, cancel, at the bundle price", async () => {
     const token = await existing("sam@example.com", "flare", "unconfirmed", "light", 47000);
     const view = (await call("/api/reservation/confirm", { token })).body;
-    expect(view).toMatchObject({ product: "flare", productName: "Nova Flare", status: "confirmed", position: 1, reserved: 1, price: 47000, bundle: "light" });
+    expect(view).toMatchObject({ product: "flare", productName: "Driftwood Flare", status: "confirmed", position: 1, reserved: 1, price: 47000, bundle: "light" });
     expect(view.build.length).toBeGreaterThan(0);
     const light = await env.DB.prepare("SELECT status, price_cents, bundle FROM preorders WHERE email = 'sam@example.com' AND product = 'light'").first<any>();
     expect(light).toMatchObject({ status: "confirmed", price_cents: 12900, bundle: "flare" });
     // the Light that came with it still counts, and keeps its $50 off as the Light's batch price moves
     expect((await call("/api/preorder/info")).body.products.find((p: any) => p.id === "light").reserved).toBe(1);
-    await fill("light", 24, 100); // 25 Lights in the batch: $169, so the bundle Light is $119
+    await fill("light", 24, 100); // 25 Buoys in the batch: $169, so the bundle Buoy is $119
     sent = [];
     await call("/api/preorder/lookup", { email: "sam@example.com" });
-    const lightToken = tokenIn(sent[0].text.split("Nova Light:")[1]);
+    const lightToken = tokenIn(sent[0].text.split("Driftwood Buoy:")[1]);
     expect((await call("/api/reservation", { token: lightToken })).body).toMatchObject({ product: "light", price: 11900, reservedAt: 12900, bundleOff: 5000, bundle: "flare" });
     // cancelling the Flare cancels its Light
-    const flareToken = tokenIn(sent[0].text.split("Nova Flare:")[1]);
+    const flareToken = tokenIn(sent[0].text.split("Driftwood Flare:")[1]);
     expect((await call("/api/reservation/cancel", { token: flareToken })).body.status).toBe("cancelled");
     expect((await env.DB.prepare("SELECT status FROM preorders WHERE email = 'sam@example.com' AND product = 'light'").first<any>()).status).toBe("cancelled");
     // and it can be confirmed again, with its Light
@@ -158,7 +158,7 @@ describe("pre-orders", () => {
     await existing("ann@example.com", "quasar", "confirmed", "has-light");
     const cookie = await signIn();
     const list = (await call("/api/admin/preorders", undefined, cookie, ADMIN)).body;
-    expect(list.products.find((p: any) => p.id === "quasar")).toMatchObject({ name: "Nova Quasar", retired: true, reserved: 1, price: 50000 });
+    expect(list.products.find((p: any) => p.id === "quasar")).toMatchObject({ name: "Driftwood Quasar", retired: true, reserved: 1, price: 50000 });
     expect(list.products.find((p: any) => p.id === "supernova")).toMatchObject({ retired: false, price: 79900, deposit: 10000, goal: 10 });
     expect(list.preorders).toHaveLength(1);
     const build = (await call("/api/preorder/build")).body.products.map((b: any) => b.id);
@@ -166,7 +166,7 @@ describe("pre-orders", () => {
     expect((await call("/api/admin/preorders/step", { product: "quasar", batch: 1, step: "lte", done: true }, cookie, ADMIN)).body.ok).toBe(true);
   });
 
-  it("sells the SuperNova at one flat $799, and says so in the email", async () => {
+  it("sells the Driftwood Harbor at one flat $799, and says so in the email", async () => {
     const token = await reserve("sam@example.com");
     expect(sent[0].text).toContain("Your price is $799, one price with everything included");
     expect(sent[0].text).not.toContain("cheaper");
@@ -177,7 +177,7 @@ describe("pre-orders", () => {
     expect((await call("/api/reservation", { token })).body).toMatchObject({ price: 79900, reservedAt: 79900 });
   });
 
-  it("keeps a SuperNova reserved at $599 at $599 through the deposit, the balance and the admin list", async () => {
+  it("keeps a Driftwood Harbor reserved at $599 at $599 through the deposit, the balance and the admin list", async () => {
     // reserved before the price became $799: written straight to the database
     const old = await existing("early@example.com", "supernova", "confirmed", "", 59900);
     await fill("supernova", 9);
@@ -218,7 +218,7 @@ describe("pre-orders", () => {
     const first = await reserve("sam@example.com");
     await call("/api/reservation/confirm", { token: first });
     const second = await reserve("sam@example.com");
-    expect(sent[0].subject).toBe("Your SuperNova reservation");
+    expect(sent[0].subject).toBe("Your Driftwood Harbor reservation");
     expect((await call("/api/reservation", { token: first })).status).toBe(404);
     expect((await call("/api/reservation", { token: second })).body.status).toBe("confirmed");
   });
@@ -247,7 +247,7 @@ describe("pre-orders", () => {
     expect((await call("/api/preorder/lookup", { email: "nobody@example.com" })).body).toEqual({ ok: true });
     expect(sent).toHaveLength(0);
     expect((await call("/api/preorder/lookup", { email: "SAM@example.com" })).body).toEqual({ ok: true });
-    expect(sent[0].subject).toBe("Your Nova order status");
+    expect(sent[0].subject).toBe("Your Driftwood order status");
     const fresh = tokenIn(sent[0].text);
     expect((await call("/api/reservation", { token: fresh })).body.status).toBe("confirmed");
     expect((await call("/api/reservation", { token })).status).toBe(404);

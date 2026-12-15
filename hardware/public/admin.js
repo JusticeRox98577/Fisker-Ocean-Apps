@@ -1,4 +1,4 @@
-// Nova beta admin. Sign-in is a one-time link emailed to the admin address; the session is an
+// Driftwood beta admin. Sign-in is a one-time link emailed to the admin address; the session is an
 // HttpOnly cookie, so this script never sees it. Feature and product names come from the sign-up
 // page itself, so editing index.html updates them here too.
 document.documentElement.classList.replace("no-js", "js");
@@ -52,7 +52,7 @@ async function loadLabels() {
 // Features taken off the sign-up page: earlier answers still show a readable name.
 const RETIRED = {
   features: { carplay: "CarPlay / Android Auto (no longer offered)" },
-  products: { flare: "Nova Flare (no longer offered)", quasar: "Nova Quasar (no longer offered)" },
+  products: { flare: "Driftwood Flare (no longer offered)", quasar: "Driftwood Quasar (no longer offered)" },
 };
 const label = (kind, id) => labels[kind][id] || RETIRED[kind]?.[id] || id;
 
@@ -231,9 +231,9 @@ async function act(button, what, r, question) {
   say($("dash-status"), done[what], "ok");
 }
 
-// ---- Nova boxes (SuperNova and Nova Light) ---------------------------------------------------------------------------
+// ---- Driftwood boxes (Driftwood Harbor and Driftwood Buoy) ---------------------------------------------------------------------------
 
-const TX = ["sent", "not parked", "12 V low", "not set up for this car yet", "gate not raised", "not a SuperNova"];
+const TX = ["sent", "not parked", "12 V low", "not set up for this car yet", "gate not raised", "not a Driftwood Harbor"];
 async function loadBoxes() {
   const out = await call("/api/admin/boxes");
   if (out.signedOut || out.error) return;
@@ -241,7 +241,7 @@ async function loadBoxes() {
   $("boxes").replaceChildren(...(out.boxes.length ? out.boxes.map((b) => {
     const li = el("li", "person panel");
     const light = b.kind === "light";
-    li.append(el("h3", "", `${light ? "Nova Light" : "SuperNova"} ${b.uid}`));
+    li.append(el("h3", "", `${light ? "Driftwood Buoy" : "Driftwood Harbor"} ${b.uid}`));
     li.append(el("p", "facts", [
       `Last seen ${when(b.last_seen)}`,
       `firmware ${ver(b.fw)}`,
@@ -286,7 +286,7 @@ async function loadBoxes() {
       li.append(actions);
     }
     return li;
-  }) : [el("li", "muted", "No Nova box has checked in yet.")]));
+  }) : [el("li", "muted", "No Driftwood box has checked in yet.")]));
 }
 
 // ---- pre-orders ---------------------------------------------------------------------------------
@@ -379,7 +379,7 @@ function preProduct(p, rows, build) {
 function preRow(r, names) {
   const li = el("li", "person panel");
   li.append(el("h3", "", `${names[r.product] || r.product}: ${r.name || r.email}`));
-  const bundle = r.bundle === "light" ? "with a Light" : r.bundle === "has-light" ? "has own Light"
+  const bundle = r.bundle === "light" ? "with a Buoy" : r.bundle === "has-light" ? "has own Buoy"
     : r.bundle ? `bundled with ${names[r.bundle] || r.bundle}` : "";
   li.append(el("p", "facts", [r.email, PRE_STATUS[r.status] || r.status, usd(r.price), bundle, r.batch ? `batch ${r.batch}` : "",
     r.region, r.car, r.confirmedAt ? `confirmed ${when(r.confirmedAt)}` : `asked ${when(r.createdAt)}`,
@@ -581,7 +581,7 @@ async function loadShop() {
 }
 $("shop-reload").addEventListener("click", loadShop);
 
-// ---- box codes (Nova Light) ---------------------------------------------------------------------
+// ---- box codes (Driftwood Buoy) ---------------------------------------------------------------------
 
 $("code-make").addEventListener("click", async () => {
   const uid = $("code-uid").value.trim().toLowerCase();
@@ -601,7 +601,7 @@ $("code-make").addEventListener("click", async () => {
   $("code-out").hidden = false;
 });
 
-// ---- SuperNova device keys --------------------------------------------------------------------------
+// ---- Driftwood Harbor device keys --------------------------------------------------------------------------
 
 $("key-set").addEventListener("click", async () => {
   const uid = $("key-uid").value.trim().toLowerCase();
@@ -613,7 +613,7 @@ $("key-set").addEventListener("click", async () => {
   $("key-msg").textContent = out.signedOut ? "Sign in again." : out.error || `Device key registered for ${out.uid}.`;
 });
 
-// ---- CAN research (the owner's own Nova Light with the research build) ---------------------------
+// ---- CAN research (the owner's own Driftwood Buoy with the research build) ---------------------------
 // Server: src/research.ts. The ID map arrives as the board's own "NLR1" block and is decoded here.
 
 let resRates = [];            // the firmware's bit rate list: [nominal, data] in bit/s
@@ -728,7 +728,7 @@ function researchCard(b) {
   const head = el("div", "person-head");
   const who = el("div");
   who.append(el("h3", "", `Research board ${b.uid}`), el("span", "small muted", b.last_seen
-    ? `Last seen ${when(b.last_seen)} · firmware ${ver(b.fw)}${b.kind && b.kind !== "light" ? " · checks in as a SuperNova: the research block only goes to a Light" : ""}`
+    ? `Last seen ${when(b.last_seen)} · firmware ${ver(b.fw)}${b.kind && b.kind !== "light" ? " · checks in as a Driftwood Harbor: the research block only goes to a Driftwood Buoy" : ""}`
     : "Hasn't checked in yet"));
   head.append(who, el("span", `pill is-${b.research ? "accepted" : "declined"}`, b.research ? "Research on" : "Research off"));
   li.append(head);
@@ -897,7 +897,7 @@ $("res-mark").addEventListener("click", async () => {
   await markResearch(uid, true);
 });
 
-// ---- Transmit (the owner's own test Nova Light with the dev TX build) -----------------------------
+// ---- Transmit (the owner's own test Driftwood Buoy with the dev TX build) -----------------------------
 // Server: src/devtx.ts. Commands ("NVTX" v1) are built and signed here with the dev command key, which stays in
 // this page's memory: it is never uploaded or stored. WebCrypto Ed25519 when the browser has it, else /ed25519.js.
 
@@ -1266,10 +1266,10 @@ setInterval(() => {
 
 // ---- releases -----------------------------------------------------------------------------------
 
-const TARGET_NAME = { supervisor: "Supervisor firmware", card: "Video card firmware", app: "Nova app", android: "Android",
-  "nrf-light": "nRF9151 · Nova Light (Light build)", "nrf-nova": "nRF9151 · SuperNova build",
-  "app-icc": "Nova app (ICC, owner's car)", "app-icc-public": "Nova app (ICC, public)",
-  "coastplay-icc": "CoastPlay (ICC)", "coastplay-box": "CoastPlay (Nova Box)" };
+const TARGET_NAME = { supervisor: "Supervisor firmware", card: "Video card firmware", app: "Driftwood app", android: "Android",
+  "nrf-light": "nRF9151 · Driftwood Buoy (Buoy build)", "nrf-nova": "nRF9151 · Driftwood Harbor build",
+  "app-icc": "Driftwood app (ICC, owner's car)", "app-icc-public": "Driftwood app (ICC, public)",
+  "coastplay-icc": "CoastPlay (ICC)", "coastplay-box": "CoastPlay (Driftwood box)" };
 const mb = (n) => `${(n / 1048576).toFixed(n > 10485760 ? 0 : 1)} MB`;
 
 async function loadReleases() {
@@ -1310,7 +1310,7 @@ async function loadIccDevices() {
     ? `OWNER_DEVICE_IDS lists ${out.owners} device${out.owners === 1 ? "" : "s"}${out.ownersNotSeen ? ` (${out.ownersNotSeen} not seen here)` : ""}: other devices are offered the public build.`
     : "OWNER_DEVICE_IDS isn't set: device hashes change nothing yet.";
   const quiet = out.ownersQuiet
-    ? ` Warning: ${out.ownersQuiet} listed device${out.ownersQuiet === 1 ? " hasn't" : "s haven't"} checked in for over ${out.quietDays} days. If that is your car, its hash may have changed (reset, new system image, new user): open Nova on it, tap Check now, find its new row by the device ID Nova shows, and add it.`
+    ? ` Warning: ${out.ownersQuiet} listed device${out.ownersQuiet === 1 ? " hasn't" : "s haven't"} checked in for over ${out.quietDays} days. If that is your car, its hash may have changed (reset, new system image, new user): open Driftwood on it, tap Check now, find its new row by the device ID Driftwood shows, and add it.`
     : "";
   const lock = out.locked ? "The owner key lock is on." : "The owner key lock is off.";
   $("icc-devices").replaceChildren(el("li", out.ownersQuiet ? "small" : "muted small", `${state} ${lock}${quiet}`), ...(out.devices.length ? out.devices.map((d) => {
@@ -1381,8 +1381,8 @@ async function readNova() {
   if (!file) return;
   const h = new DataView(await file.slice(0, 16).arrayBuffer());
   if (h.byteLength < 16 || h.getUint32(0, true) !== 0x4d49564e) {
-    input.value = "Not a signed Nova image (.nova)";
-    return say($("dash-status"), "That file isn't a signed Nova image (.nova).", "error");
+    input.value = "Not a signed Driftwood image (.nova)";
+    return say($("dash-status"), "That file isn't a signed Driftwood image (.nova).", "error");
   }
   const chip = h.getUint8(5);
   if (chip !== FW_CHIP[target]) {
@@ -1483,7 +1483,7 @@ function devCard(c) {
       `Running ${c.signer === 1 ? "their firmware" : "your firmware"} ${ver(c.fw_version)}`,
       `${c.dev_builds ?? 0} developer builds seen`,
       `${c.dev_starts ?? 0} developer starts${c.lease ? `, lease to ${c.lease_until}` : ""}`,
-      c.app_version ? `Nova app ${c.app_version}` : "",
+      c.app_version ? `Driftwood app ${c.app_version}` : "",
     ].filter(Boolean).join(" · ")));
   }
   if (c.status === "revoked") li.append(el("p", "small muted", `Revoked ${when(c.revoked_at)}${c.revoke_reason ? `: ${c.revoke_reason}` : ""}`));
@@ -1503,7 +1503,7 @@ function devCard(c) {
       `${k.signer === 1 ? "their" : "your"} firmware ${ver(k.fw_version)}`,
       `${k.dev_starts} starts`,
       `start check: ${START_CHECK[k.start_check] || k.start_check}`,
-      k.nova_on_screen ? "Nova on screen" : "factory screen",
+      k.nova_on_screen ? "Driftwood on screen" : "factory screen",
       k.token ? `sent ${k.token}` : "",
     ].filter(Boolean).join(" · "))) : [el("li", "muted", "No check-ins yet.")]));
     log.hidden = false;

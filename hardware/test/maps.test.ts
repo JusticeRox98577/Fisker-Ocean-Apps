@@ -288,7 +288,7 @@ describe("car auth", () => {
     for (const token of [null, "short", "has spaces in it 1234567890"]) {
       const r = await call("/api/maps/weather?lat=1&lon=1", { token });
       expect(r.status).toBe(401);
-      expect(r.body).toMatchObject({ code: "signin_required", error: "Sign in to Ocean Live in Nova to use maps." });
+      expect(r.body).toMatchObject({ code: "signin_required", error: "Sign in to Ocean Live in Driftwood to use maps." });
     }
     expect(accountCalls).toEqual([]);
     expect(upstreamCalls()).toEqual([]);

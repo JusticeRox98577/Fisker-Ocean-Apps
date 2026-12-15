@@ -1,4 +1,4 @@
-// Inside SuperNova: the Nova Core and video card in 3D, with the part models from the KiCad boards.
+// Inside Driftwood Harbor: the Driftwood Core and video card in 3D, with the part models from the KiCad boards.
 // The boards come from /models/nova-core.glb and /models/video-card.glb; parts with no library
 // model are drawn here from their datasheet sizes. Built by Oceanlive-nova docs/inside.
 import * as THREE from "three";
@@ -12,16 +12,16 @@ const X=x=>x-OX, Z=y=>y-OZ;
 // what each part is. keys: board:ref (c core, v video card) or a drawn part's name
 const HOT=[
  {id:'module',keys:['module'],k:'Plug-in module',t:'The brain',s:'Rockchip RK3568 · quad-core · Android',p:'A complete small computer with its own memory and storage. It runs full Android: maps, music and your apps. It plugs into the long socket under it, so it can be replaced or upgraded.',mark:null},
- {id:'sup',keys:['c:U201'],k:'Nova Core',t:'The watchman',s:'STM32 microcontroller',p:'A small chip that never runs Android. It watches the car\'s power, decides when Nova sleeps and wakes, and keeps listening to the car even when Android is busy or restarting.',mark:'STM32\nG0B1'},
- {id:'can',keys:['c:U301','c:U303','c:U305','c:U307','c:U302','c:U304','c:U306','c:U308'],k:'Nova Core',t:'Car network',s:'Four CAN FD channels',p:'Four pairs of chips, one pair per channel. This is how Nova reads what the car is doing: charge, speed, gear, doors and more.',mark:null},
- {id:'nrf',keys:['c:U801'],k:'Nova Core',t:'The always-on link',s:'Nordic nRF9151 · LTE-M + GPS',p:'A Nova Light, built into the board. It sips power, so it can stay reachable while the car sleeps and tell the Ocean Live app where the car is and how it\'s doing.',mark:'nRF9151'},
+ {id:'sup',keys:['c:U201'],k:'Driftwood Core',t:'The watchman',s:'STM32 microcontroller',p:'A small chip that never runs Android. It watches the car\'s power, decides when Driftwood sleeps and wakes, and keeps listening to the car even when Android is busy or restarting.',mark:'STM32\nG0B1'},
+ {id:'can',keys:['c:U301','c:U303','c:U305','c:U307','c:U302','c:U304','c:U306','c:U308'],k:'Driftwood Core',t:'Car network',s:'Four CAN FD channels',p:'Four pairs of chips, one pair per channel. This is how Driftwood reads what the car is doing: charge, speed, gear, doors and more.',mark:null},
+ {id:'nrf',keys:['c:U801'],k:'Driftwood Core',t:'The always-on link',s:'Nordic nRF9151 · LTE-M + GPS',p:'A Driftwood Buoy, built into the board. It sips power, so it can stay reachable while the car sleeps and tell the Ocean Live app where the car is and how it\'s doing.',mark:'nRF9151'},
  {id:'modem',keys:['modem'],k:'Plug-in card',t:'Fast LTE',s:'Quectel EM05-G',p:'The fast connection for Android: live maps, streaming and updates. It is a standard card on its own socket, so it can be swapped as mobile networks change.',mark:null},
- {id:'pwr',keys:['c:U101','c:L101'],k:'Nova Core',t:'Car power',s:'12 V in, clean power out',p:'Takes the car\'s 12 V, with all the dips and spikes a real car has, and turns it into steady power for everything on the board.',mark:null},
- {id:'sim',keys:['c:J7','c:J10'],k:'Nova Core',t:'Two SIM slots',s:'One for each radio',p:'The fast LTE card and the always-on link each have their own SIM, so one never depends on the other.',mark:null},
- {id:'rx',keys:['v:U201'],k:'Video card',t:'Hears the car\'s picture',s:'TI FPD-Link III receiver',p:'Receives the picture the car makes for its center screen. Nova always knows what the factory screen would be showing, so it can hand it back at any moment.',mark:'DS90UB\n948-Q1'},
- {id:'tx',keys:['v:U202'],k:'Video card',t:'Sends Nova\'s picture',s:'TI FPD-Link III transmitter',p:'Sends Nova\'s picture to the center screen over the car\'s own screen cable. Touch comes back to Nova the same way.',mark:'DS90UB\n941AS-Q1'},
- {id:'rly',keys:['v:K301','v:K302','v:K303','v:K304'],k:'Video card',t:'Fail-safe relays',s:'Four signal relays',p:'With no power they connect the car straight to its screen, as if Nova wasn\'t there. Nova has to actively hold them to show its own picture.',mark:null},
- {id:'vmcu',keys:['v:U401'],k:'Video card',t:'Who gets the screen',s:'STM32 microcontroller',p:'The video card\'s own small brain. It decides who has the screen. Reverse always gets the factory camera, and if Nova stops answering, the factory screen comes back.',mark:'STM32\nG0B1'},
+ {id:'pwr',keys:['c:U101','c:L101'],k:'Driftwood Core',t:'Car power',s:'12 V in, clean power out',p:'Takes the car\'s 12 V, with all the dips and spikes a real car has, and turns it into steady power for everything on the board.',mark:null},
+ {id:'sim',keys:['c:J7','c:J10'],k:'Driftwood Core',t:'Two SIM slots',s:'One for each radio',p:'The fast LTE card and the always-on link each have their own SIM, so one never depends on the other.',mark:null},
+ {id:'rx',keys:['v:U201'],k:'Video card',t:'Hears the car\'s picture',s:'TI FPD-Link III receiver',p:'Receives the picture the car makes for its center screen. Driftwood always knows what the factory screen would be showing, so it can hand it back at any moment.',mark:'DS90UB\n948-Q1'},
+ {id:'tx',keys:['v:U202'],k:'Video card',t:'Sends Driftwood\'s picture',s:'TI FPD-Link III transmitter',p:'Sends Driftwood\'s picture to the center screen over the car\'s own screen cable. Touch comes back to Driftwood the same way.',mark:'DS90UB\n941AS-Q1'},
+ {id:'rly',keys:['v:K301','v:K302','v:K303','v:K304'],k:'Video card',t:'Fail-safe relays',s:'Four signal relays',p:'With no power they connect the car straight to its screen, as if Driftwood wasn\'t there. Driftwood has to actively hold them to show its own picture.',mark:null},
+ {id:'vmcu',keys:['v:U401'],k:'Video card',t:'Who gets the screen',s:'STM32 microcontroller',p:'The video card\'s own small brain. It decides who has the screen. Reverse always gets the factory camera, and if Driftwood stops answering, the factory screen comes back.',mark:'STM32\nG0B1'},
  {id:'hsd',keys:['v:J2','v:J3'],k:'Video card',t:'Screen cable, in and out',s:'Automotive HSD connectors',p:'The cable from the car plugs into one, the cable to the center screen into the other. Same plugs the car already uses.',mark:null},
  {id:'sw',keys:['v:SW1'],k:'Video card',t:'The off switch',s:'On the board',p:'Switches the takeover off completely. With it off, the card only passes the car\'s picture through.',mark:null}
 ];
@@ -49,7 +49,7 @@ const sun=new THREE.DirectionalLight(0xffffff,2.8); sun.position.set(120,220,90)
 const rim=new THREE.DirectionalLight(0x5CE1E6,1.6); rim.position.set(-160,60,-140); scene.add(rim);
 
 // glow under the boards
-(function(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');const g=x.createRadialGradient(128,128,10,128,128,128);g.addColorStop(0,'rgba(92,225,230,.34)');g.addColorStop(1,'rgba(92,225,230,0)');x.fillStyle=g;x.fillRect(0,0,256,256);
+(function(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');const g=x.createRadialGradient(128,128,10,128,128,128);g.addColorStop(0,'rgba(127,214,203,.34)');g.addColorStop(1,'rgba(127,214,203,0)');x.fillStyle=g;x.fillRect(0,0,256,256);
  const m=new THREE.Mesh(new THREE.PlaneGeometry(420,420),new THREE.MeshBasicMaterial({map:glowTex(c),transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=-14;scene.add(m)})();
 
 const G={core:new THREE.Group(),module:new THREE.Group(),modem:new THREE.Group(),card:new THREE.Group()};
@@ -75,7 +75,7 @@ function label(text,w,h,fg,bg,font){ // a printed marking as a texture
   if(bg){x.fillStyle=bg;x.fillRect(0,0,c.width,c.height)}
   x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';
   const L=text.split('\n');const fs=Math.min(c.height/(L.length*1.25),c.width/(Math.max(...L.map(l=>l.length))*.62));
-  x.font=(font||'600')+' '+fs+'px "Space Grotesk",Inter,Arial,sans-serif';
+  x.font=(font||'600')+' '+fs+'px Sora,"Nunito Sans",Arial,sans-serif';
   L.forEach((l,i)=>x.fillText(l,c.width/2,c.height/2+(i-(L.length-1)/2)*fs*1.2));
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
 }

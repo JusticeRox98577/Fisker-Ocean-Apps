@@ -749,3 +749,62 @@ test("no nova latest.json in R2 yet: the launcher URL is the 404 page", async ()
   const res = await worker.fetch(get("/downloads/nova/OceanLive-Nova.apk"), downloadsEnv(objects));
   assert.equal(res.status, 404);
 });
+
+// Nova is now Driftwood: the renamed pages' old paths redirect for good, and the redirects reach this script.
+test("old Nova page paths answer 301 to their Driftwood pages, keeping the query", async () => {
+  const assets = { fetch: async () => { throw new Error("assets must not be asked"); } };
+  const cases = [
+    ["/nova-launcher", "/driftwood"], ["/nova-launcher/", "/driftwood"], ["/nova-launcher.html", "/driftwood"],
+    ["/nova-guide", "/driftwood-guide"], ["/nova-guide.html", "/driftwood-guide"], ["/nova-guide/", "/driftwood-guide"],
+    ["/nova/report", "/driftwood/report"], ["/nova/report.html", "/driftwood/report"], ["/nova/report/", "/driftwood/report"],
+    ["/nova", "/driftwood"], ["/nova/", "/driftwood"],
+    ["/nova-launcher/index.html", "/driftwood"], ["/nova-guide/index.html", "/driftwood-guide"], ["/nova/report/index.html", "/driftwood/report"],
+  ];
+  for (const [from, to] of cases) {
+    for (const method of ["GET", "HEAD"]) {
+      const res = await worker.fetch(get(from, {}, method), { ASSETS: assets });
+      assert.equal(res.status, 301, `${method} ${from}`);
+      assert.equal(res.headers.get("Location"), "https://oceanlive.org" + to, from);
+    }
+  }
+  const res = await worker.fetch(get("/nova-guide?x=1#install"), { ASSETS: assets });
+  assert.equal(res.headers.get("Location"), "https://oceanlive.org/driftwood-guide?x=1");
+  // The report API keeps its path: a POST to it is never redirected.
+  assert.equal((await worker.fetch(new Request("https://oceanlive.org/api/nova/report", { method: "GET" }), { ASSETS: assets })).status, 405);
+  // Other paths are not touched.
+  let asked = 0;
+  const passthrough = { fetch: async () => { asked++; return new Response("page"); } };
+  for (const path of ["/driftwood", "/novas", "/nova/other", "/supernova"]) await worker.fetch(get(path), { ASSETS: passthrough });
+  assert.equal(asked, 4);
+});
+
+test("wrangler.jsonc sends every old Nova page path to the script", async () => {
+  const { readFileSync } = await import("node:fs");
+  const config = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+  const first = JSON.parse(config.match(/"run_worker_first":\s*(\[[^\]]*\])/)[1]);
+  const covered = (p) => first.some((pat) => pat.endsWith("*") ? p.startsWith(pat.slice(0, -1)) : p === pat);
+  for (const p of ["/nova", "/nova/", "/nova/report", "/nova/report.html", "/nova-launcher", "/nova-launcher/", "/nova-launcher.html", "/nova-launcher/index.html", "/nova-guide", "/nova-guide/", "/nova-guide.html", "/nova-guide/index.html", "/nova/report/index.html"]) {
+    assert.ok(covered(p), p);
+  }
+});
+
+// Private preview gate (wrangler.preview.jsonc): only when PREVIEW_KEY is set.
+test("preview gate: off without PREVIEW_KEY, locked without the cookie, opened by ?key once", async () => {
+  const env = fakeEnv();
+  let res = await worker.fetch(new Request("https://oceanlive.org/"), env);
+  assert.equal(await res.text(), "asset");
+  const penv = { ...fakeEnv(), PREVIEW_KEY: "test-preview-key-0123456789" };
+  res = await worker.fetch(new Request("https://p.example.workers.dev/driftwood"), penv);
+  assert.equal(res.status, 401);
+  assert.match(res.headers.get("X-Robots-Tag"), /noindex/);
+  res = await worker.fetch(new Request("https://p.example.workers.dev/driftwood?key=wrong"), penv);
+  assert.equal(res.status, 401);
+  res = await worker.fetch(new Request("https://p.example.workers.dev/driftwood?key=test-preview-key-0123456789&a=1"), penv);
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get("Location"), "https://p.example.workers.dev/driftwood?a=1");
+  const cookie = res.headers.get("Set-Cookie").split(";")[0];
+  assert.match(res.headers.get("Set-Cookie"), /HttpOnly; Secure/);
+  res = await worker.fetch(new Request("https://p.example.workers.dev/driftwood", { headers: { Cookie: `x=1; ${cookie}` } }), penv);
+  assert.equal(await res.text(), "asset");
+  assert.equal(penv.calls.assets.length, 1);
+});

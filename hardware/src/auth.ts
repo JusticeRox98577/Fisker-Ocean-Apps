@@ -50,9 +50,9 @@ export async function requestLink(req: Request, env: Env, now: number): Promise<
   const link = `${env.SITE_URL}/admin#login=${token}`;
   const r = await sendEmail(env, { label: "Admin sign-in",
     to: env.ADMIN_EMAIL,
-    subject: "Sign in to the Nova beta admin",
+    subject: "Sign in to the Driftwood beta admin",
     text:
-      `Here's your link to sign in to the Nova beta admin page:\n\n${link}\n\n` +
+      `Here's your link to sign in to the Driftwood beta admin page:\n\n${link}\n\n` +
       `It works once, for 15 minutes. If you didn't ask for it, ignore this email: nobody can sign in without it.`,
   });
   if (!r.ok) return json({ error: r.error }, 502);

@@ -21,6 +21,9 @@ const say = (text, kind) => {
   s.classList.toggle("is-ok", kind === "ok");
 };
 
+// Why Send can't be pressed yet (empty when it can).
+const hint = (text) => { $("go-hint").textContent = text; };
+
 function row(f) {
   const li = document.createElement("li");
   const top = document.createElement("div");
@@ -43,6 +46,7 @@ function setFiles(list) {
   files = [...list].filter((f) => f.size > 0).map((f) => ({ file: f, ...row(f), done: false }));
   $("list").replaceChildren(...files.map((x) => x.li));
   $("go").disabled = !files.some((x) => x.file.size <= MAX);
+  hint($("go").disabled ? (files.length ? "These files are too big to send. Choose smaller ones." : "Choose a file to send.") : "");
   say("");
 }
 
@@ -133,6 +137,7 @@ $("send-form").addEventListener("submit", async (e) => {
   if (!todo.length) return say("Choose a file first.", "error");
   busy = true;
   $("go").disabled = true;
+  hint("");
   $("files").disabled = true;
   let ok = 0;
   for (const x of todo) {
@@ -154,6 +159,7 @@ $("send-form").addEventListener("submit", async (e) => {
   $("files").disabled = false;
   const failed = todo.length - ok;
   $("go").disabled = failed === 0;
+  hint(failed === 0 ? "To send more, choose other files." : "");
   if (failed) say(`${ok} sent, ${failed} not sent. Press Send to try the failed ones again.`, "error");
   else say(ok === 1 ? "Sent! Thanks, we've got it." : `All ${ok} files sent! Thanks, we've got them.`, "ok");
 });

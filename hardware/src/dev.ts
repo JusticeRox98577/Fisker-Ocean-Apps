@@ -44,7 +44,7 @@ export interface Cert {
 
 /** A 160-byte certificate, checked against the owner's public key. */
 export function parseCert(raw: Uint8Array, ownerPub: Uint8Array): Cert | string {
-  if (raw.length !== 160 || u32(raw, 0) !== CERT_MAGIC || raw[4] !== 1) return "That isn't a Nova developer certificate.";
+  if (raw.length !== 160 || u32(raw, 0) !== CERT_MAGIC || raw[4] !== 1) return "That isn't a Driftwood developer certificate.";
   if (!eddsa.verify(raw.slice(96), raw.slice(0, 96), ownerPub)) return "The certificate isn't signed by the owner key.";
   const holderBytes = raw.slice(56, 96);
   const end = holderBytes.indexOf(0);

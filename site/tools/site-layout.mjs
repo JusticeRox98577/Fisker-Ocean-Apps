@@ -8,7 +8,20 @@ export const PUB = new URL("../public/", import.meta.url);
 export const REPO = "https://github.com/JusticeRox98577/Fisker-Ocean-Apps";
 export const GUIDE_URL = `${REPO}/blob/main/ask-proxy/knowledge/ocean-guide.md`;
 export const ACCOUNT = "https://account.oceanlive.org/";
-const LOGO = `<picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>`;
+// The Driftwood mark (brand/driftwood.md): a Deep sea disc, the sun and two waves.
+export const LOGO = `<span class="brand-logo"><img src="/img/driftwood-mark.svg" width="38" height="38" alt="" decoding="async"></span>`;
+
+// The beach (brand/driftwood.md, "Shapes and scenery"): the sun at the upper right and the wave bands with
+// the sand strip along the bottom of a .beach section. Text never sits on them: it goes on a .shell-panel.
+export const BEACH_SUN = `<svg class="beach-sun" viewBox="0 0 220 220" aria-hidden="true" focusable="false"><circle cx="110" cy="110" r="108" fill="#ffc861" opacity=".25"/><circle cx="110" cy="110" r="74" fill="#ffc861"/></svg>`;
+export const BEACH_WAVES = `<svg class="beach-waves" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <path class="w1" d="M-40 62 C 160 34, 340 92, 540 62 S 900 32, 1080 62 S 1320 92, 1480 60 V200 H-40 Z" fill="#5cb8c9"/>
+    <path class="w2" d="M-40 98 C 180 72, 380 122, 600 96 S 960 70, 1160 100 S 1380 118, 1480 94 V200 H-40 Z" fill="#2c8fa6"/>
+    <path d="M0 132 C 220 108, 420 154, 660 130 S 1000 110, 1220 134 S 1380 148, 1440 132 V200 H0 Z" fill="#0b4f6c"/>
+    <path d="M0 162 C 260 144, 520 180, 820 160 S 1240 144, 1440 160 V200 H0 Z" fill="#ead0a0"/>
+    <path d="M0 172 C 260 156, 520 190, 820 170 S 1240 154, 1440 170 V200 H0 Z" fill="#f3dcb0"/>
+    <path d="M0 190 C 300 180, 600 198, 900 188 S 1300 182, 1440 190 V200 H0 Z" fill="#fbf4e6"/>
+  </svg>`;
 
 export const index = readFileSync(new URL("index.html", PUB), "utf8");
 const footer = index.slice(index.indexOf('<footer class="site-footer">'), index.indexOf("</footer>") + "</footer>".length);
@@ -17,21 +30,23 @@ if (!footer.startsWith("<footer")) throw new Error("footer not found in index.ht
 export const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const path = (...steps) => `<span class="path">${steps.map((s) => `<span>${s}</span>`).join("<i>→</i>")}</span>`;
 
-// The main navigation on every generated page (the home page has its own, with in-page anchors).
-const NAV = [
-  ["/#features", "Features"],
+// The main navigation on every page. The home page (written by hand) uses the same labels in the same order,
+// with in-page anchors where a section is on the home page; tools/check-site.mjs checks the two match.
+export const NAV = [
+  ["/driftwood", "Driftwood"],
+  ["/#app", "Phone app"],
+  ["/#family", "Hardware"],
   ["/help", "Help"],
   ["/codes", "Fault codes"],
-  ["/calculators", "Calculators"],
-  ["/releases", "Releases"],
-  ["/roadmap", "Roadmap"],
+  ["/driftwood/report", "Report a problem"],
   ["/site-index", "All pages"],
 ];
 
 // A breadcrumb for the top of a sheet: [[href, label], ..., [null, current label]].
 export const crumbs = (list) => `<nav class="crumbs" aria-label="Breadcrumb"><ol>${list.map(([href, label]) => href ? `<li><a href="${href}">${label}</a></li>` : `<li aria-current="page">${label}</li>`).join("")}</ol></nav>`;
 
-export function page({ file, title, description, canonical, body, noindex = false, scripts = "" }) {
+// head: extra lines for <head> (stylesheets, an import map), after styles.css.
+export function page({ file, title, description, canonical, body, noindex = false, scripts = "", head = "" }) {
   const current = canonical ? new URL(canonical).pathname : "";
   const html = `<!doctype html>
 <html lang="en" class="no-js">
@@ -40,8 +55,8 @@ export function page({ file, title, description, canonical, body, noindex = fals
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title}</title>
 <meta name="description" content="${description}">
-${canonical ? `<link rel="canonical" href="${canonical}">\n<meta property="og:url" content="${canonical}">\n` : ""}${noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta name="theme-color" content="#0B2545">
-<meta name="color-scheme" content="dark">
+${canonical ? `<link rel="canonical" href="${canonical}">\n<meta property="og:url" content="${canonical}">\n` : ""}${noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta name="theme-color" content="#fbf4e6">
+<meta name="color-scheme" content="light">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -55,13 +70,13 @@ ${canonical ? `<link rel="canonical" href="${canonical}">\n<meta property="og:ur
 <meta property="og:image:height" content="512">
 <meta property="og:image:alt" content="The Ocean Live app icon">
 <meta name="twitter:card" content="summary">
-<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
-<script src="/app.js" defer></script>
+${head ? `${head}\n` : ""}<script src="/app.js" defer></script>
 ${scripts ? `${scripts}\n` : ""}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="paper" aria-hidden="true"></div>
 <div class="progress" aria-hidden="true"><i></i></div>
 
 <header class="site-header" id="top">
@@ -104,13 +119,17 @@ ${footer}
   console.log("wrote", file, html.length, "bytes");
 }
 
-export const docHero = (eyebrow, h1, sub) => `<section class="doc-hero">
+// The top of a document page: a short beach, with the title on a Shell panel.
+export const docHero = (eyebrow, h1, sub) => `<section class="beach doc-hero">
+  ${BEACH_SUN}
   <div class="wrap narrow">
-    <div class="lightbar" aria-hidden="true"></div>
-    <div class="eyebrow">${eyebrow}</div>
-    <h1>${h1}</h1>
-    <p>${sub}</p>
+    <div class="shell-panel">
+      <div class="eyebrow">${eyebrow}</div>
+      <h1>${h1}</h1>
+      <p>${sub}</p>
+    </div>
   </div>
+  ${BEACH_WAVES}
 </section>`;
 
 // A document page body: hero plus one sheet.

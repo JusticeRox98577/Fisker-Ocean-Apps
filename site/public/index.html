@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ocean Live · Live battery, 12V and fault codes for the Fisker Ocean</title>
-<meta name="description" content="Ocean Live is an independent, owner-made app for the Fisker Ocean. Live charge, battery health, 12V monitor, trips and fault codes from 39 modules, read from your car over a Bluetooth OBD adapter. Android, Wear OS, iPhone and Apple Watch.">
+<title>Ocean Live · Driftwood and the Ocean Live app for the Fisker Ocean</title>
+<meta name="description" content="Driftwood, the home screen for the Fisker Ocean's center screen, and Ocean Live, an independent, owner-made app for the Fisker Ocean. Live charge, battery health, 12V monitor, trips and fault codes from 39 modules, read from your car over a Bluetooth OBD adapter. Android, Wear OS, iPhone and Apple Watch.">
 <link rel="canonical" href="https://oceanlive.org/">
-<meta name="theme-color" content="#0B2545">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#fbf4e6">
+<meta name="color-scheme" content="light">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -25,12 +25,10 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Ocean Live · Your Fisker Ocean, live">
 <meta name="twitter:description" content="Battery, 12V, trips and fault codes for the Fisker Ocean, read from the car over Bluetooth. Made by an owner.">
-<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
-<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script src="/app.js" defer></script>
-<script type="module" src="/js/blueprint.js"></script>
 <script type="module" src="/js/list.js"></script>
 <script type="application/ld+json">
 {
@@ -49,45 +47,22 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <a class="skip" href="#download">Skip to downloads</a>
-
-<!-- The drawing: a fixed 3D canvas behind the page, a static drawing until (or instead of) it, and its labels. -->
-<div class="stage" id="stage">
-  <figure class="stage-fallback" aria-hidden="true">
-    <div class="blueprint-figure">
-      <img src="/img/ocean-blueprint.svg" width="1526" height="633" alt="" decoding="async">
-      <span class="label l-wheelbase">A · wheelbase</span>
-      <span class="label red l-length">B · length</span>
-      <span class="label l-lightbar">light bar</span>
-    </div>
-  </figure>
-  <canvas id="blueprint" aria-hidden="true"></canvas>
-</div>
-<div class="paper" aria-hidden="true"></div>
-<div class="callouts" id="callouts" aria-hidden="true"></div>
-<!-- The drawing's title block (desktop): app.js fills in the view and sheet for the section in view. -->
-<div class="titleblock" aria-hidden="true">
-  <div><span>Title</span><b>Ocean Live</b></div>
-  <div><span>View</span><b id="tb-view">Side elev.</b></div>
-  <div><span>Sheet</span><b id="tb-sheet">1</b></div>
-  <div><span>Scale</span><b>NTS</b></div>
-  <div><span>Rev</span><b id="tb-rev">&ndash;</b></div>
-  <div><span>Dims</span><b>A wheelbase, B length</b></div>
-</div>
 <div class="progress" aria-hidden="true"><i></i></div>
 
 <header class="site-header" id="top">
   <nav class="wrap nav" aria-label="Main">
     <a class="brand" href="/" aria-label="Ocean Live home">
-      <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+      <span class="brand-logo"><img src="/img/driftwood-mark.svg" width="38" height="38" alt="" decoding="async"></span>
       Ocean Live
     </a>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
     <ul class="nav-links" id="nav-links">
-      <li><a href="#live">Live data</a></li>
-      <li><a href="#features">Features</a></li>
-      <li><a href="#battery">12V</a></li>
-      <li><a href="#faults">Fault codes</a></li>
-      <li><a href="#faq">FAQ</a></li>
+      <li><a href="#driftwood">Driftwood</a></li>
+      <li><a href="#app">Phone app</a></li>
+      <li><a href="#family">Hardware</a></li>
+      <li><a href="/help">Help</a></li>
+      <li><a href="/codes">Fault codes</a></li>
+      <li><a href="/driftwood/report">Report a problem</a></li>
       <li><a href="/site-index">All pages</a></li>
       <li class="nav-menu-only"><a href="#download">Downloads</a></li>
     </ul>
@@ -97,44 +72,110 @@
 
 <main id="main">
 
-<!-- 1. HERO: front three-quarter view; the drawing draws itself in -->
-<section class="chapter hero" data-scene="hero" aria-labelledby="hero-title">
+<section class="beach beach-hero" aria-labelledby="hero-title">
+  <svg class="beach-sun" viewBox="0 0 220 220" aria-hidden="true" focusable="false"><circle cx="110" cy="110" r="108" fill="#ffc861" opacity=".25"/><circle cx="110" cy="110" r="74" fill="#ffc861"/></svg>
   <div class="wrap">
-    <div class="stack">
-      <div class="panel">
-        <div class="eyebrow after-title" data-i="0">For Fisker Ocean owners</div>
-        <h1 id="hero-title"><span class="line"><span>Your Ocean,</span></span><span class="line"><span class="glow">live.</span></span></h1>
-        <p class="lede after-title" data-i="1">Battery, 12V, trips and fault codes, read straight from the car through a Bluetooth OBD adapter. <strong>Your car talks to your phone.</strong> No ads, no tracking, and it lets the car sleep.</p>
-        <div class="hero-ctas after-title" data-i="2">
-          <a class="btn btn-primary" href="#download">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-            Get Ocean Live
-          </a>
-        </div>
-        <div class="hero-links after-title" data-i="3">
-          <a class="text-link" href="#live">See what it does
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></a>
-          <button class="btn btn-ghost btn-small tilt-toggle" type="button" aria-pressed="false" id="tilt-toggle">Tilt the drawing with your phone</button>
-        </div>
-        <ul class="hero-meta after-title" data-i="4" aria-label="Platforms">
-          <li>Android &amp; Wear OS</li><li>iPhone &amp; Apple Watch</li><li>CarPlay &amp; Android Auto</li>
-        </ul>
+    <div class="shell-panel">
+      <div class="eyebrow">For Fisker Ocean owners</div>
+      <h1 id="hero-title">A brighter screen for your Fisker Ocean</h1>
+      <p class="lede">Driftwood is the home screen for the Ocean's center screen: battery and range, music, chargers, a trip planner and climate buttons, laid out calmly for the road. And the Ocean Live phone app reads battery, 12V, trips and fault codes straight from the car.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary" href="/driftwood">Get Driftwood</a>
+        <a class="btn btn-ghost" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          Get the phone app</a>
       </div>
-      <div class="stats after-title" data-i="5" aria-label="At a glance">
-        <div class="stat"><b data-count="39">39</b><span>modules read for fault codes</span></div>
-        <div class="stat"><b><span data-count="90">90</span> days</b><span>of 12V battery history</span></div>
-        <div class="stat"><b data-count="5">5</b><span>languages: EN, DE, NL, FR, ES</span></div>
-        <div class="stat"><b>0</b><span>ads, trackers or keep-alive pings</span></div>
-      </div>
-      <p class="scroll-cue after-title" data-i="6" aria-hidden="true"><i></i>scroll to open it up</p>
+      <ul class="hero-meta" aria-label="In short">
+        <li>Free</li><li>No ads, no tracking</li><li>Made by an Ocean owner</li>
+      </ul>
+    </div>
+  </div>
+  <svg class="beach-waves" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <path class="w1" d="M-40 62 C 160 34, 340 92, 540 62 S 900 32, 1080 62 S 1320 92, 1480 60 V200 H-40 Z" fill="#5cb8c9"/>
+    <path class="w2" d="M-40 98 C 180 72, 380 122, 600 96 S 960 70, 1160 100 S 1380 118, 1480 94 V200 H-40 Z" fill="#2c8fa6"/>
+    <path d="M0 132 C 220 108, 420 154, 660 130 S 1000 110, 1220 134 S 1380 148, 1440 132 V200 H0 Z" fill="#0b4f6c"/>
+    <path d="M0 162 C 260 144, 520 180, 820 160 S 1240 144, 1440 160 V200 H0 Z" fill="#ead0a0"/>
+    <path d="M0 172 C 260 156, 520 190, 820 170 S 1240 154, 1440 170 V200 H0 Z" fill="#f3dcb0"/>
+    <path d="M0 190 C 300 180, 600 198, 900 188 S 1300 182, 1440 190 V200 H0 Z" fill="#fbf4e6"/>
+  </svg>
+</section>
+
+<section class="section" id="driftwood" aria-labelledby="driftwood-title">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">Driftwood</div>
+      <h2 id="driftwood-title">The Ocean's screen, made calm.</h2>
+      <p>Driftwood replaces the Ocean's home screen with its own. It runs on the car's center screen, on Android AI boxes and Pulse units, and on Driftwood Harbor.</p>
+    </div>
+    <div class="cards">
+      <article class="card reveal" data-i="1">
+        <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 21h8"/><path d="M7 9h4M7 13h7"/></svg></span>
+        <h3>Calm at a glance</h3>
+        <p>Big, friendly cards for battery and range, music, chargers and climate, sized to read in a glance.</p>
+      </article>
+      <article class="card reveal" data-i="2">
+        <span class="card-icon sun" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-5 5-12 8-12s5 7 8 12"/><path d="M12 10v2M12 15v2"/></svg></span>
+        <h3>Made for the road</h3>
+        <p>Every Driftwood tab keeps working while you drive. Other apps, video and typing wait for Park.</p>
+      </article>
+      <article class="card reveal" data-i="3">
+        <span class="card-icon lagoon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></span>
+        <h3>Updates by itself</h3>
+        <p>Driftwood checks for a new version about every 6 hours and installs it in Park, after one tap on Android's install screen.</p>
+      </article>
+    </div>
+    <div class="hero-ctas reveal">
+      <a class="btn btn-primary" href="/driftwood">Get Driftwood</a>
+      <a class="btn btn-ghost" href="/driftwood-guide">Read the guide</a>
+      <a class="text-link" href="/launcher">Try the home screen in your browser <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
     </div>
   </div>
 </section>
 
-<!-- 2. LIVE DATA: side elevation with dimension lines -->
-<section class="chapter" id="live" data-scene="live" data-side="left" aria-labelledby="live-title">
+<section class="section band-deep" id="family" aria-labelledby="family-title">
   <div class="wrap">
-    <div class="stack">
+    <div class="section-head">
+      <div class="eyebrow">Hardware and software</div>
+      <h2 id="family-title">The Driftwood family</h2>
+      <p>Nova is now Driftwood: new names for the same apps and the same hardware plans.</p>
+    </div>
+    <div class="family">
+      <div class="family-card"><b>Driftwood</b><span>The home screen app for the car's center screen</span><p class="was">Was: Nova</p></div>
+      <div class="family-card"><b>Driftwood OS</b><span>The car-screen system image</span><p class="was">Was: Nova OS</p></div>
+      <div class="family-card"><b>Driftwood Harbor</b><span>The box between the car computer and the screens</span><p class="was">Was: SuperNova</p></div>
+      <div class="family-card"><b>Driftwood Buoy</b><span>The LTE and car-data plug-in</span><p class="was">Was: Nova Light</p></div>
+      <div class="family-card"><b>Driftwood Shell</b><span>The USB install key</span><p class="was">Was: Nova Pico</p></div>
+      <div class="family-card"><b>Driftwood Setup</b><span>The app that installs Driftwood the first time</span><p class="was">Was: Nova Setup</p></div>
+    </div>
+    <div class="hero-ctas">
+      <a class="btn btn-primary" href="/plan">The plan, prices and dates</a>
+      <a class="btn btn-ghost" href="https://preorder.oceanlive.org/" rel="noopener">Reserve hardware</a>
+      <a class="btn btn-ghost" href="/inside">Look inside Driftwood Harbor</a>
+    </div>
+  </div>
+</section>
+
+<section class="section flush-bottom" id="app" aria-labelledby="app-title">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">The Ocean Live phone app</div>
+      <h2 id="app-title">Your Ocean, live, on your phone.</h2>
+      <p class="lede">Battery, 12V, trips and fault codes, read straight from the car through a Bluetooth OBD adapter. <strong>Your car talks to your phone.</strong> No ads, no tracking, and it lets the car sleep.</p>
+      <ul class="hero-meta" aria-label="Platforms">
+        <li>Android &amp; Wear OS</li><li>iPhone &amp; Apple Watch</li><li>CarPlay &amp; Android Auto</li>
+      </ul>
+    </div>
+    <div class="stats reveal" aria-label="At a glance">
+      <div class="stat"><b data-count="39">39</b><span>modules read for fault codes</span></div>
+      <div class="stat"><b><span data-count="90">90</span> days</b><span>of 12V battery history</span></div>
+      <div class="stat"><b data-count="5">5</b><span>languages: EN, DE, NL, FR, ES</span></div>
+      <div class="stat"><b>0</b><span>ads, trackers or keep-alive pings</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="live" aria-labelledby="live-title">
+  <div class="wrap">
+    <div class="split">
       <div class="panel reveal">
         <div class="eyebrow">Live data</div>
         <h2 id="live-title">Watch every kilowatt arrive.</h2>
@@ -174,15 +215,14 @@
   </div>
 </section>
 
-<!-- 3. DOORS: the near-side doors swing open -->
-<section class="chapter wide" id="features" data-scene="doors" data-side="right" aria-labelledby="features-title">
+<section class="section white" id="features" aria-labelledby="features-title">
   <div class="wrap">
-    <div class="stack">
-      <div class="panel reveal">
-        <div class="eyebrow">Open it up</div>
-        <h2 id="features-title">Everything your Ocean knows, on your phone.</h2>
-        <p class="muted">Ocean Live reads the battery management system and the car's modules directly.</p>
-        <div class="features">
+    <div class="section-head reveal">
+      <div class="eyebrow">Open it up</div>
+      <h2 id="features-title">Everything your Ocean knows, on your phone.</h2>
+      <p>Ocean Live reads the battery management system and the car's modules directly. Values are checked against the car's own screen, and the Android and iPhone apps have the same features.</p>
+    </div>
+    <div class="features">
           <article class="feature reveal" data-i="1">
             <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4"/><path d="M7 10v4M10.5 10v4M14 10v4"/></svg>Battery</h3>
             <p>Pack voltage and current, cell voltages and spread, battery and coolant temperatures, insulation resistance, and usable capacity from your own charging. Share a one-page battery health report as a PDF.</p>
@@ -209,28 +249,12 @@
           </article>
         </div>
       </div>
-    </div>
   </div>
 </section>
 
-<!-- 4. MATERIALISE: the scan sweep turns the drawing into the lit car -->
-<section class="chapter tall" id="real" data-scene="materialise" data-side="left" aria-labelledby="real-title">
-  <div class="scene-mark" data-scene-mark="lit" aria-hidden="true"></div>
+<section class="section white" id="battery" aria-labelledby="v12-title">
   <div class="wrap">
-    <div class="stack">
-      <div class="panel reveal">
-        <div class="eyebrow">Checked against the car</div>
-        <h2 id="real-title">From the drawing to the real thing.</h2>
-        <p>Values are checked against the car's own screen. The Android and iPhone apps have the same features and decode the car the same way.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 5. BATTERY / 12V: x-ray view of the pack -->
-<section class="chapter" id="battery" data-scene="battery" data-side="left" aria-labelledby="v12-title">
-  <div class="wrap">
-    <div class="stack">
+    <div class="split flip">
       <div class="panel reveal">
         <div class="eyebrow">12V battery monitor</div>
         <h2 id="v12-title">Know your 12V before it lets you down.</h2>
@@ -252,7 +276,7 @@
               <div class="seg"><span>24 h</span><span class="on">7 d</span><span>30 d</span><span>90 d</span></div>
               <div class="graph" data-graph>
                 <svg viewBox="0 0 220 120" preserveAspectRatio="none" aria-hidden="true">
-                  <defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5CE1E6" stop-opacity=".35"/><stop offset="1" stop-color="#5CE1E6" stop-opacity="0"/></linearGradient></defs>
+                  <defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd6cb" stop-opacity=".35"/><stop offset="1" stop-color="#7fd6cb" stop-opacity="0"/></linearGradient></defs>
                   <g class="grid"><line x1="0" y1="20" x2="220" y2="20"/><line x1="0" y1="55" x2="220" y2="55"/><line x1="0" y1="90" x2="220" y2="90"/></g>
                   <line class="lowline" x1="0" y1="96" x2="220" y2="96"/>
                   <path class="area" d="M0 62 L14 63 L22 22 L30 24 L38 60 L60 63 L74 64 L82 26 L92 24 L100 61 L124 64 L140 66 L150 23 L160 25 L168 61 L186 63 L196 21 L204 24 L212 60 L220 61 L220 120 L0 120 Z"/>
@@ -275,10 +299,9 @@
   </div>
 </section>
 
-<!-- 6. FAULT CODES: pulsing module dots in the x-ray view -->
-<section class="chapter" id="faults" data-scene="faults" data-side="right" aria-labelledby="faults-title">
+<section class="section" id="faults" aria-labelledby="faults-title">
   <div class="wrap">
-    <div class="stack">
+    <div class="split">
       <div class="panel reveal">
         <div class="eyebrow">Fault codes</div>
         <h2 id="faults-title"><span data-count="39">39</span> modules. Plain language.</h2>
@@ -290,8 +313,7 @@
           <li>No restarts for brakes, steering, airbags, drive motors, gateway or battery management</li>
         </ul>
         <p><a href="/codes">How Ocean fault codes work, and the codes confirmed on Ocean cars</a></p>
-        <p class="note-hand">Module positions in the drawing are illustrative.</p>
-      </div>
+              </div>
       <div class="devices reveal" data-i="2">
         <div class="phone" role="img" aria-label="App mockup: list of fault codes from a module scan">
           <div class="phone-screen">
@@ -313,10 +335,9 @@
   </div>
 </section>
 
-<!-- 7. PLATFORMS: the car turns on a turntable -->
-<section class="chapter wide" id="platforms" data-scene="platforms" data-side="left" aria-labelledby="platforms-title">
+<section class="section white" id="platforms" aria-labelledby="platforms-title">
   <div class="wrap">
-    <div class="stack">
+    <div class="split flip">
       <div class="panel reveal">
         <div class="eyebrow">Phone, wrist, dashboard</div>
         <h2 id="platforms-title">Wherever you glance.</h2>
@@ -375,10 +396,9 @@
   </div>
 </section>
 
-<!-- WHAT YOU NEED -->
-<section class="chapter" id="need" data-scene="need" data-side="right" aria-labelledby="need-title">
+<section class="section" id="need" aria-labelledby="need-title">
   <div class="wrap">
-    <div class="stack">
+    <div class="split">
       <div class="panel reveal">
         <div class="eyebrow">What you need</div>
         <h2 id="need-title">One small adapter. That's it.</h2>
@@ -391,41 +411,40 @@
       </div>
       <div class="adapter-art panel reveal" data-i="2" aria-hidden="true">
         <svg viewBox="0 0 440 260">
-          <g transform="translate(40 80)" fill="none" stroke="#EAF4FF" stroke-width="1.6">
-            <path d="M0 30 h26 v-10 h86 v80 h-86 v-10 h-26z" fill="#0B2545"/>
-            <path d="M4 40h20M4 50h20M4 60h20M4 70h20M4 80h20" stroke="#A9C4E0"/>
-            <rect x="40" y="56" width="58" height="3" rx="1.5" fill="#5CE1E6" stroke="none"/>
-            <circle cx="92" cy="38" r="4" fill="#7EE0B5" stroke="none"/>
+          <g transform="translate(40 80)" fill="none" stroke="#fbf4e6" stroke-width="1.6">
+            <path d="M0 30 h26 v-10 h86 v80 h-86 v-10 h-26z" fill="#0b4f6c"/>
+            <path d="M4 40h20M4 50h20M4 60h20M4 70h20M4 80h20" stroke="#7fd6cb"/>
+            <rect x="40" y="56" width="58" height="3" rx="1.5" fill="#7fd6cb" stroke="none"/>
+            <circle cx="92" cy="38" r="4" fill="#ffc861" stroke="none"/>
           </g>
-          <g fill="none" stroke="#5CE1E6" stroke-width="3" stroke-linecap="round">
+          <g fill="none" stroke="#2c8fa6" stroke-width="4" stroke-linecap="round">
             <path class="pulse" d="M178 110 q14 20 0 40"/>
             <path class="pulse d2" d="M196 98 q24 32 0 64"/>
             <path class="pulse d3" d="M214 86 q34 44 0 88"/>
           </g>
-          <g transform="translate(270 20)" fill="none" stroke="#EAF4FF" stroke-width="1.6">
-            <rect width="120" height="220" rx="22" fill="#0B2545"/>
+          <g transform="translate(270 20)" fill="none" stroke="#fbf4e6" stroke-width="1.6">
+            <rect width="120" height="220" rx="22" fill="#0b4f6c"/>
             <rect x="8" y="8" width="104" height="204" rx="16" stroke-opacity=".35"/>
-            <circle cx="60" cy="84" r="34" stroke="#ffffff" stroke-opacity=".12" stroke-width="7"/>
-            <circle cx="60" cy="84" r="34" stroke="#5CE1E6" stroke-width="7" stroke-linecap="round" stroke-dasharray="214" stroke-dashoffset="47" transform="rotate(-90 60 84)"/>
+            <circle cx="60" cy="84" r="34" stroke="#145068" stroke-width="7"/>
+            <circle cx="60" cy="84" r="34" stroke="#7fd6cb" stroke-width="7" stroke-linecap="round" stroke-dasharray="214" stroke-dashoffset="47" transform="rotate(-90 60 84)"/>
             <rect x="20" y="140" width="80" height="10" rx="5" stroke-opacity=".4"/>
             <rect x="20" y="158" width="56" height="10" rx="5" stroke-opacity=".4"/>
-            <rect x="30" y="184" width="60" height="16" rx="8" fill="#5CE1E6" stroke="none"/>
+            <rect x="30" y="184" width="60" height="16" rx="8" fill="#7fd6cb" stroke="none"/>
           </g>
-          <text x="95" y="210" fill="#FF8A7A" font-size="15" font-family="Architects Daughter, cursive">BLE OBD adapter</text>
-          <text x="300" y="256" fill="#FF8A7A" font-size="15" font-family="Architects Daughter, cursive">your phone</text>
+          <text x="95" y="210" fill="#0e2a36" font-size="17" font-weight="700" font-family="Nunito Sans, system-ui, sans-serif">BLE OBD adapter</text>
+          <text x="300" y="256" fill="#0e2a36" font-size="17" font-weight="700" font-family="Nunito Sans, system-ui, sans-serif">your phone</text>
         </svg>
       </div>
     </div>
   </div>
 </section>
 
-<!-- DOWNLOADS: the camera pulls back, the doors close, the car rests -->
-<section class="flow" id="download" data-scene="downloads" aria-labelledby="download-title">
+<section class="flow white" id="download" aria-labelledby="download-title">
   <div class="wrap">
-    <div class="section-head center panel reveal">
+    <div class="section-head center reveal">
       <div class="eyebrow">Downloads</div>
       <h2 id="download-title">Get Ocean Live.</h2>
-      <p>Free. Signed with the official Ocean Live key. The APKs download from oceanlive.org; the same files are on <a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/releases" rel="noopener">GitHub Releases</a>. Have an AI box or Pulse unit? Get the <a href="/nova-launcher">Nova launcher</a>.</p>
+      <p>Free. Signed with the official Ocean Live key. The APKs download from oceanlive.org; the same files are on <a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/releases" rel="noopener">GitHub Releases</a>. For the car's own screen, an AI box or a Pulse unit, get <a href="/driftwood">Driftwood</a>.</p>
       <div class="release-line" id="release-line" aria-live="polite">
         <span class="live" aria-hidden="true"></span>
         <span id="release-text">Latest release</span>
@@ -549,7 +568,7 @@
 
     <div class="list-panel panel reveal" id="news">
       <h3>Release news by email</h3>
-      <!-- LIST FORM (tools/build-pages.mjs copies this into /news) -->
+            <!-- LIST FORM (tools/build-pages.mjs copies this into /news) -->
       <form class="list-form" data-list="subscribe" aria-label="Release news by email">
         <label class="list-label" for="list-email">Email address</label>
         <div class="list-row">
@@ -565,14 +584,13 @@
       </form>
       <p class="list-nojs">The sign-up form needs JavaScript. Without it, you can follow <a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/releases" rel="noopener">the releases on GitHub</a>.</p>
       <!-- /LIST FORM -->
-    </div>
+          </div>
   </div>
 </section>
 
-<!-- PRIVACY PROMISE -->
-<section class="flow" id="privacy" data-scene="privacy" aria-labelledby="privacy-title">
+<section class="flow" id="privacy" aria-labelledby="privacy-title">
   <div class="wrap">
-    <div class="section-head center panel reveal">
+    <div class="section-head center reveal">
       <div class="eyebrow">Privacy</div>
       <h2 id="privacy-title">Your car talks to your phone. Not to us.</h2>
       <p>What the app reads from your car is stored only in the app's private storage on your device.</p>
@@ -580,7 +598,7 @@
     <div class="promise">
       <div class="reveal" data-i="1">
         <h3>No ads, no tracking</h3>
-        <p>No advertising, no analytics SDKs, nothing sold. This website sets no cookies, has no trackers and serves its fonts, scripts, 3D model and the app downloads itself, so your browser makes no requests to anyone else.</p>
+        <p>No advertising, no analytics SDKs, nothing sold. This website sets no cookies, has no trackers and serves its fonts, scripts and the app downloads itself, so your browser makes no requests to anyone else.</p>
       </div>
       <div class="reveal" data-i="2">
         <h3>Data leaves only for what you use</h3>
@@ -594,8 +612,7 @@
   </div>
 </section>
 
-<!-- CAR SLEEP -->
-<section class="flow" id="sleep" data-scene="sleep" aria-labelledby="sleep-title">
+<section class="flow white" id="sleep" aria-labelledby="sleep-title">
   <div class="wrap">
     <div class="panel reveal">
       <div class="sleep-grid">
@@ -620,8 +637,7 @@
   </div>
 </section>
 
-<!-- FAQ -->
-<section class="flow" id="faq" data-scene="faq" aria-labelledby="faq-title">
+<section class="flow" id="faq" aria-labelledby="faq-title">
   <div class="wrap narrow">
     <div class="section-head center reveal">
       <div class="eyebrow">FAQ</div>
@@ -671,14 +687,16 @@
   </div>
 </section>
 
-<section class="final" data-scene="final" aria-labelledby="final-title">
+<section class="final" aria-labelledby="final-title">
   <div class="wrap">
-    <div class="lightbar" aria-hidden="true"></div>
-    <h2 id="final-title" class="reveal">Made by an Ocean owner, for Ocean owners.</h2>
-    <p class="reveal">Plug in an adapter, open the app, and see what your car has been trying to tell you.</p>
-    <div class="hero-ctas reveal">
-      <a class="btn btn-primary" href="#download">Download Ocean Live</a>
-      <a class="btn btn-ghost" href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps" rel="noopener">View on GitHub</a>
+    <div class="panel reveal">
+      <h2 id="final-title">Made by an Ocean owner, for Ocean owners.</h2>
+      <p>Plug in an adapter, open the app, and see what your car has been trying to tell you. Or give the Ocean's own screen a sunnier home.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary" href="#download">Download Ocean Live</a>
+        <a class="btn btn-ghost" href="/driftwood">Get Driftwood</a>
+        <a class="btn btn-ghost" href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps" rel="noopener">View on GitHub</a>
+      </div>
     </div>
   </div>
 </section>
@@ -686,19 +704,23 @@
 </main>
 
 <footer class="site-footer">
+  <svg class="foot-waves" viewBox="0 0 1440 44" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 18 C 240 0, 480 36, 720 18 S 1200 0, 1440 18 V44 H0 Z" fill="#ead0a0"/><path d="M0 26 C 240 10, 480 42, 720 26 S 1200 10, 1440 26 V44 H0 Z" fill="#f3dcb0"/></svg>
   <div class="wrap">
     <div class="foot-grid">
       <div class="foot-brand">
         <a class="brand" href="/">
-          <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+          <span class="brand-logo"><img src="/img/driftwood-mark.svg" width="38" height="38" alt="" decoding="async"></span>
           Ocean Live
         </a>
-        <p>Battery, 12V, trips and fault codes for the Fisker Ocean, read from the car through a Bluetooth OBD adapter.</p>
+        <p>Driftwood for the Ocean's screens, and the Ocean Live app: battery, 12V, trips and fault codes, read from the car through a Bluetooth OBD adapter.</p>
       </div>
       <div>
-        <h2>App</h2>
+        <h2>Apps</h2>
         <ul>
           <li><a href="/#download">Download</a></li>
+          <li><a href="/driftwood">Driftwood</a></li>
+          <li><a href="/driftwood-guide">Driftwood guide</a></li>
+          <li><a href="/driftwood/report">Report a Driftwood problem</a></li>
           <li><a href="/releases">Releases</a></li>
           <li><a href="/roadmap">Roadmap</a></li>
           <li><a href="/help">Help</a></li>
@@ -714,6 +736,7 @@
         <h2>Project</h2>
         <ul>
           <li><a href="/about">About</a></li>
+          <li><a href="/plan">The plan</a></li>
           <li><a href="/press">Press kit</a></li>
           <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps" rel="noopener">GitHub</a></li>
           <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/blob/main/LICENSE" rel="noopener">License</a></li>

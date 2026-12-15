@@ -1,4 +1,4 @@
-// Nova beta sign-up. Same-origin POST to /api/signup; native form submission is blocked by the
+// Driftwood beta sign-up. Same-origin POST to /api/signup; native form submission is blocked by the
 // CSP (form-action 'none'). The questions are in index.html: this reads whatever is there.
 document.documentElement.classList.replace("no-js", "js");
 

@@ -42,12 +42,12 @@ export interface Item {
 export const CATALOG: Item[] = [
   { sku: "hsd-z-05", name: "HSD video cable, Z-code, 0.5 m", description: "Replacement HSD video cable with Z-code connectors, 0.5 m long.", price: 3900, max: 4, orderable: true },
   { sku: "hsd-coupler", name: "HSD screen bypass coupler", description: "Z-code coupler: plugs the car's screen cable straight back into the ICC path.", price: 2900, max: 4, orderable: true },
-  { sku: "lead-power", name: "Nova power lead", description: "Micro-Fit 2x3, wired 1:1, 30 cm.", price: 1900, max: 4, orderable: true },
-  { sku: "lead-can", name: "Nova CAN lead", description: "JST GH 11-pin, wired 1:1, 20 cm, twisted pair.", price: 1500, max: 4, orderable: true },
+  { sku: "lead-power", name: "Driftwood power lead", description: "Micro-Fit 2x3, wired 1:1, 30 cm.", price: 1900, max: 4, orderable: true },
+  { sku: "lead-can", name: "Driftwood CAN lead", description: "JST GH 11-pin, wired 1:1, 20 cm, twisted pair.", price: 1500, max: 4, orderable: true },
   { sku: "lead-wake", name: "Video card wake lead", description: "JST GH 4-pin, wired 1:1, 50 cm.", price: 1200, max: 4, orderable: true },
   { sku: "fuse-5a-5", name: "5 A mini blade fuses", description: "Pack of 5.", price: 600, max: 4, orderable: true },
   {
-    sku: "install-kit", name: "SuperNova install kit",
+    sku: "install-kit", name: "Driftwood Harbor install kit",
     description: "ICC connector board, power and CAN leads, wake leads and a fuse.",
     price: 9900, max: 1, orderable: false, note: "Coming soon: after it's been tested in a car",
   },

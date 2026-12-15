@@ -7,8 +7,8 @@
 <meta name="description" content="The Fisker Ocean overhead console module (OHC): what Ocean Live reads from it and what it can and can't do with it.">
 <link rel="canonical" href="https://oceanlive.org/modules/ohc">
 <meta property="og:url" content="https://oceanlive.org/modules/ohc">
-<meta name="theme-color" content="#0B2545">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#fbf4e6">
+<meta name="color-scheme" content="light">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -22,29 +22,29 @@
 <meta property="og:image:height" content="512">
 <meta property="og:image:alt" content="The Ocean Live app icon">
 <meta name="twitter:card" content="summary">
-<link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
 <script src="/app.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="paper" aria-hidden="true"></div>
 <div class="progress" aria-hidden="true"><i></i></div>
 
 <header class="site-header" id="top">
   <nav class="wrap nav" aria-label="Main">
     <a class="brand" href="/" aria-label="Ocean Live home">
-      <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+      <span class="brand-logo"><img src="/img/driftwood-mark.svg" width="38" height="38" alt="" decoding="async"></span>
       Ocean Live
     </a>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
     <ul class="nav-links" id="nav-links">
-      <li><a href="/#features">Features</a></li>
+      <li><a href="/driftwood">Driftwood</a></li>
+      <li><a href="/#app">Phone app</a></li>
+      <li><a href="/#family">Hardware</a></li>
       <li><a href="/help">Help</a></li>
       <li><a href="/codes">Fault codes</a></li>
-      <li><a href="/calculators">Calculators</a></li>
-      <li><a href="/releases">Releases</a></li>
-      <li><a href="/roadmap">Roadmap</a></li>
+      <li><a href="/driftwood/report">Report a problem</a></li>
       <li><a href="/site-index">All pages</a></li>
       <li class="nav-menu-only"><a href="/#download">Downloads</a></li>
     </ul>
@@ -53,13 +53,23 @@
 </header>
 
 <main id="main">
-<section class="doc-hero">
+<section class="beach doc-hero">
+  <svg class="beach-sun" viewBox="0 0 220 220" aria-hidden="true" focusable="false"><circle cx="110" cy="110" r="108" fill="#ffc861" opacity=".25"/><circle cx="110" cy="110" r="74" fill="#ffc861"/></svg>
   <div class="wrap narrow">
-    <div class="lightbar" aria-hidden="true"></div>
-    <div class="eyebrow">Module</div>
-    <h1>OHC</h1>
-    <p>Overhead console</p>
+    <div class="shell-panel">
+      <div class="eyebrow">Module</div>
+      <h1>OHC</h1>
+      <p>Overhead console</p>
+    </div>
   </div>
+  <svg class="beach-waves" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <path class="w1" d="M-40 62 C 160 34, 340 92, 540 62 S 900 32, 1080 62 S 1320 92, 1480 60 V200 H-40 Z" fill="#5cb8c9"/>
+    <path class="w2" d="M-40 98 C 180 72, 380 122, 600 96 S 960 70, 1160 100 S 1380 118, 1480 94 V200 H-40 Z" fill="#2c8fa6"/>
+    <path d="M0 132 C 220 108, 420 154, 660 130 S 1000 110, 1220 134 S 1380 148, 1440 132 V200 H0 Z" fill="#0b4f6c"/>
+    <path d="M0 162 C 260 144, 520 180, 820 160 S 1240 144, 1440 160 V200 H0 Z" fill="#ead0a0"/>
+    <path d="M0 172 C 260 156, 520 190, 820 170 S 1240 154, 1440 170 V200 H0 Z" fill="#f3dcb0"/>
+    <path d="M0 190 C 300 180, 600 198, 900 188 S 1300 182, 1440 190 V200 H0 Z" fill="#fbf4e6"/>
+  </svg>
 </section>
 
 <article class="doc">
@@ -95,19 +105,23 @@
 </main>
 
 <footer class="site-footer">
+  <svg class="foot-waves" viewBox="0 0 1440 44" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 18 C 240 0, 480 36, 720 18 S 1200 0, 1440 18 V44 H0 Z" fill="#ead0a0"/><path d="M0 26 C 240 10, 480 42, 720 26 S 1200 10, 1440 26 V44 H0 Z" fill="#f3dcb0"/></svg>
   <div class="wrap">
     <div class="foot-grid">
       <div class="foot-brand">
         <a class="brand" href="/">
-          <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+          <span class="brand-logo"><img src="/img/driftwood-mark.svg" width="38" height="38" alt="" decoding="async"></span>
           Ocean Live
         </a>
-        <p>Battery, 12V, trips and fault codes for the Fisker Ocean, read from the car through a Bluetooth OBD adapter.</p>
+        <p>Driftwood for the Ocean's screens, and the Ocean Live app: battery, 12V, trips and fault codes, read from the car through a Bluetooth OBD adapter.</p>
       </div>
       <div>
-        <h2>App</h2>
+        <h2>Apps</h2>
         <ul>
           <li><a href="/#download">Download</a></li>
+          <li><a href="/driftwood">Driftwood</a></li>
+          <li><a href="/driftwood-guide">Driftwood guide</a></li>
+          <li><a href="/driftwood/report">Report a Driftwood problem</a></li>
           <li><a href="/releases">Releases</a></li>
           <li><a href="/roadmap">Roadmap</a></li>
           <li><a href="/help">Help</a></li>
@@ -123,6 +137,7 @@
         <h2>Project</h2>
         <ul>
           <li><a href="/about">About</a></li>
+          <li><a href="/plan">The plan</a></li>
           <li><a href="/press">Press kit</a></li>
           <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps" rel="noopener">GitHub</a></li>
           <li><a href="https://github.com/JusticeRox98577/Fisker-Ocean-Apps/blob/main/LICENSE" rel="noopener">License</a></li>

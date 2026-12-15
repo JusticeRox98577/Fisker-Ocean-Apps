@@ -1,4 +1,4 @@
-// /nova-launcher: version, size and SHA-256 of the Nova launcher from /downloads/nova/latest.json
+// /driftwood: version, size and SHA-256 of the Driftwood launcher from /downloads/nova/latest.json
 // (written by site/tools/downloads.mjs, served by src/worker.js). Without it the button is hidden and
 // the page says the first release is on its way.
 (function () {
@@ -17,7 +17,7 @@
       var version = typeof rel.short === "string" && /^\d+(\.\d+)+$/.test(rel.short) ? rel.short : "";
       var name = typeof f.name === "string" && /^[\w.-]+\.apk$/.test(f.name) ? f.name : "OceanLive-Nova.apk";
       a.setAttribute("download", name);
-      a.textContent = "Download the Nova launcher" + (version ? " " + version : "");
+      a.textContent = "Download the Driftwood launcher" + (version ? " " + version : "");
       meta.textContent = name + " · " + (f.size / 1048576).toFixed(1) + " MB · signed with the official Ocean Live key · Android 11 or newer";
       var d = document.createElement("details");
       d.className = "file-hash";

@@ -1,11 +1,11 @@
 # Ocean Live privacy policy
 
-Last updated: 14 December 2026 (added: Nova reports)
+Last updated: 15 December 2026 (Driftwood is now called Driftwood; nothing else changed)
 
 Ocean Live is an independent app for Fisker Ocean owners, made by Ocean Live LLC, a Washington
 company founded by an Ocean owner, Justice MontgomeryWalkup. Ocean Live LLC is responsible for the
 data described here. This policy covers the Android, Wear OS, iPhone and Apple Watch apps,
-the Ocean Live mailing list, the Nova hardware beta sign-up and the Nova report form.
+the Ocean Live mailing list, the Driftwood hardware beta sign-up and the Driftwood report form.
 
 ## The short version
 
@@ -25,13 +25,13 @@ the Ocean Live mailing list, the Nova hardware beta sign-up and the Nova report 
 * The mailing list on oceanlive.org is separate from the app and only for people who sign up
   and confirm. It keeps your email address and language until you unsubscribe. Testers may be
   asked once by email whether they want to join. See [Mailing list](#mailing-list).
-* The Nova hardware beta sign-up at hardware.oceanlive.org is separate too. It keeps what you
+* The Driftwood hardware beta sign-up at hardware.oceanlive.org is separate too. It keeps what you
   fill in (your email address, your top five features and any details you add) so the
-  developer can plan Nova and pick testers. Only the developer can read it; the page shows
-  totals only. See [Nova hardware beta](#nova-hardware-beta-only-if-you-sign-up).
-* A Nova report sent on oceanlive.org/nova/report goes privately to the Ocean Live team only
+  developer can plan Driftwood and pick testers. Only the developer can read it; the page shows
+  totals only. See [Driftwood hardware beta](#driftwood-hardware-beta-only-if-you-sign-up).
+* A Driftwood report sent on oceanlive.org/driftwood/report goes privately to the Ocean Live team only
   (stored, and emailed with its photos), and is deleted after 12 months. See
-  [Nova reports](#nova-reports-only-if-you-send-one).
+  [Driftwood reports](#driftwood-reports-only-if-you-send-one).
 * Questions (and, unless you turn it off, your car's latest readings) are answered by Claude,
   an AI made by Anthropic, through a small server the developer runs. To answer, Claude can
   also search the web through Anthropic (search terms made from your question go to
@@ -435,16 +435,16 @@ counts as personal data. Email justice@oceanlive.org to have it removed (you cou
 invited again). The legal basis in the EU and UK is legitimate interests: asking testers once,
 and respecting the answer.
 
-## Nova hardware beta (only if you sign up)
+## Driftwood hardware beta (only if you sign up)
 
-At hardware.oceanlive.org you can sign up to beta test Nova, the add-on hardware for the Fisker
+At hardware.oceanlive.org you can sign up to beta test Driftwood hardware (formerly Nova), the add-on hardware for the Fisker
 Ocean that the developer is building. It is separate from the app, your account and the mailing
 list: signing up doesn't create an account or add you to the news emails.
 
 What is stored, in a Cloudflare D1 database that only the developer can read:
 
 * your email address, and whatever else you choose to fill in: your name, country or region,
-  which Ocean you have, which phone you use, which Nova products you'd like to test, your five
+  which Ocean you have, which phone you use, which Driftwood products you'd like to test, your five
   most important features in order, a feature you wrote in, whether you'd install it yourself,
   and your notes;
 * when you signed up and when you last changed your answer (signing up again with the same
@@ -459,10 +459,10 @@ hour, stored only as a hash of the IP address and deleted within a day. That cou
 to your email address.
 
 What everyone can see: only totals, on hardware.oceanlive.org: how many people signed up, how
-many are interested in each Nova product, and how many test boards are taken. Never your name,
+many are interested in each Driftwood product, and how many test boards are taken. Never your name,
 email address or answers.
 
-Why: to plan Nova (which features matter most) and to pick beta testers and email them about the
+Why: to plan Driftwood (which features matter most) and to pick beta testers and email them about the
 beta. Your answers are never sold or shared, and never used for anything else.
 
 Who processes it: **Cloudflare** stores it and runs the server. If you are picked, the
@@ -471,15 +471,15 @@ and a copy is kept in the developer's mailbox on the Ocean Live mail server. The
 sets no cookies. (Its admin page, for the developer only, sets one strictly necessary sign-in
 cookie.)
 
-How long: until the Nova beta is over, or until you ask for it to be deleted, whichever comes
+How long: until the Driftwood beta is over, or until you ask for it to be deleted, whichever comes
 first. Email justice@oceanlive.org to have your answer deleted, or to ask what is held.
 
 The legal basis in the EU and UK is your consent, given when you sign up, which you can withdraw
 at any time by asking for your answer to be deleted.
 
-## Nova pre-orders (only if you reserve)
+## Driftwood pre-orders (only if you reserve)
 
-At preorder.oceanlive.org you can reserve Nova hardware (the Nova Light, SuperNova, Nova Flare or Nova Quasar) from Ocean Live LLC.
+At preorder.oceanlive.org you can reserve Driftwood hardware (the Driftwood Buoy, Driftwood Harbor, Nova Flare or Nova Quasar) from Ocean Live LLC.
 Reserving is free and takes no payment details. It is separate from the app, your account, the
 mailing list and the beta sign-up.
 
@@ -515,14 +515,14 @@ justice@oceanlive.org to have yours deleted, or to ask what is held.
 The legal basis in the EU and UK is taking steps at your request before entering into a
 contract, and then performing it.
 
-## Nova reports (only if you send one)
+## Driftwood reports (only if you send one)
 
-At oceanlive.org/nova/report, owners can send the Ocean Live team a problem, idea or question
-about Nova, the launcher on the Ocean's center screen. It replaced the public GitHub issue form,
+At oceanlive.org/driftwood/report, owners can send the Ocean Live team a problem, idea or question
+about Driftwood (formerly Nova), the launcher on the Ocean's center screen. It replaced the public GitHub issue form,
 so reports are no longer public.
 
-What is sent and stored: your Discord username, the kind of report, your Nova version and build
-number, your car's software version, how Nova was installed, and whatever else you choose to fill
+What is sent and stored: your Discord username, the kind of report, your Driftwood version and build
+number, your car's software version, how Driftwood was installed, and whatever else you choose to fill
 in (the ICC app string, other apps you use, a feedback number, what happened, how to make it happen
 again, up to 3 photos or screenshots, and an email address if you want a reply by email). Large
 photos are made smaller in your browser before they are sent. The location (GPS), camera and other
@@ -538,7 +538,7 @@ used for nothing else and never added to the mailing list. To limit abuse, the s
 and attempts per network for an hour, kept only as a hash of the IP address with a random secret
 salt, and deleted within two days. Your IP address itself is not stored with the report.
 
-Why: to find and fix problems in Nova, to plan what comes next, and to reach you on Discord (or by
+Why: to find and fix problems in Driftwood, to plan what comes next, and to reach you on Discord (or by
 email, if you gave one) with questions about your report. Never sold or shared, and never used for
 anything else.
 
@@ -570,16 +570,16 @@ counts as personal data. Email justice@oceanlive.org to have it removed (you cou
 invited again). The legal basis in the EU and UK is legitimate interests: asking testers once,
 and respecting the answer.
 
-## Nova hardware beta (only if you sign up)
+## Driftwood hardware beta (only if you sign up)
 
-At hardware.oceanlive.org you can sign up to beta test Nova, the add-on hardware for the Fisker
+At hardware.oceanlive.org you can sign up to beta test Driftwood hardware (formerly Nova), the add-on hardware for the Fisker
 Ocean that the developer is building. It is separate from the app, your account and the mailing
 list: signing up doesn't create an account or add you to the news emails.
 
 What is stored, in a Cloudflare D1 database that only the developer can read:
 
 * your email address, and whatever else you choose to fill in: your name, country or region,
-  which Ocean you have, which phone you use, which Nova products you'd like to test, your five
+  which Ocean you have, which phone you use, which Driftwood products you'd like to test, your five
   most important features in order, a feature you wrote in, whether you'd install it yourself,
   and your notes;
 * when you signed up and when you last changed your answer (signing up again with the same
@@ -594,10 +594,10 @@ hour, stored only as a hash of the IP address and deleted within a day. That cou
 to your email address.
 
 What everyone can see: only totals, on hardware.oceanlive.org: how many people signed up, how
-many are interested in each Nova product, and how many test boards are taken. Never your name,
+many are interested in each Driftwood product, and how many test boards are taken. Never your name,
 email address or answers.
 
-Why: to plan Nova (which features matter most) and to pick beta testers and email them about the
+Why: to plan Driftwood (which features matter most) and to pick beta testers and email them about the
 beta. Your answers are never sold or shared, and never used for anything else.
 
 Who processes it: **Cloudflare** stores it and runs the server. If you are picked, the
@@ -606,15 +606,15 @@ and a copy is kept in the developer's mailbox on the Ocean Live mail server. The
 sets no cookies. (Its admin page, for the developer only, sets one strictly necessary sign-in
 cookie.)
 
-How long: until the Nova beta is over, or until you ask for it to be deleted, whichever comes
+How long: until the Driftwood beta is over, or until you ask for it to be deleted, whichever comes
 first. Email justice@oceanlive.org to have your answer deleted, or to ask what is held.
 
 The legal basis in the EU and UK is your consent, given when you sign up, which you can withdraw
 at any time by asking for your answer to be deleted.
 
-## Nova pre-orders (only if you reserve)
+## Driftwood pre-orders (only if you reserve)
 
-At preorder.oceanlive.org you can reserve Nova hardware (the Nova Light, SuperNova, Nova Flare or Nova Quasar) from Ocean Live LLC.
+At preorder.oceanlive.org you can reserve Driftwood hardware (the Driftwood Buoy, Driftwood Harbor, Nova Flare or Nova Quasar) from Ocean Live LLC.
 Reserving is free and takes no payment details. It is separate from the app, your account, the
 mailing list and the beta sign-up.
 
@@ -650,14 +650,14 @@ justice@oceanlive.org to have yours deleted, or to ask what is held.
 The legal basis in the EU and UK is taking steps at your request before entering into a
 contract, and then performing it.
 
-## Nova reports (only if you send one)
+## Driftwood reports (only if you send one)
 
-At oceanlive.org/nova/report, owners can send the Ocean Live team a problem, idea or question
-about Nova, the launcher on the Ocean's center screen. It replaced the public GitHub issue form,
+At oceanlive.org/driftwood/report, owners can send the Ocean Live team a problem, idea or question
+about Driftwood (formerly Nova), the launcher on the Ocean's center screen. It replaced the public GitHub issue form,
 so reports are no longer public.
 
-What is sent and stored: your Discord username, the kind of report, your Nova version and build
-number, your car's software version, how Nova was installed, and whatever else you choose to fill
+What is sent and stored: your Discord username, the kind of report, your Driftwood version and build
+number, your car's software version, how Driftwood was installed, and whatever else you choose to fill
 in (the ICC app string, other apps you use, a feedback number, what happened, how to make it happen
 again, up to 3 photos or screenshots, and an email address if you want a reply by email). Large
 photos are made smaller in your browser before they are sent. Please don't include your VIN, your
@@ -672,7 +672,7 @@ attempts per network for an hour, kept only as a hash of the IP address with a r
 and deleted within a day.
 Your IP address itself is not stored with the report.
 
-Why: to find and fix problems in Nova, to plan what comes next, and to reach you on Discord (or by
+Why: to find and fix problems in Driftwood, to plan what comes next, and to reach you on Discord (or by
 email, if you gave one) with questions about your report. Never sold or shared, and never used for
 anything else.
 

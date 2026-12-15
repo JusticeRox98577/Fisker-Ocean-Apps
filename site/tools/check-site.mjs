@@ -8,6 +8,7 @@ import { join, dirname, relative, resolve, extname } from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { NAV } from "./site-layout.mjs";
 
 const ROOT = fileURLToPath(new URL("../public/", import.meta.url));
 const files = [];
@@ -87,9 +88,16 @@ for (const f of files.filter((f) => f.endsWith(".html"))) {
 }
 
 // JS modules: static imports, dynamic imports, fetch and loaded scripts.
-// src/report.js holds the Nova report endpoint that src/worker.js routes to.
+// src/report.js holds the Driftwood report endpoint that src/worker.js routes to.
 const workerSrc = ["worker.js", "report.js"].map((f) => readFileSync(fileURLToPath(new URL(`../src/${f}`, import.meta.url)), "utf8")).join("\n");
-const importMap = JSON.parse(readFileSync(join(ROOT, "index.html"), "utf8").match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+// The import map (three.js) is on the pages with 3D (/inside); all of them carry the same one.
+const importMap = (() => {
+  for (const f of files.filter((f) => f.endsWith(".html"))) {
+    const m = readFileSync(f, "utf8").match(/<script type="importmap">([\s\S]*?)<\/script>/);
+    if (m) return JSON.parse(m[1]).imports;
+  }
+  return {};
+})();
 function resolveSpecifier(spec, from) {
   if (spec.startsWith("/")) return join(ROOT, spec);
   if (spec.startsWith(".")) return resolve(dirname(from), spec);
@@ -185,14 +193,48 @@ for (const f of files.filter((f) => f.endsWith(".css"))) {
 
 // The document pages are written by tools/build-pages.mjs: public/ must match what it writes, or the next
 // build-all would undo a hand edit (it once nearly dropped the pre-order and Stripe sections of the privacy policy).
-try {
-  execFileSync(process.execPath, [fileURLToPath(new URL("build-pages.mjs", import.meta.url))], {
-    env: { ...process.env, PAGES_CHECK: "1" },
-    encoding: "utf8",
-  });
-} catch (e) {
-  for (const line of String(e.stdout ?? "").split("\n").filter((l) => l.startsWith("STALE"))) fail("build-pages", line.slice(6));
-  if (!String(e.stdout ?? "").includes("STALE")) fail("build-pages", String(e.stderr || e.message).trim().split("\n")[0]);
+// The same for the shell around the hand-written pages (tools/build-shell.mjs).
+for (const tool of ["build-pages", "build-shell"]) {
+  try {
+    execFileSync(process.execPath, [fileURLToPath(new URL(`${tool}.mjs`, import.meta.url))], {
+      env: { ...process.env, PAGES_CHECK: "1" },
+      encoding: "utf8",
+    });
+  } catch (e) {
+    for (const line of String(e.stdout ?? "").split("\n").filter((l) => l.startsWith("STALE"))) fail(tool, line.slice(6));
+    if (!String(e.stdout ?? "").includes("STALE")) fail(tool, String(e.stderr || e.message).trim().split("\n")[0]);
+  }
+}
+
+// Readability (brand/driftwood.md): no text smaller than 13px in the site's own stylesheets, body copy 17px+.
+for (const f of files.filter((f) => f.endsWith(".css"))) {
+  const css = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const m of css.matchAll(/font(?:-size)?:\s*(?:[0-9]{3}\s+)?([0-9.]+)(px|rem|em)\b/g)) {
+    const px = m[2] === "px" ? Number(m[1]) : Number(m[1]) * 16;
+    checked++;
+    if (m[2] !== "em" && px < 13) fail(rel(f), `text smaller than 13px: "${m[0]}"`);
+  }
+  // Body copy (paragraphs, list items, help and consent lines) is 17px or more. Labels, tags and the
+  // small print inside the phone and car-screen mock-ups may be smaller (still 13px or more).
+  const MOCKUP = /\.(fault|tile|mock|seg|watch|scan|ring|chip|graph|carscreen|stat|figure|dl-head)\b/;
+  const BODY = /(^|[\s>+~,])(p|li)\b|-(help|consent|meta|status|error|note)\b|\.list-nojs|\.report-files|\.notice/;
+  for (const r of css.matchAll(/([^{}@;]+)\{([^{}]*)\}/g)) {
+    const sel = r[1].trim();
+    const fs = r[2].match(/font(?:-size)?:\s*(?:[0-9]{3}\s+)?([0-9.]+)(px|rem)\b/);
+    if (!fs || MOCKUP.test(sel) || !BODY.test(sel) || /::?(before|after|marker)/.test(sel)) continue;
+    const px = fs[2] === "px" ? Number(fs[1]) : Number(fs[1]) * 16;
+    if (px < 17) fail(rel(f), `body text under 17px: "${sel} { ${fs[0]} }"`);
+  }
+}
+
+// One main navigation: the hand-written home page lists the same labels, in the same order, as the
+// generated pages (NAV in tools/site-layout.mjs).
+{
+  const home = readFileSync(join(ROOT, "index.html"), "utf8");
+  const list = home.slice(home.indexOf('<ul class="nav-links"'), home.indexOf("</ul>", home.indexOf('<ul class="nav-links"')));
+  const labels = [...list.matchAll(/<li>\s*<a [^>]*>([^<]+)<\/a>/g)].map((m) => m[1].trim());
+  checked++;
+  if (labels.join("|") !== NAV.map(([, l]) => l).join("|")) fail("index.html", `main navigation differs from NAV in site-layout.mjs: ${labels.join(", ")}`);
 }
 
 // Sizes worth watching.

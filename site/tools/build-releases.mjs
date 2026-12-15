@@ -42,6 +42,10 @@ const getIt = `<h2 id="get">Get it</h2>
       <li>iPhone and Apple Watch: <a href="https://testflight.apple.com/join/5CEUXxa2" rel="noopener">the TestFlight beta</a>.</li>
     </ul>`;
 
+// The changelog is history, so it keeps the names each release shipped with. Say so once at the top.
+const oldNames = `
+    <div class="callout"><p>Before December 2026, Driftwood was called Nova (SuperNova = Driftwood Harbor, Nova Light = Driftwood Buoy). Older entries use the old names.</p></div>`;
+
 let count = 0;
 page({
   file: "releases.html",
@@ -49,7 +53,7 @@ page({
   description: `Every Ocean Live release, newest first: what changed in each version of the Fisker Ocean app. The latest is ${latest}.`,
   canonical: "https://oceanlive.org/releases",
   body: docPage(docHero("Releases", "What's new in Ocean Live", `Every version, newest first. The latest is ${latest}.`), `
-    ${crumbs([["/", "Home"], [null, "Releases"]])}
+    ${crumbs([["/", "Home"], [null, "Releases"]])}${oldNames}
     <ul class="toc" aria-label="Versions">
 ${upcoming && upcoming.bullets.length ? `      <li><a href="#next">Coming next</a></li>\n` : ""}${releases.map((r) => `      <li><a href="#v${slug(r.title)}">${r.title}</a></li>`).join("\n")}
     </ul>
@@ -75,7 +79,7 @@ releases.forEach((r, i) => {
     description: `What changed in Ocean Live ${r.title} for the Fisker Ocean: ${summary(r.bullets)}.`,
     canonical: `https://oceanlive.org/releases/${slug(r.title)}`,
     body: docPage(docHero("Release", `Ocean Live ${r.title}`, i === 0 ? "The latest release." : `An earlier release. The latest is <a href="/releases/${slug(latest)}">${latest}</a>.`), `
-    ${crumbs([["/", "Home"], ["/releases", "Releases"], [null, r.title]])}
+    ${crumbs([["/", "Home"], ["/releases", "Releases"], [null, r.title]])}${oldNames}
     <h2 id="changes">What changed</h2>
     ${list(r.bullets)}
 ${i === 0 ? `

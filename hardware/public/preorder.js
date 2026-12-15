@@ -56,7 +56,7 @@ function renderPrices() {
       card.querySelector("[data-reserved]").textContent = String(p.reserved);
       card.querySelector("[data-goal]").textContent = String(p.goal);
       card.querySelector("[data-bar]").style.width = `${Math.min(100, (100 * p.reserved) / p.goal)}%`;
-      // one tier (the SuperNova): a flat price, no steps to show
+      // one tier (the Driftwood Harbor): a flat price, no steps to show
       const flat = p.tiers.length < 2;
       const next = p.tiers.find(([from]) => from > p.reserved);
       card.querySelector("[data-next]").textContent = flat ? "one price for everyone"
@@ -217,7 +217,7 @@ const tracker = $("tracker");
 let builds = null;
 
 async function openTracker(id) {
-  $("t-title").textContent = `${product(id)?.name || "Nova"} build tracker`;
+  $("t-title").textContent = `${product(id)?.name || "Driftwood"} build tracker`;
   $("t-list").replaceChildren();
   $("t-line").textContent = "Loading…";
   showDialog(tracker);

@@ -1,0 +1,38 @@
+{
+  // Private preview of the website (owner only, temporary): the same code and pages as wrangler.jsonc, as a
+  // separate Worker on workers.dev only, with no custom domains and no daily clean-up. Every request goes
+  // through the Worker, which refuses anyone without the PREVIEW_KEY secret's cookie (src/worker.js
+  // previewGate). Deployed from the driftwood-preview branch by its own Workers Builds trigger. Delete this
+  // Worker and the branch when the preview is no longer needed.
+  "name": "driftwood-preview",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash",
+    "run_worker_first": true
+  },
+  "r2_buckets": [
+    { "binding": "DOWNLOADS", "bucket_name": "ocean-live-downloads" }
+  ],
+  "services": [
+    { "binding": "MAIL", "service": "ocean-live-mail" },
+    { "binding": "NOTIFY", "service": "ocean-live-mail", "entrypoint": "Notify" },
+    { "binding": "ASK", "service": "ocean-live-ask" }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "REPORT_LIMITS", "class_name": "ReportLimits" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ReportLimits"] }],
+  "vars": {
+    "REPORT_FROM": "nova@oceanlive.org",
+    "REPORTS_PER_IP_HOUR": "5",
+    "REPORTS_PER_DAY": "100",
+    "REPORT_TRIES_PER_IP_HOUR": "20",
+    "REPORT_EMAILS_PER_DAY": "20"
+  }
+}

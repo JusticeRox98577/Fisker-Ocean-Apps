@@ -107,6 +107,9 @@ function renderCart() {
     : lines.length && shipping ? `Free shipping from ${money(shop.freeFrom)}: add ${money(shop.freeFrom - subtotal)} more.`
     : `Shipping is ${money(shop.shipping)}, free from ${money(shop.freeFrom)}.`;
   $("checkout").disabled = !lines.length || !shop.open;
+  // Say why Checkout can't be pressed yet (empty when it can).
+  $("checkout-hint").textContent = !lines.length ? "Add a part to your cart to check out."
+    : !shop.open ? "Online checkout isn't open yet." : "";
 }
 
 async function load() {

@@ -76,7 +76,7 @@ export const LIGHT_BUNDLE_OFF = 5000;
 // product off the site without touching anyone who already reserved it.
 export const PRODUCTS: Record<string, Product> = {
   light: {
-    name: "Nova Light",
+    name: "Driftwood Buoy",
     tiers: [[1, 17900], [25, 16900], [50, 15900], [100, 14900]],
     price: 0,
     deposit: 10000,
@@ -84,7 +84,7 @@ export const PRODUCTS: Record<string, Product> = {
     blurb: "the cellular CAN reader: charge, 12V, location and alerts in the app, from anywhere",
   },
   supernova: {
-    name: "SuperNova",
+    name: "Driftwood Harbor",
     // One price, everything included (both video cards, the ICC connector board, 8 GB / 32 GB, all cables,
     // 3 years of hardware and support). It was $599 → $499; those reservations keep their price.
     tiers: [[1, 79900]],
@@ -94,35 +94,35 @@ export const PRODUCTS: Record<string, Product> = {
     blurb: "everything in one box: Android on the center screen and the driver display, live data, its own LTE, and remote lock and climate, with 3 years of hardware and support",
   },
   flare: {
-    name: "Nova Flare",
+    name: "Driftwood Flare",
     tiers: [[1, 47000], [25, 45500], [50, 43500], [100, 39900]],
     price: 0,
     deposit: 10000,
     goal: 10,
-    blurb: "Android on the center screen, working with your Nova Light",
+    blurb: "Android on the center screen, working with your Driftwood Buoy",
     needsLight: true,
     // Retired 2026-12: the SuperNova does everything it did.
     retired: true,
   },
   quasar: {
-    name: "Nova Quasar",
+    name: "Driftwood Quasar",
     tiers: [[1, 50000], [25, 48500], [50, 46500], [100, 42900]],
     price: 0,
     deposit: 10000,
     goal: 10,
-    blurb: "Android on the center screen with its own LTE for streaming, working with your Nova Light",
+    blurb: "Android on the center screen with its own LTE for streaming, working with your Driftwood Buoy",
     needsLight: true,
     // Retired 2026-12: the SuperNova does everything it did.
     retired: true,
   },
   // EDIT: early research, so only an interest list to see how many people want it.
   assist: {
-    name: "Nova Drive Assist",
+    name: "Driftwood Drive Assist",
     tiers: [[1, 0]],
     price: 0,
     deposit: 0,
     goal: 0,
-    blurb: "driver assistance from the Ocean's own cameras, an add-on for the SuperNova. It's early research, not a product yet",
+    blurb: "driver assistance from the Ocean's own cameras, an add-on for the Driftwood Harbor. It's early research, not a product yet",
     interest: true,
   },
 };
@@ -136,7 +136,7 @@ const WARRANTY_IN_PRICE = new Set(["supernova"]);
 
 // EDIT: bump when the first-generation disclosure (public/preorder.html, #disclosure) changes, so each
 // signature records which text was signed.
-export const DISCLOSURE_VERSION = "2026-12-02.3";
+export const DISCLOSURE_VERSION = "2026-12-15.1";
 
 for (const p of Object.values(PRODUCTS)) p.price = p.tiers[0][1];
 
@@ -227,10 +227,10 @@ export async function lookup(env: Env, body: Record<string, unknown>): Promise<R
     updates.push(env.DB.prepare("UPDATE preorders SET token_hash = ?2 WHERE id = ?1").bind(r.id, await sha256(token)));
     lines.push(`${PRODUCTS[r.product]?.name ?? r.product}${r.status === "cancelled" ? " (cancelled)" : ""}:\n${link(env, token)}`);
   }
-  const sent = await sendEmail(env, { label: "Nova pre-order",
+  const sent = await sendEmail(env, { label: "Driftwood pre-order",
     to: email,
-    subject: "Your Nova order status",
-    text: `Hi,\n\nHere's the status of your Nova ${results.length === 1 ? "reservation" : "reservations"} (these links replace any older ones):\n\n${lines.join("\n\n")}\n\nJustice\nOcean Live LLC`,
+    subject: "Your Driftwood order status",
+    text: `Hi,\n\nHere's the status of your Driftwood ${results.length === 1 ? "reservation" : "reservations"} (these links replace any older ones):\n\n${lines.join("\n\n")}\n\nJustice\nOcean Live LLC`,
   });
   if (!sent.ok) return json({ error: "Couldn't send the email. Please try again in a few minutes." }, 502);
   await env.DB.batch(updates);
@@ -314,7 +314,7 @@ async function oldPaymentsNotice(env: Env, r: Row): Promise<void> {
   const left = unrefunded(r);
   if (!left) return;
   const who = r.name ? `${r.name} (${r.email})` : r.email;
-  const x = await sendEmail(env, { label: "Nova pre-order", to: env.ADMIN_EMAIL,
+  const x = await sendEmail(env, { label: "Driftwood pre-order", to: env.ADMIN_EMAIL,
     subject: `${PRODUCTS[r.product]?.name ?? r.product}: ${who} reserved again with a refund still due`,
     text: `${who} cancelled, then reserved again. ${dollars(left)} they paid before hasn't been refunded yet: refund it in Stripe ` +
       `(${[r.deposit_pi, r.balance_pi].filter(Boolean).join(", ")}). The new reservation starts with no payments.` });
@@ -372,11 +372,11 @@ function link(env: Env, token: string): string {
 function confirmEmail(p: Product, price: number, lightPrice: number, name: string, url: string, bundle: string, signed: string, site: string): { subject: string; text: string } {
   const light = PRODUCTS.light;
   const extra = bundle === "light"
-    ? `It works together with a Nova Light, so a Nova Light is reserved with it at the bundle price of ${dollars(lightPrice)} ` +
-      `(${dollars(price + lightPrice)} for both right now). The Light is built in its own batch, with its own ${dollars(light.deposit)} deposit when that batch reaches ${light.goal}. ` +
-      `Confirming confirms both, and cancelling the ${p.name} cancels the Light that came with it.\n\n`
+    ? `It works together with a Driftwood Buoy, so a Driftwood Buoy is reserved with it at the bundle price of ${dollars(lightPrice)} ` +
+      `(${dollars(price + lightPrice)} for both right now). The Buoy is built in its own batch, with its own ${dollars(light.deposit)} deposit when that batch reaches ${light.goal}. ` +
+      `Confirming confirms both, and cancelling the ${p.name} cancels the Buoy that came with it.\n\n`
     : bundle === "has-light"
-      ? `You said you already have a Nova Light, which the ${p.name} needs, so no Light was added.\n\n`
+      ? `You said you already have a Driftwood Buoy, which the ${p.name} needs, so no Buoy was added.\n\n`
       : "";
   return {
     subject: `Confirm your ${p.name} reservation`,
@@ -442,7 +442,7 @@ export async function reserve(env: Env, body: Record<string, unknown>, now: numb
   const id = String(body.product ?? "");
   const p = PRODUCTS[id];
   if (!p) return json({ error: "Pick a product." }, 400);
-  if (p.retired) return json({ error: `The ${p.name} isn't offered any more: the SuperNova does everything it did.` }, 400);
+  if (p.retired) return json({ error: `The ${p.name} isn't offered any more: the Driftwood Harbor does everything it did.` }, 400);
   const email = line(body.email, 254).toLowerCase();
   if (!EMAIL.test(email)) return json({ error: "Enter a valid email address." }, 400);
   // An interest list has nothing to sign: it never asks for money.
@@ -465,7 +465,7 @@ export async function reserve(env: Env, body: Record<string, unknown>, now: numb
 
   if (active) {
     // Already reserved: send a fresh link, change nothing else.
-    const sent = await sendEmail(env, { label: "Nova pre-order", to: email, ...alreadyEmail(p, name, link(env, token)) });
+    const sent = await sendEmail(env, { label: "Driftwood pre-order", to: email, ...alreadyEmail(p, name, link(env, token)) });
     if (!sent.ok) return json({ error: "Couldn't send the email. Please try again in a few minutes." }, 502);
     await env.DB.prepare("UPDATE preorders SET token_hash = ?3 WHERE email = ?1 AND product = ?2").bind(email, id, hash).run();
     return json({ ok: true });
@@ -475,7 +475,7 @@ export async function reserve(env: Env, body: Record<string, unknown>, now: numb
   const price = tierPrice(p, Math.max(1, n[id] ?? 0));
   const lightPrice = tierPrice(PRODUCTS.light, Math.max(1, n.light ?? 0)) - LIGHT_BUNDLE_OFF;
   const mail = p.interest ? interestEmail(p, name, link(env, token)) : confirmEmail(p, price, lightPrice, name, link(env, token), bundle, signed, site);
-  const sent = await sendEmail(env, { label: "Nova pre-order", to: email, ...mail });
+  const sent = await sendEmail(env, { label: "Driftwood pre-order", to: email, ...mail });
   if (!sent.ok) return json({ error: "Couldn't send the email. Please try again in a few minutes." }, 502);
   if (old?.status === "cancelled") await oldPaymentsNotice(env, old);
   const upsert = `INSERT INTO preorders (product, email, name, region, car, notes, status, token_hash, price_cents, deposit_cents, created_at, bundle,
@@ -562,7 +562,7 @@ async function goalNotice(env: Env, ctx: ExecutionContext, before: Record<string
     if (!p.interest && (before[id] ?? 0) < p.goal && (after[id] ?? 0) >= p.goal) {
       // EDIT: the email to the admin when a product reaches its goal.
       ctx.waitUntil(
-        sendEmail(env, { label: "Nova pre-order",
+        sendEmail(env, { label: "Driftwood pre-order",
           to: env.ADMIN_EMAIL,
           subject: `${p.name}: ${p.goal} confirmed reservations`,
           text:
@@ -641,7 +641,7 @@ export async function cancel(env: Env, ctx: ExecutionContext, token: string, now
       }
     }
     ctx.waitUntil(
-      sendEmail(env, { label: "Nova pre-order",
+      sendEmail(env, { label: "Driftwood pre-order",
         to: env.ADMIN_EMAIL,
         subject: `${p?.name ?? r.product}: ${who} cancelled${r.status === "paid" || (depositIn && !refunded.startsWith("The $")) ? " (refund due)" : ""}`,
         text: r.status === "paid"
@@ -650,7 +650,7 @@ export async function cancel(env: Env, ctx: ExecutionContext, token: string, now
           ? `${who} cancelled their ${p?.name ?? r.product} reservation after paying the deposit. ${refunded || `Refund ${dollars(r.deposit_cents)} in the payment provider.`}`
           : r.pay_state === "processing"
           ? `${who} cancelled their ${p?.name ?? r.product} reservation while a bank payment was clearing. If it clears, it's refunded automatically.`
-          : `${who} cancelled their ${p?.name ?? r.product} reservation${r.bundle === "light" ? " (and the Nova Light reserved with it)" : ""}. Nothing to refund.`,
+          : `${who} cancelled their ${p?.name ?? r.product} reservation${r.bundle === "light" ? " (and the Driftwood Buoy reserved with it)" : ""}. Nothing to refund.`,
       }).then((x) => { if (!x.ok) console.error("cancel notice not sent", x.error); }),
     );
     r.status = "cancelled";
@@ -794,7 +794,7 @@ export async function requestPayments(env: Env, body: Record<string, unknown>, n
   for (const r of results) {
     // a fresh manage link for each email (the person's old link stops working)
     const token = randomToken();
-    const mail = await sendEmail(env, { label: "Nova pre-order", to: r.email, ...payEmail(kind, p, r, pay, link(env, token)) });
+    const mail = await sendEmail(env, { label: "Driftwood pre-order", to: r.email, ...payEmail(kind, p, r, pay, link(env, token)) });
     if (!mail.ok) {
       failed.push(r.email);
       continue;
@@ -917,7 +917,7 @@ async function applySession(env: Env, ctx: ExecutionContext, type: string, s: Re
   const r = kind ? await env.DB.prepare("SELECT * FROM preorders WHERE id = ?1").bind(Number(meta.reservation)).first<Row>() : null;
   const pi = typeof s.payment_intent === "string" ? s.payment_intent : null;
   const admin = (subject: string, text: string) =>
-    ctx.waitUntil(sendEmail(env, { label: "Nova pre-order", to: env.ADMIN_EMAIL, subject, text })
+    ctx.waitUntil(sendEmail(env, { label: "Driftwood pre-order", to: env.ADMIN_EMAIL, subject, text })
       .then((x) => { if (!x.ok) console.error("stripe notice not sent", x.error); }));
 
   if (r && kind) {
@@ -947,7 +947,7 @@ async function applySession(env: Env, ctx: ExecutionContext, type: string, s: Re
       const done = await env.DB.prepare(`UPDATE preorders SET ${PAID_SET[kind]}, ${PI_COL[kind]} = ?3, pay_state = ''${warranty ? ", warranty_cents = ?5" : ""} WHERE id = ?1 AND status = ?4`)
         .bind(...[r.id, now, pi, AWAITING[kind], ...(warranty ? [warranty] : [])]).run();
       if ((done.meta?.changes ?? 0) > 0) {
-        ctx.waitUntil(sendEmail(env, { label: "Nova pre-order", to: r.email, ...receivedEmail(kind, p, r, amount, warranty) })
+        ctx.waitUntil(sendEmail(env, { label: "Driftwood pre-order", to: r.email, ...receivedEmail(kind, p, r, amount, warranty) })
           .then((x) => { if (!x.ok) console.error("receipt not sent", x.error); }));
         admin(`${p?.name ?? r.product}: ${who} paid the ${kind}`, `${dollars(amount)} through Stripe (${pi})${warranty ? `, including the ${dollars(warranty)} 3-year warranty add-on` : ""}.`);
       } else if (r.status === "cancelled" && pi) {
@@ -972,7 +972,7 @@ async function applySession(env: Env, ctx: ExecutionContext, type: string, s: Re
       const token = randomToken();
       await env.DB.prepare("UPDATE preorders SET pay_state = 'failed', token_hash = ?2 WHERE id = ?1").bind(r.id, await sha256(token)).run();
       const hi = r.name ? `Hi ${r.name},` : "Hi,";
-      ctx.waitUntil(sendEmail(env, { label: "Nova pre-order", to: r.email,
+      ctx.waitUntil(sendEmail(env, { label: "Driftwood pre-order", to: r.email,
         subject: `Your ${p?.name ?? r.product}: the bank payment didn't go through`,
         text: `${hi}\n\nYour bank didn't complete the ${dollars(amount)} payment for your ${p?.name ?? r.product} ${kind}, so nothing was taken. ` +
           `Please try again from your reservation page, with another account or a card:\n\n${link(env, token)}\n\nJustice\nOcean Live LLC`,

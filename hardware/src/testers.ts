@@ -34,12 +34,12 @@ async function taken(db: D1Database): Promise<number> {
 function invitation(name: string, link: string, total: number): { subject: string; text: string } {
   const hi = name ? `Hi ${name},` : "Hi,";
   return {
-    subject: "You've been picked to beta test Nova",
+    subject: "You've been picked to beta test Driftwood",
     text:
       `${hi}\n\n` +
-      `Thanks for signing up to beta test Nova. There are only ${total} test boards, and I'd like one of them to go in your Ocean.\n\n` +
+      `Thanks for signing up to beta test Driftwood. There are only ${total} test boards, and I'd like one of them to go in your Ocean.\n\n` +
       `Please tell me whether you're in:\n\n${link}\n\n` +
-      `That page explains what testing involves. Nova is first-generation hardware, so before saying yes you'll read and sign ` +
+      `That page explains what testing involves. Driftwood is first-generation hardware, so before saying yes you'll read and sign ` +
       `the same first-generation disclosure that pre-order customers sign (it takes a few minutes). ` +
       `Please answer either way: a No passes the board to the next person.\n\n` +
       `Once you say yes, I'll email you about shipping and installing it. Questions? Just reply to this email.\n\n` +
@@ -59,7 +59,7 @@ export async function pick(env: Env, email: string, now: number): Promise<Respon
   const token = randomToken();
   const link = `${env.SITE_URL}/invite#${token}`;
   const mail = invitation(p.name, link, total);
-  const sent = await sendEmail(env, { to: p.email, label: "Nova beta", ...mail });
+  const sent = await sendEmail(env, { to: p.email, label: "Driftwood beta", ...mail });
   if (!sent.ok) return json({ error: sent.error }, 502);
   // Only after the email went out, so a failed send doesn't take a board.
   await env.DB.prepare(
@@ -131,12 +131,12 @@ export async function inviteAnswer(env: Env, ctx: ExecutionContext, body: Record
   ctx.waitUntil(
     sendEmail(env, {
       to: env.ADMIN_EMAIL,
-      label: "Nova beta",
-      subject: next === "accepted" ? `Nova beta: ${who} said yes` : `Nova beta: ${who} said no`,
+      label: "Driftwood beta",
+      subject: next === "accepted" ? `Driftwood beta: ${who} said yes` : `Driftwood beta: ${who} said no`,
       text:
         next === "accepted"
-          ? `${who} accepted a Nova test board and signed the first-generation disclosure (version ${DISCLOSURE_VERSION}). Write to them at ${p.email} about shipping.\n\n${env.SITE_URL}/admin`
-          : `${who} said no to a Nova test board, so it's free again. Pick someone else:\n\n${env.SITE_URL}/admin`,
+          ? `${who} accepted a Driftwood test board and signed the first-generation disclosure (version ${DISCLOSURE_VERSION}). Write to them at ${p.email} about shipping.\n\n${env.SITE_URL}/admin`
+          : `${who} said no to a Driftwood test board, so it's free again. Pick someone else:\n\n${env.SITE_URL}/admin`,
     }).then((r) => {
       if (!r.ok) console.error("admin notice not sent", r.error);
     }),

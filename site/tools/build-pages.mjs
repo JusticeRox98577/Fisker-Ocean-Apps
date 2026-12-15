@@ -4,7 +4,7 @@
 // or the shared parts: node tools/build-pages.mjs   (from site/). The fault codes page reads
 // public/data/ocean-codes.json: run tools/build-codes.mjs first when the owner guide changes.
 import { readFileSync } from "node:fs";
-import { PUB, REPO, ACCOUNT, index, esc, path, page, docHero, scannedModules, moduleSlug, codeSlug } from "./site-layout.mjs";
+import { PUB, REPO, ACCOUNT, index, esc, path, page, docHero, scannedModules, moduleSlug, codeSlug, BEACH_SUN, BEACH_WAVES } from "./site-layout.mjs";
 
 // The mailing list sign-up form is shared with index.html (#news): copy it from there.
 const LIST_START = "<!-- LIST FORM";
@@ -23,12 +23,12 @@ page({
   description: "How Ocean Live, the independent Fisker Ocean companion app, handles your data: what stays on your phone, what an account holds (including its balance and rewards), what &quot;Any questions?&quot; sends, the email list, and how to have it deleted.",
   canonical: "https://oceanlive.org/privacy",
   body: `
-${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 14 December 2026 (added: Nova reports)")}
+${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 15 December 2026 (Nova is now called Driftwood; nothing else changed)")}
 
 <article class="doc">
   <div class="wrap narrow">
     <div class="sheet">
-    <p>Ocean Live is an independent app for Fisker Ocean owners, made by Ocean Live LLC, a Washington company founded by an Ocean owner, Justice MontgomeryWalkup. Ocean Live LLC is responsible for the data described here. This policy covers the Android, Wear OS, iPhone and Apple Watch apps, the Ocean Live mailing list, the Nova hardware beta sign-up and the Nova report form.</p>
+    <p>Ocean Live is an independent app for Fisker Ocean owners, made by Ocean Live LLC, a Washington company founded by an Ocean owner, Justice MontgomeryWalkup. Ocean Live LLC is responsible for the data described here. This policy covers the Android, Wear OS, iPhone and Apple Watch apps, the Ocean Live mailing list, the Driftwood hardware beta sign-up and the Driftwood report form.</p>
 
     <ul class="toc" aria-label="Sections">
       <li><a href="#short">The short version</a></li>
@@ -46,9 +46,9 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 14 Decem
       <li><a href="#abrp">ABRP</a></li>
       <li><a href="#watches">Watches, widgets and car screens</a></li>
       <li><a href="#mailing-list">Mailing list</a></li>
-      <li><a href="#nova-beta">Nova hardware beta</a></li>
-      <li><a href="#preorders">Nova pre-orders</a></li>
-      <li><a href="#nova-reports">Nova reports</a></li>
+      <li><a href="#nova-beta">Driftwood hardware beta</a></li>
+      <li><a href="#preorders">Driftwood pre-orders</a></li>
+      <li><a href="#nova-reports">Driftwood reports</a></li>
       <li><a href="#children">Children</a></li>
       <li><a href="#changes">Changes</a></li>
       <li><a href="#contact">Contact</a></li>
@@ -64,8 +64,8 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 14 Decem
         <li>What the app reads from your car stays on your phone, except what you choose to send below.</li>
         <li>Data leaves your phone only when you sign in or manage your account (opening the account settings checks it with the server), when you ask a question in "Any questions?" or report an answer, when the app claims a pre-registration or pre-order reward for your account, or if you turn on live data to A Better Route Planner (ABRP) yourself.</li>
         <li>The mailing list on oceanlive.org is separate from the app and only for people who sign up and confirm. It keeps your email address and language until you unsubscribe. Testers may be asked once by email whether they want to join. See <a href="#mailing-list">Mailing list</a>.</li>
-        <li>The Nova hardware beta sign-up at hardware.oceanlive.org is separate too. It keeps what you fill in (your email address, your top five features and any details you add) so the developer can plan Nova and pick testers. Only the developer can read it; the page shows totals only. See <a href="#nova-beta">Nova hardware beta</a>.</li>
-        <li>A Nova report sent on <a href="/nova/report">oceanlive.org/nova/report</a> goes privately to the Ocean Live team only (stored, and emailed with its photos), and is deleted after 12 months. See <a href="#nova-reports">Nova reports</a>.</li>
+        <li>The Driftwood hardware beta sign-up at hardware.oceanlive.org is separate too. It keeps what you fill in (your email address, your top five features and any details you add) so the developer can plan Driftwood and pick testers. Only the developer can read it; the page shows totals only. See <a href="#nova-beta">Driftwood hardware beta</a>.</li>
+        <li>A Driftwood report sent on <a href="/driftwood/report">oceanlive.org/driftwood/report</a> goes privately to the Ocean Live team only (stored, and emailed with its photos), and is deleted after 12 months. See <a href="#nova-reports">Driftwood reports</a>.</li>
         <li>Questions (and, unless you turn it off, your car's latest readings) are answered by Claude, an AI made by Anthropic, through a small server the developer runs. To answer, Claude can also search the web through Anthropic (search terms made from your question go to Anthropic's search provider) and read Ocean Live's public GitHub. See <a href="#web-search">Web search and GitHub</a>. For research, the developer keeps each question, its answer, the readings sent with it and a random install ID for 90 days, then deletes them. If you report an answer, the report is kept with that question and deleted with it.</li>
         <li>If you share a fault code meaning, a fix, a car fact or feedback about the app in "Any questions?", it is stored for an admin to review. Only approved notes are used: in answers for everyone and on <a href="/community">oceanlive.org/community</a>, without your name or anything linking them to you. See <a href="#sharing">Sharing what you know</a>.</li>
       </ul>
@@ -192,23 +192,23 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 14 Decem
     <p>People who test Ocean Live may get <strong>one</strong> email from the developer asking whether they want these news emails. To send it, their email address goes to Resend. It creates an unconfirmed sign-up like the one above: nothing more is sent unless they press <strong>Confirm my subscription</strong>, and if they don't, it is deleted after 7 days like any unconfirmed sign-up.</p>
     <p>So that nobody is invited twice, or after leaving the list, the server keeps a SHA-256 hash of the address (not the address itself) for everyone who was invited, unsubscribed, was removed, or let a sign-up lapse. It is kept with no end date and used for nothing else. A hash can't be read back, but someone who already knows an address can check it against the hash, so it still counts as personal data. Email <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a> to have it removed (you could then be invited again). The legal basis in the EU and UK is legitimate interests: asking testers once, and respecting the answer.</p>
 
-    <h2 id="nova-beta">Nova hardware beta (only if you sign up)</h2>
-    <p>At <a href="https://hardware.oceanlive.org/">hardware.oceanlive.org</a> you can sign up to beta test Nova, the add-on hardware for the Fisker Ocean that the developer is building. It is separate from the app, your account and the mailing list: signing up doesn't create an account or add you to the news emails.</p>
+    <h2 id="nova-beta">Driftwood hardware beta (only if you sign up)</h2>
+    <p>At <a href="https://hardware.oceanlive.org/">hardware.oceanlive.org</a> you can sign up to beta test Driftwood hardware (formerly Nova), the add-on hardware for the Fisker Ocean that the developer is building. It is separate from the app, your account and the mailing list: signing up doesn't create an account or add you to the news emails.</p>
     <p>What is stored, in a Cloudflare D1 database that only the developer can read:</p>
     <ul>
-      <li>your email address, and whatever else you choose to fill in: your name, country or region, which Ocean you have, which phone you use, which Nova products you'd like to test, your five most important features in order, a feature you wrote in, whether you'd install it yourself, and your notes;</li>
+      <li>your email address, and whatever else you choose to fill in: your name, country or region, which Ocean you have, which phone you use, which Driftwood products you'd like to test, your five most important features in order, a feature you wrote in, whether you'd install it yourself, and your notes;</li>
       <li>when you signed up and when you last changed your answer (signing up again with the same address replaces your earlier answer);</li>
       <li>if you are picked as a tester: that you were picked and when, a hash of the code in your invitation link, and whether and when you said yes or no. Saying yes means signing the first-generation disclosure: the name you type, the signature you draw (as an image), when, and which version are kept as the record of what you agreed to.</li>
     </ul>
     <p>To limit abuse, the server counts sign-ups, and tries of invitation links, per network for an hour, stored only as a hash of the IP address and deleted within a day. That count is not linked to your email address.</p>
-    <p>What everyone can see: only totals, on hardware.oceanlive.org: how many people signed up, how many are interested in each Nova product, and how many test boards are taken. Never your name, email address or answers.</p>
-    <p>Why: to plan Nova (which features matter most) and to pick beta testers and email them about the beta. Your answers are never sold or shared, and never used for anything else.</p>
+    <p>What everyone can see: only totals, on hardware.oceanlive.org: how many people signed up, how many are interested in each Driftwood product, and how many test boards are taken. Never your name, email address or answers.</p>
+    <p>Why: to plan Driftwood (which features matter most) and to pick beta testers and email them about the beta. Your answers are never sold or shared, and never used for anything else.</p>
     <p>Who processes it: <strong>Cloudflare</strong> stores it and runs the server. If you are picked, the invitation email is delivered by <strong>Resend</strong>, so it receives your email address and that email, and a copy is kept in the developer's mailbox on the Ocean Live mail server. The sign-up page sets no cookies. (Its admin page, for the developer only, sets one strictly necessary sign-in cookie.)</p>
-    <p>How long: until the Nova beta is over, or until you ask for it to be deleted, whichever comes first. Email <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a> to have your answer deleted, or to ask what is held.</p>
+    <p>How long: until the Driftwood beta is over, or until you ask for it to be deleted, whichever comes first. Email <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a> to have your answer deleted, or to ask what is held.</p>
     <p>The legal basis in the EU and UK is your consent, given when you sign up, which you can withdraw at any time by asking for your answer to be deleted.</p>
 
-    <h2 id="preorders">Nova pre-orders (only if you reserve)</h2>
-    <p>At <a href="https://preorder.oceanlive.org/">preorder.oceanlive.org</a> you can reserve Nova hardware (the Nova Light or the SuperNova) from Ocean Live LLC. Reserving is free and takes no payment details. It is separate from the app, your account, the mailing list and the beta sign-up.</p>
+    <h2 id="preorders">Driftwood pre-orders (only if you reserve)</h2>
+    <p>At <a href="https://preorder.oceanlive.org/">preorder.oceanlive.org</a> you can reserve Driftwood hardware (the Driftwood Buoy or the Driftwood Harbor) from Ocean Live LLC. Reserving is free and takes no payment details. It is separate from the app, your account, the mailing list and the beta sign-up.</p>
     <p>What is stored, in the same Cloudflare D1 database as the beta sign-up, which only the developer can read: your email address, which product you reserved, the price and deposit when you reserved, whatever else you choose to fill in (your name, state, which Ocean you have, your notes), the state of your reservation (waiting for confirmation, reserved, deposit asked for or paid, the rest asked for or paid, cancelled), when each of those happened, its build batch, and a hash of the code in your reservation link. Before reserving you sign the first-generation disclosure: the name you type, the signature you draw (as an image), when you signed and which version of the disclosure, are kept with your reservation as the record of what you agreed to.</p>
     <p>To limit abuse, the server counts reservations and link tries per network for an hour, stored only as a hash of the IP address and deleted within a day.</p>
     <p>What everyone can see: how many people have reserved each product, its current price, and each batch's build progress. Never who.</p>
@@ -217,11 +217,11 @@ ${docHero("Privacy policy", "Ocean Live privacy policy", "Last updated: 14 Decem
     <p>How long: a reservation you never confirm is deleted after 7 days. Others are kept while your order is open, and afterwards for as long as the law requires for business records. Email <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a> to have yours deleted, or to ask what is held.</p>
     <p>The legal basis in the EU and UK is taking steps at your request before entering into a contract, and then performing it.</p>
 
-    <h2 id="nova-reports">Nova reports (only if you send one)</h2>
-    <p>At <a href="/nova/report">oceanlive.org/nova/report</a>, owners can send the Ocean Live team a problem, idea or question about Nova, the launcher on the Ocean's center screen. It replaced the public GitHub issue form, so reports are no longer public.</p>
-    <p>What is sent and stored: your Discord username, the kind of report, your Nova version and build number, your car's software version, how Nova was installed, and whatever else you choose to fill in (the ICC app string, other apps you use, a feedback number, what happened, how to make it happen again, up to 3 photos or screenshots, and an email address if you want a reply by email). Large photos are made smaller in your browser before they are sent. The location (GPS), camera and other details hidden inside a photo are removed, in your browser and again on the server, before the photo is stored or emailed; HEIC photos that your browser can't convert are not accepted. Please don't include your VIN, your car's remote ID, or any keys or passwords, in the text or in a photo.</p>
+    <h2 id="nova-reports">Driftwood reports (only if you send one)</h2>
+    <p>At <a href="/driftwood/report">oceanlive.org/driftwood/report</a>, owners can send the Ocean Live team a problem, idea or question about Driftwood (formerly Nova), the launcher on the Ocean's center screen. It replaced the public GitHub issue form, so reports are no longer public.</p>
+    <p>What is sent and stored: your Discord username, the kind of report, your Driftwood version and build number, your car's software version, how Driftwood was installed, and whatever else you choose to fill in (the ICC app string, other apps you use, a feedback number, what happened, how to make it happen again, up to 3 photos or screenshots, and an email address if you want a reply by email). Large photos are made smaller in your browser before they are sent. The location (GPS), camera and other details hidden inside a photo are removed, in your browser and again on the server, before the photo is stored or emailed; HEIC photos that your browser can't convert are not accepted. Please don't include your VIN, your car's remote ID, or any keys or passwords, in the text or in a photo.</p>
     <p>Who sees it: only the Ocean Live team. Each report is stored privately in Cloudflare R2 (never on a public address) and emailed, with its photos, to the team's own mailbox, which may be with an outside email provider (for example Gmail or Outlook), so a copy is also kept there. It is not posted anywhere public. If you give an email address, replies to the report email go to it; it is used for nothing else and never added to the mailing list. To limit abuse, the site counts reports and attempts per network for an hour, kept only as a hash of the IP address with a random secret salt, and deleted within two days. Your IP address itself is not stored with the report.</p>
-    <p>Why: to find and fix problems in Nova, to plan what comes next, and to reach you on Discord (or by email, if you gave one) with questions about your report. Never sold or shared, and never used for anything else.</p>
+    <p>Why: to find and fix problems in Driftwood, to plan what comes next, and to reach you on Discord (or by email, if you gave one) with questions about your report. Never sold or shared, and never used for anything else.</p>
     <p>Who processes it: <strong>Cloudflare</strong> runs the website and stores the report, and the email is delivered by <strong>Resend</strong> to the team's mailbox (see above), with a copy in the sending mailbox on the Ocean Live mail server. The form sets no cookies.</p>
     <p>How long: stored reports and their photos are deleted automatically 12 months after they were sent. The emailed copies are deleted from the team's mailboxes by hand, at the latest after the same 12 months (each email states the date by which it must be deleted). To have your report deleted sooner, or to ask what is held, email <a href="mailto:justice@oceanlive.org">justice@oceanlive.org</a> with your report number (for example NR-123456).</p>
     <p>The legal basis in the EU and UK is your consent, given when you send the report, which you can withdraw at any time by asking for it to be deleted.</p>
@@ -379,22 +379,20 @@ ${docHero("Credits", "Credits and licences", "The work this website is built wit
 <article class="doc">
   <div class="wrap narrow">
     <div class="sheet">
-    <figure class="page-figure" aria-hidden="true"><img src="/img/ocean-blueprint.svg" width="1526" height="633" alt="" loading="lazy" decoding="async"></figure>
-
     <h2 id="model">3D model</h2>
     <p><a href="https://sketchfab.com/3d-models/fisker-ocean-low-poly-f506bfe876864c04b68bdfc59070739a" rel="noopener">"Fisker Ocean (low-poly)"</a> by <a href="https://sketchfab.com/LagzDesign" rel="noopener">LagzDesign</a>, from Sketchfab, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">Creative Commons Attribution 4.0 International (CC BY 4.0)</a>.</p>
     <p>Changes made for this website:</p>
     <ul>
       <li>Texture coordinates and material extensions removed; only positions and normals kept.</li>
       <li>Tyres simplified: the four identical tyres share one mesh with about half the original's vertices (about 89% fewer tyre triangles in total). Meshes welded, deduplicated, quantized and compressed with meshopt.</li>
-      <li>On the page: drawn as hand-drawn style lines, the near-side front and rear door panels cut out of the body so they can open, the wheels turned, and the car shaded with this site's own materials and lights.</li>
+      <li>On the earlier blueprint home page: drawn as hand-drawn style lines, the near-side front and rear door panels cut out of the body so they can open, the wheels turned, and the car shaded with this site's own materials and lights.</li>
       <li>The static drawing (<a href="/img/ocean-blueprint.svg">ocean-blueprint.svg</a>) is a side view projected from the model.</li>
       <li>The banner of the sign-in code email (<a href="/email/header.png">header.png</a>) is made from that drawing.</li>
     </ul>
     <p>Neither the model's author nor Fisker Inc. made or endorses this website. No Fisker logos, wordmarks or photos are used.</p>
 
-    <h2 id="kicad">Part models on the Inside SuperNova page</h2>
-    <p>Most of the electronic part models on <a href="/inside">Inside SuperNova</a> come from the <a href="https://www.kicad.org/libraries/license/" rel="noopener">KiCad libraries</a>, licensed CC BY-SA 4.0 with an exception for use in designs. The boards themselves are Ocean Live designs.</p>
+    <h2 id="kicad">Part models on the Inside Driftwood Harbor page</h2>
+    <p>Most of the electronic part models on <a href="/inside">Inside Driftwood Harbor</a> come from the <a href="https://www.kicad.org/libraries/license/" rel="noopener">KiCad libraries</a>, licensed CC BY-SA 4.0 with an exception for use in designs. The boards themselves are Ocean Live designs.</p>
 
     <h2 id="three">three.js</h2>
     <p>3D rendering by <a href="https://threejs.org/" rel="noopener">three.js</a> 0.186.1, including its GLTFLoader, meshopt decoder, RoomEnvironment and post-processing add-ons. Copyright 2010-2026 three.js authors. <a href="/vendor/three/LICENSE">MIT licence</a>.</p>
@@ -403,7 +401,12 @@ ${docHero("Credits", "Credits and licences", "The work this website is built wit
     <p>Scroll animation by <a href="https://gsap.com/" rel="noopener">GSAP</a> 3.15.0 and its ScrollTrigger plugin, copyright GreenSock, used unmodified under GSAP's <a href="https://gsap.com/standard-license" rel="noopener">Standard "No Charge" License</a> (<a href="/vendor/gsap/LICENSE.txt">notice</a>).</p>
 
     <h2 id="fonts">Fonts</h2>
-    <p>All three fonts are served from this site and licensed under the SIL Open Font License 1.1:</p>
+    <p>The fonts are served from this site and licensed under the SIL Open Font License 1.1:</p>
+    <ul>
+      <li><strong>Sora</strong> (headings), copyright 2019 The Sora Project Authors. <a href="/fonts/OFL-sora.txt">Licence</a>.</li>
+      <li><strong>Nunito Sans</strong> (text), copyright 2016 The Nunito Sans Project Authors. <a href="/fonts/OFL-nunitosans.txt">Licence</a>.</li>
+    </ul>
+    <p>The site's earlier fonts are still served for the email banner (<a href="/email/header.svg">header.svg</a>):</p>
     <ul>
       <li><strong>Space Grotesk</strong>, copyright 2020 The Space Grotesk Project Authors. <a href="/fonts/OFL-spacegrotesk.txt">Licence</a>.</li>
       <li><strong>Inter</strong>, copyright 2020 The Inter Project Authors. <a href="/fonts/OFL-inter.txt">Licence</a>.</li>
@@ -642,7 +645,7 @@ ${docHero("Help", "Using Ocean Live", "Getting connected, what each tab does, th
     </ul>
 
     <div class="callout">
-      <p>More on the site: <a href="/glossary">Glossary of readings</a> · <a href="/codes">Fault codes</a> and <a href="/modules">the modules the app scans</a> · <a href="/community">Community notes from owners</a> · <a href="/calculators">Charging and 12V calculators</a> · <a href="/releases">Releases</a> · <a href="/nova-guide">Nova user guide</a> · <a href="/site-index">All pages</a>.</p>
+      <p>More on the site: <a href="/glossary">Glossary of readings</a> · <a href="/codes">Fault codes</a> and <a href="/modules">the modules the app scans</a> · <a href="/community">Community notes from owners</a> · <a href="/calculators">Charging and 12V calculators</a> · <a href="/releases">Releases</a> · <a href="/driftwood-guide">Driftwood user guide</a> · <a href="/site-index">All pages</a>.</p>
     </div>
 
     <h2 id="need">What you need</h2>
@@ -780,16 +783,20 @@ page({
   description: "This page doesn't exist on oceanlive.org.",
   noindex: true,
   body: `
-<section class="lost">
+<section class="beach doc-hero lost">
+  ${BEACH_SUN}
   <div class="wrap">
-    <figure class="page-figure" aria-hidden="true"><img src="/img/ocean-blueprint.svg" width="1526" height="633" alt="" decoding="async"></figure>
-    <h1 class="big">404</h1>
-    <p class="note-hand" aria-hidden="true">not on this drawing</p>
-    <p>This page drifted out to sea. It may have moved, or the link is wrong.</p>
-    <div class="btns">
-      <a class="btn btn-primary" href="/">Back to Ocean Live</a>
-      <a class="btn btn-ghost" href="/#download">Downloads</a>
+    <div class="shell-panel">
+      <h1 class="big">404</h1>
+      <p class="note-hand">This page drifted out to sea.</p>
+      <p>It may have moved, or the link is wrong. Looking for Nova? It is called Driftwood now.</p>
+      <div class="btns">
+        <a class="btn btn-primary" href="/">Back to Ocean Live</a>
+        <a class="btn btn-ghost" href="/driftwood">Driftwood</a>
+        <a class="btn btn-ghost" href="/site-index">All pages</a>
+      </div>
     </div>
   </div>
+  ${BEACH_WAVES}
 </section>`,
 });

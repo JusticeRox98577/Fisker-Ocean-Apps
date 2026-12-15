@@ -1,4 +1,4 @@
-// Writes /calculators, /roadmap, /nova/report, /community (shells), /about and /press, and copies the press kit files into
+// Writes /calculators, /roadmap, /driftwood/report, /community (shells), /about and /press, and copies the press kit files into
 // public/press/. Facts come from the owner guide (ask-proxy/knowledge/ocean-guide.md), the site's
 // own colours and fonts (public/styles.css) and the committed README; the calculators only do
 // arithmetic on what the visitor types and say what they assume.
@@ -157,17 +157,17 @@ write({
     <p class="file-meta">Items and vote counts come from the Ocean Live server. Plans can change. What's already out: <a href="/releases">Releases</a>.</p>`),
 });
 
-// ── /nova/report: the Nova report form (src/report.js stores and emails each report; js/nova-report.js sends it) ──
+// ── /driftwood/report: the Driftwood report form (src/report.js stores and emails each report; js/nova-report.js sends it) ──
 // It replaced the GitHub issue form, so photos of a car's screen and contact details stay private.
 const opts = (list) => list.map(([v, label]) => `<option value="${v}">${label}</option>`).join("");
 write({
-  file: "nova/report.html",
-  title: "Report a Nova problem or idea · Ocean Live",
-  description: "Tell the Ocean Live team about a problem, an idea or a question about Nova, the launcher on the Fisker Ocean's center screen. Reports are private.",
-  canonical: "https://oceanlive.org/nova/report",
+  file: "driftwood/report.html",
+  title: "Report a Driftwood problem or idea · Ocean Live",
+  description: "Tell the Ocean Live team about a problem, an idea or a question about Driftwood, the launcher on the Fisker Ocean's center screen. Reports are private.",
+  canonical: "https://oceanlive.org/driftwood/report",
   scripts: '<script type="module" src="/js/nova-report.js"></script>',
-  body: docPage(docHero("Nova", "Report a Nova problem or idea", "Something not working, an idea, or a question about Nova on your Ocean's screen? Tell us here."), `
-    ${crumbs([["/", "Home"], ["/nova-guide", "Nova guide"], [null, "Report a problem or idea"]])}
+  body: docPage(docHero("Driftwood", "Report a Driftwood problem or idea", "Something not working, an idea, or a question about Driftwood on your Ocean's screen? Tell us here."), `
+    ${crumbs([["/", "Home"], ["/driftwood-guide", "Driftwood guide"], [null, "Report a problem or idea"]])}
     <div class="summary-box" id="privacy-note">
       <h2>Before you start</h2>
       <ul>
@@ -178,7 +178,7 @@ write({
       </ul>
     </div>
 
-    <form class="report-form" data-report novalidate aria-label="Nova report">
+    <form class="report-form" data-report novalidate aria-label="Driftwood report">
       <fieldset>
         <legend>About you</legend>
         <div class="report-field">
@@ -208,7 +208,7 @@ write({
         </div>
         <div class="report-field">
           <label class="list-label" for="r-steps">How to make it happen again (optional)</label>
-          <textarea class="list-input report-text" id="r-steps" name="steps" maxlength="3000" rows="4" placeholder="1. Start the car&#10;2. Open Media on Nova&#10;3. …"></textarea>
+          <textarea class="list-input report-text" id="r-steps" name="steps" maxlength="3000" rows="4" placeholder="1. Start the car&#10;2. Open Media on Driftwood&#10;3. …"></textarea>
         </div>
         <div class="report-field">
           <label class="list-label" for="r-photos">Photos or screenshots (optional)</label>
@@ -222,11 +222,11 @@ write({
         <legend>Your setup</legend>
         <div class="report-grid">
           <div class="report-field">
-            <label class="list-label" for="r-version">Nova version <span class="report-req">required</span></label>
+            <label class="list-label" for="r-version">Driftwood version <span class="report-req">required</span></label>
             <select class="list-input report-select" id="r-version" name="version" required aria-describedby="r-version-help">
               <option value="">Choose…</option>${opts([["1.0.0", "1.0.0 (public)"], ["0.1.x", "0.1.x (test build)"], ["unsure", "Not sure"]])}
             </select>
-            <p class="report-help" id="r-version-help">At the bottom of Nova's Settings, for example "1.0.0 (build 72)".</p>
+            <p class="report-help" id="r-version-help">At the bottom of Driftwood's Settings, for example "1.0.0 (build 72)".</p>
           </div>
           <div class="report-field">
             <label class="list-label" for="r-build">Build number <span class="report-req">required</span></label>
@@ -241,9 +241,9 @@ write({
             <p class="report-help" id="r-os-help">Settings, then About, on the car's screen.</p>
           </div>
           <div class="report-field">
-            <label class="list-label" for="r-installed">How did you install Nova? <span class="report-req">required</span></label>
+            <label class="list-label" for="r-installed">How did you install Driftwood? <span class="report-req">required</span></label>
             <select class="list-input report-select" id="r-installed" name="installed" required>
-              <option value="">Choose…</option>${opts([["adb", "adb from a computer"], ["coastplay", "CoastPlay"], ["autokit", "AutoKit"], ["usb_key", "Nova Setup USB key / Nova Pico"], ["someone_else", "Someone else installed it"], ["unsure", "Not sure"]])}
+              <option value="">Choose…</option>${opts([["adb", "adb from a computer"], ["coastplay", "CoastPlay"], ["autokit", "AutoKit"], ["usb_key", "Driftwood Setup USB key / Driftwood Shell"], ["someone_else", "Someone else installed it"], ["unsure", "Not sure"]])}
             </select>
           </div>
         </div>
@@ -253,7 +253,7 @@ write({
           <p class="report-help" id="r-icc-help">From the car's debug menu, if you know it.</p>
         </div>
         <div class="report-field">
-          <label class="list-label" for="r-others">Other apps you use with Nova (optional)</label>
+          <label class="list-label" for="r-others">Other apps you use with Driftwood (optional)</label>
           <input class="list-input" id="r-others" name="others" type="text" maxlength="300" autocomplete="off" placeholder="CoastPlay 26.12.13, CarPlay" aria-describedby="r-others-help">
           <p class="report-help" id="r-others-help">For example CoastPlay and its version, CarPlay or Android Auto, Pulse.</p>
         </div>
@@ -279,7 +279,7 @@ write({
       <h2>Thanks, your report is in</h2>
       <p>Your report number is <strong class="report-number" data-report-number></strong>.</p>
       <p>If you talk about it on the Ocean Live Discord, quote this number so we can match it to your report. We may reach out there with questions.</p>
-      <p><a href="/nova/report" data-report-again>Send another report</a> · <a href="/nova-guide">Nova user guide</a></p>
+      <p><a href="/driftwood/report" data-report-again>Send another report</a> · <a href="/driftwood-guide">Driftwood user guide</a></p>
     </div>
     <p class="list-nojs">The report form needs JavaScript. Without it, ask on the Ocean Live Discord instead.</p>`),
 });
@@ -331,6 +331,7 @@ write({
       <li><strong>Faults</strong>: fault codes from 39 modules, with descriptions when known. See <a href="/codes">Fault codes</a>.</li>
       <li><strong>"Any questions?"</strong>: ask about your Ocean or the app; answers come from an owner guide, web search and Ocean Live's GitHub, and can be wrong.</li>
     </ul>
+    <p>Ocean Live also makes <a href="/driftwood">Driftwood</a> (formerly Nova), a home screen for the Ocean's center screen, and is building Driftwood hardware: see <a href="/plan">the plan</a>.</p>
     <p>More in <a href="/help">Help</a> and on the <a href="/">home page</a>.</p>
 
     <h2 id="who">Who makes it</h2>
@@ -372,14 +373,15 @@ const kb = (f) => Math.round(statSync(new URL(f, PRESS)).size / 1024);
 // Colours and fonts from the site's own stylesheet.
 const css = readFileSync(new URL("styles.css", PUB), "utf8");
 const token = (name) => { const m = css.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`)); if (!m) throw new Error(`--${name} not in styles.css`); return m[1].toUpperCase(); };
-const COLOURS = [["paper", "Deep navy (background)"], ["paper-deep", "Darker navy"], ["ink", "Ink (text)"], ["ink-muted", "Muted ink"], ["cyan", "Cyan (accent)"], ["amber", "Amber"], ["red", "Coral red"], ["green", "Green"]]
+// The Driftwood colours (brand/driftwood.md).
+const COLOURS = [["deep", "Deep sea (main colour)"], ["lagoon", "Lagoon (links, selected)"], ["foam", "Sea foam (highlights)"], ["sun", "Sunshine (accent only)"], ["coral", "Coral (warnings)"], ["sand", "Sand (warm panels, footer)"], ["shell", "Shell (background)"], ["ink", "Ink (text)"]]
   .map(([n, label]) => ({ label, hex: token(n), cls: `sw-${n}` }));
 
 const SHORT = "Battery, 12V, trips and fault codes for the Fisker Ocean, read from the car through a Bluetooth OBD adapter.";
 write({
   file: "press.html",
   title: "Press kit · Ocean Live",
-  description: "The Ocean Live press kit: app icon, feature graphic, Early supporter badge, colours, fonts, descriptions and contact.",
+  description: "The Ocean Live press kit: app icon, feature graphic, Early supporter badge, Driftwood names, colours, fonts, descriptions and contact.",
   canonical: "https://oceanlive.org/press",
   body: docPage(docHero("Press", "Press kit", "Logos, artwork, colours, fonts and descriptions for writing about Ocean Live."), `
     ${crumbs([["/", "Home"], ["/about", "About"], [null, "Press kit"]])}
@@ -417,6 +419,7 @@ write({
       <p>Ocean Live is not affiliated with or endorsed by Fisker Inc.</p>
     </blockquote>
     <p>Name: <strong>Ocean Live</strong> (two words). Platforms: Android, Wear OS, iPhone and Apple Watch. Website: oceanlive.org.</p>
+    <p>The car-screen family is <strong>Driftwood</strong> (capital D, one word), formerly Nova: Driftwood (the home screen app), Driftwood OS, Driftwood Harbor (formerly SuperNova), Driftwood Buoy (formerly Nova Light), Driftwood Shell (the USB install key) and Driftwood Setup.</p>
 
     <h2 id="colours">Colours</h2>
     <ul class="swatches">
@@ -425,7 +428,7 @@ ${COLOURS.map((c) => `      <li><span class="swatch ${c.cls}" aria-hidden="true"
 
     <h2 id="fonts">Fonts</h2>
     <ul>
-      <li><strong>Space Grotesk</strong> for headings, <strong>Inter</strong> for text and <strong>Architects Daughter</strong> for hand-drawn notes. All three are under the SIL Open Font License (see <a href="/credits#fonts">Credits</a>).</li>
+      <li><strong>Sora</strong> (bold) for headings and <strong>Nunito Sans</strong> for text. Both are under the SIL Open Font License (see <a href="/credits#fonts">Credits</a>).</li>
     </ul>
 
     <h2 id="contact">Contact</h2>

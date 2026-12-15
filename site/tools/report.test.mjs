@@ -1,4 +1,4 @@
-// Tests for the Nova report form's endpoint (src/report.js, routed by src/worker.js): validation, the honeypot,
+// Tests for the Driftwood report form's endpoint (src/report.js, routed by src/worker.js): validation, the honeypot,
 // rate limits, photo sizes and types, storage under private/, the email (and none without REPORT_TO), and that
 // the /downloads/ route can never serve the private reports. Fake R2 bucket and Notify binding.
 // Usage (from site/): node --test tools/report.test.mjs   (Node 20+, no dependencies)
@@ -351,7 +351,7 @@ test("the email is plain, safe text: no control characters, no clickable links, 
   });
   assert.equal(r.ok, true);
   const { subject, text } = reportEmail(r.report, "NR-123456", []);
-  assert.equal(subject, "Nova problem NR-123456 from oceanfan42");
+  assert.equal(subject, "Driftwood problem NR-123456 from oceanfan42");
   assert.ok(!/[\u0000-\u0008\u000b-\u001f‮]/.test(text + subject), "no control or direction characters");
   assert.ok(!/https?:\/\//.test(text), "links are defanged");
   assert.match(text, /https\[:\]\/\/evil\.example\/login/);
@@ -360,7 +360,7 @@ test("the email is plain, safe text: no control characters, no clickable links, 
   const what = text.split("What happened:\n")[1].split("\n\n")[0].split("\n");
   assert.ok(what.every((l) => l.startsWith("> ")), what.join("|"));
   assert.ok(text.includes("> Report: NR-000000"));
-  assert.ok(text.startsWith("A new Nova report"));
+  assert.ok(text.startsWith("A new Driftwood report"));
   assert.match(text, /^Report: NR-123456$/m);
   // The HTML version is made by the mail Worker, which escapes every character (mail/src/letter.ts); here
   // the markup stays inert text and is never turned into a link.

@@ -222,7 +222,7 @@ describe("the shop's webhook", () => {
     expect(await stockOf("lead-can")).toBe(1);
     const receipt = sent.find((m) => m.to === "buyer@example.com")!;
     expect(receipt.subject).toContain(`order ${id}`);
-    expect(receipt.text).toContain("2 x Nova CAN lead");
+    expect(receipt.text).toContain("2 x Driftwood CAN lead");
     expect(receipt.text).toContain("Total paid: $76");
     const notice = sent.find((m) => m.to === env.ADMIN_EMAIL)!;
     expect(notice.subject).toContain("New parts order");
