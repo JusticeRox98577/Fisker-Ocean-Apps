@@ -24,3 +24,17 @@ for (const f of walk(dst)) {
   if (after !== before) { writeFileSync(f, after); n++; }
 }
 console.log(`hardware preview: copied to public/hardware-preview, ${n} file(s) repointed`);
+
+// Keep the preview self-contained: links to the live hardware/pre-order sites go to the copy above, links to
+// the live oceanlive.org go to the preview's own root. Only this build's files change; git is untouched.
+const site = new URL("../public/", import.meta.url).pathname;
+let m = 0;
+for (const f of walk(site)) {
+  if (!/\.(html|js)$/.test(f)) continue;
+  const before = readFileSync(f, "utf8");
+  const after = before
+    .replace(/https:\/\/(?:hardware|preorder)\.oceanlive\.org\//g, "/hardware-preview/")
+    .replace(/https:\/\/(?:www\.)?oceanlive\.org\//g, "/");
+  if (after !== before) { writeFileSync(f, after); m++; }
+}
+console.log(`preview: ${m} file(s) now link inside the preview`);
