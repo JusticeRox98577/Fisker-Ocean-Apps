@@ -12,7 +12,8 @@
 // "private/" (servableDownloadKey) as a second lock.
 //   private/nova-reports/NR-123456/report.json    the answers (no IP address)
 //   private/nova-reports/NR-123456/photo-1.jpg    the photos, with their hidden data (Exif, GPS) removed
-// The scheduled() handler in src/worker.js deletes reports after REPORT_RETENTION_DAYS (365).
+// Reports are deleted after REPORT_RETENTION_DAYS (365) by cleanReports(), which the ReportLimits Durable
+// Object runs from its daily alarm (src/report-limits.js; there is no cron).
 //
 // Limits and duplicates: the ReportLimits Durable Object (src/report-limits.js, binding REPORT_LIMITS),
 // which counts atomically. Before the body is read: every POST counts as an attempt for its network
@@ -196,6 +197,22 @@ async function limits(env, body) {
   const out = await res.json().catch(() => null);
   if (!res.ok || !out || out.error) throw new Error(`report limits: ${res.status} ${out && out.error ? out.error : ""}`);
   return out;
+}
+
+/**
+ * Makes sure the ReportLimits Durable Object has its daily clean-up alarm set (every call to it does that;
+ * this one does nothing else). src/worker.js sends it once per isolate, so the alarm gets set after a
+ * deploy even if no report is sent. Never throws.
+ */
+export async function wakeReportLimits(env) {
+  if (!env || !env.REPORT_LIMITS) return false;
+  try {
+    await limits(env, { op: "wake" });
+    return true;
+  } catch (e) {
+    console.error("nova report limits wake failed", e instanceof Error ? e.message : e);
+    return false;
+  }
 }
 
 function caps(env) {
@@ -426,27 +443,36 @@ export async function handleReport(request, env, now = Date.now()) {
   return json({ ok: true, number, emailed: status === "sent" }, 200);
 }
 
-/** Daily clean-up: reports older than REPORT_RETENTION_DAYS, and ended rate-limit counters. */
-export async function cleanReports(env, now = Date.now()) {
-  if (!env.DOWNLOADS) return { deleted: 0 };
-  let deleted = 0;
+/**
+ * Retention: deletes the R2 objects under REPORTS_PREFIX uploaded more than REPORT_RETENTION_DAYS ago.
+ * Run once a day by the ReportLimits Durable Object's alarm (src/report-limits.js); no cron.
+ * Bounded: lists in pages of `pageSize`, deletes in batches of at most 1000 keys (R2's limit), and stops
+ * after `maxOps` list/delete calls or `maxMs`. Then it returns {done:false, startAfter: <last key looked
+ * at>}, and the next run continues after that key. Idempotent: running it again only finds what's left.
+ * -> {deleted, done, startAfter}
+ */
+export async function cleanReports(bucket, { now = Date.now(), startAfter, pageSize = 1000, maxOps = 50, maxMs = 15000 } = {}) {
+  if (!bucket) return { deleted: 0, done: true };
+  const started = Date.now();
   const maxAge = REPORT_RETENTION_DAYS * DAY_MS;
-  let cursor;
-  do {
-    const page = await env.DOWNLOADS.list({ prefix: REPORTS_PREFIX, cursor, limit: 1000 });
-    const old = page.objects.filter((o) => now - new Date(o.uploaded).getTime() > maxAge).map((o) => o.key);
+  const batch = Math.min(1000, Math.max(1, pageSize));
+  let deleted = 0;
+  let ops = 0;
+  let after = startAfter || undefined;
+  for (;;) {
+    if (ops >= maxOps || Date.now() - started > maxMs) return { deleted, done: false, startAfter: after };
+    const opts = { prefix: REPORTS_PREFIX, limit: batch };
+    if (after) opts.startAfter = after;
+    const page = await bucket.list(opts);
+    ops++;
+    const objects = page.objects || [];
+    const old = objects.filter((o) => now - new Date(o.uploaded).getTime() > maxAge).map((o) => o.key);
     if (old.length) {
-      await env.DOWNLOADS.delete(old);
+      await bucket.delete(old);
+      ops++;
       deleted += old.length;
     }
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
-  if (env.REPORT_LIMITS) {
-    try {
-      deleted += (await limits(env, { op: "clean", now })).deleted || 0;
-    } catch (e) {
-      console.error("nova report limits clean-up failed", e instanceof Error ? e.message : e);
-    }
+    if (!page.truncated || !objects.length) return { deleted, done: true };
+    after = objects[objects.length - 1].key;
   }
-  return { deleted };
 }

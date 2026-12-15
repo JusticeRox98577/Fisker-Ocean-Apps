@@ -1,9 +1,11 @@
 {
   // Private preview of the website (owner only, temporary): the same code and pages as wrangler.jsonc, as a
-  // separate Worker on workers.dev only, with no custom domains and no daily clean-up. Every request goes
+  // separate Worker on workers.dev only, with no custom domains. Every request goes
   // through the Worker, which refuses anyone without the PREVIEW_KEY secret's cookie (src/worker.js
   // previewGate). Deployed from the driftwood-preview branch by its own Workers Builds trigger. Delete this
-  // Worker and the branch when the preview is no longer needed.
+  // Worker and the branch when the preview is no longer needed. Its own ReportLimits Durable Object also runs
+  // the daily report clean-up alarm on the shared bucket; that is harmless (it only deletes reports older than
+  // a year, the same as the live site's does).
   "name": "driftwood-preview",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",

@@ -73,8 +73,8 @@
 </section>
 
 <section class="section"><div class="wrap narrow">
-  <p><a class="btn btn-primary" href="/files/driftwood-shell.uf2" download>Download the firmware (driftwood-shell.uf2, 87 KB)</a></p>
-  <p class="note-hand">SHA-256 starts with d678a4665eb17fa6. The Driftwood Shell was called the Nova Pico before December 2026.</p>
+  <p><a class="btn btn-primary" href="/files/driftwood-shell.uf2" download>Download the firmware (driftwood-shell.uf2, 193 KB)</a></p>
+  <p class="note-hand">SHA-256 starts with 6671331be530b548. The Driftwood Shell was called the Nova Pico before December 2026.</p>
 
   <div class="callout"><p><strong>Already have a test build (0.1.x)?</strong> You don't need a key: Driftwood shows "Move to the regular Driftwood" in Park. <a href="/driftwood-guide#test-builds">How the move works</a>.</p></div>
 
@@ -140,12 +140,13 @@
   </figure>
 
   <div class="callout sand"><p><strong>No RPI-RP2 drive?</strong> Try another cable (many are charge-only) or another USB port, and keep BOOT held while you plug in.</p></div>
+  <div class="callout"><p><strong>Check it on the computer (optional).</strong> After the copy, unplug the key and plug it in again without BOOT. On Windows it shows up like a phone named <strong>Driftwood Shell</strong> with one file, <strong>Driftwood Setup.apk</strong>. If Windows says the USB device isn't recognised, the key has older firmware: copy the file again.</p></div>
 
   <h2>Part 2: install Driftwood in the car</h2>
   <ol class="steps">
-    <li><span>Plug the key into a USB port next to the car's screen.</span></li>
-    <li><span>A window asks which app should open the USB device. Choose <strong>Files</strong> (it may say <strong>MTP Host</strong>).</span></li>
-    <li><span>Files shows the setup app, <strong>Driftwood Setup.apk</strong> (keys made before the new name show <strong>Nova Setup.apk</strong>). Press and hold it, open the ⋮ menu, choose <strong>Copy to…</strong>, pick the car's storage, open <strong>Manual</strong> and tap <strong>Copy</strong>. Android won't install straight from the key.</span></li>
+    <li><span>Plug the key into any USB port in the car.</span></li>
+    <li><span><strong>Files</strong> opens by itself on the key (no "open with" window). Give it a few seconds.</span></li>
+    <li><span>Files shows the setup app, <strong>Driftwood Setup.apk</strong>. Press and hold it, open the ⋮ menu, choose <strong>Copy to…</strong>, pick the car's storage, open <strong>Manual</strong> and tap <strong>Copy</strong>. Android won't install straight from the key.</span></li>
     <li><span>Open <strong>Manual</strong>, tap the file, then <strong>Install</strong>. If Android says it isn't allowed to install apps from this source, tap <strong>Settings</strong>, switch it on, go back and tap <strong>Install</strong>.</span></li>
     <li><span>Tap <strong>Open</strong>, then <strong>Install Driftwood</strong>. Driftwood Setup downloads the newest Driftwood and checks it is signed by Ocean Live.</span></li>
     <li><span>Android asks once more: tap <strong>Install</strong>, then <strong>Open</strong>, and follow Driftwood's setup. Unplug the key. Driftwood updates itself from then on.</span></li>
@@ -154,15 +155,15 @@
   <div class="diagram-row">
     <figure class="diagram">
       <svg viewBox="0 0 300 220" role="img" aria-labelledby="d3t">
-        <title id="d3t">Step 2: the car asks which app opens the USB device; Files is chosen.</title>
+        <title id="d3t">Step 2: Files opens by itself on the key, Driftwood Shell, showing Driftwood Setup.apk.</title>
         <rect x="10" y="10" width="280" height="200" rx="18" fill="#0e2a36"/>
         <rect x="40" y="40" width="220" height="140" rx="14" fill="#fbf4e6"/>
-        <text x="60" y="72" class="b">Open with</text>
+        <text x="60" y="72" class="b">Driftwood Shell</text>
         <rect x="56" y="88" width="188" height="36" rx="10" fill="#ffc861"/>
-        <text x="72" y="112" class="b">Files</text>
-        <text x="72" y="152" class="m">Android Auto</text>
+        <text x="72" y="112" class="b">Setup .apk</text>
+        <text x="72" y="152" class="m">opens by itself</text>
       </svg>
-      <figcaption>Step 2: choose Files.</figcaption>
+      <figcaption>Step 2: Files opens by itself.</figcaption>
     </figure>
     <figure class="diagram">
       <svg viewBox="0 0 300 220" role="img" aria-labelledby="d4t">
@@ -194,7 +195,7 @@
     </figure>
   </div>
 
-  <div class="callout"><p><strong>No window in step 2?</strong> Unplug, wait 5 seconds and try the other USB port. If the car always opens Android Auto, the other port usually asks.</p><p><strong>Download fails?</strong> Check the car is online, then tap Try again.</p></div>
+  <div class="callout"><p><strong>Nothing opens when you plug the key in?</strong> Open the <strong>Files</strong> app by hand and look for <strong>Driftwood Shell</strong> under the drives. If it's listed but won't open, or isn't there, unplug, wait 5 seconds and plug it in again. A key that shows an "open with" window, or does nothing at all, has old firmware: put <strong>driftwood-shell.uf2</strong> on it again (Part 1).</p><p><strong>Download fails?</strong> Check the car is online, then tap Try again.</p></div>
   <p class="note-hand">The key only holds the small setup app (about 25 KB). It never writes anything and never changes the car by itself. It's still an early test: please <a href="/driftwood/report">tell us how it went</a>.</p>
 </div></section>
 </main>

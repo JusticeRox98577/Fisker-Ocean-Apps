@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import worker, { servableDownloadKey, ReportLimits } from "../src/worker.js";
+import { nextRun } from "../src/report-limits.js";
 import { reportEmail, validateFields, sniffImage, cleanReports, ipNetwork, redact, REPORTS_PREFIX, MAX_PHOTO_BYTES } from "../src/report.js";
 import { stripImage } from "../src/image-clean.js";
 
@@ -13,6 +14,8 @@ const OWNER = "owner@example.net"; // stands in for the REPORT_TO secret
 
 function fakeBucket() {
   const objects = new Map(); // key -> {bytes, uploaded, httpMetadata, customMetadata}
+  const calls = [];
+  const bucketCalls = (keys) => calls.push(`delete:${keys.length}`);
   const view = (k) => {
     const o = objects.get(k);
     if (!o) return null;
@@ -31,22 +34,41 @@ function fakeBucket() {
       const bytes = typeof v === "string" ? new TextEncoder().encode(v) : new Uint8Array(v instanceof ArrayBuffer ? v : v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength));
       objects.set(k, { bytes, uploaded: new Date(), httpMetadata: opts.httpMetadata, customMetadata: opts.customMetadata });
     },
-    delete: async (keys) => { for (const k of [].concat(keys)) objects.delete(k); },
-    list: async ({ prefix = "", limit = 1000 } = {}) => ({
-      objects: [...objects.keys()].filter((k) => k.startsWith(prefix)).slice(0, limit).map((k) => ({ key: k, uploaded: objects.get(k).uploaded })),
-      truncated: false,
-    }),
+    calls, // ["list" | "delete:<n keys>", ...]
+    delete: async (keys) => {
+      keys = [].concat(keys);
+      bucketCalls(keys);
+      if (keys.length > 1000) throw new Error("R2 deletes at most 1000 keys at once");
+      for (const k of keys) objects.delete(k);
+    },
+    // Like R2: keys in order, startAfter, limit (at most 1000), truncated.
+    list: async ({ prefix = "", limit = 1000, startAfter } = {}) => {
+      calls.push("list");
+      const all = [...objects.keys()].filter((k) => k.startsWith(prefix) && (!startAfter || k > startAfter)).sort();
+      const page = all.slice(0, Math.min(limit, 1000));
+      return { objects: page.map((k) => ({ key: k, uploaded: objects.get(k).uploaded })), truncated: all.length > page.length };
+    },
   };
 }
 
 // The ReportLimits Durable Object, run for real on an in-memory SQLite database (node:sqlite stands in
 // for ctx.storage.sql). `delay` makes every call wait a random few milliseconds first, like a network hop.
-function fakeLimits({ delay = false } = {}) {
+// ctx.storage's alarm is a single settable time, as in a Durable Object.
+function fakeLimits({ delay = false, env = {} } = {}) {
   const db = new DatabaseSync(":memory:");
   const sql = { exec: (q, ...binds) => db.prepare(q).all(...binds) };
-  const object = new ReportLimits({ storage: { sql } });
+  const storage = {
+    sql,
+    alarm: null,
+    alarmSets: [],
+    getAlarm: async () => storage.alarm,
+    setAlarm: async (t) => { storage.alarm = typeof t === "number" ? t : t.getTime(); storage.alarmSets.push(storage.alarm); },
+  };
+  const object = new ReportLimits({ storage }, env);
   return {
     db,
+    storage,
+    object,
     idFromName: (name) => name,
     get: () => ({
       fetch: async (url, init) => {
@@ -402,34 +424,142 @@ test("the /downloads/ route can never serve anything under private/", async () =
   }
 });
 
-test("the daily clean-up deletes reports after a year and ended counters and tokens", async () => {
+test("the clean-up alarm is set on first use, once, for the next 05:17 UTC", async () => {
+  assert.equal(nextRun(Date.UTC(2026, 11, 15, 3, 0)), Date.UTC(2026, 11, 15, 5, 17));
+  assert.equal(nextRun(Date.UTC(2026, 11, 15, 5, 17)), Date.UTC(2026, 11, 16, 5, 17));
+  assert.equal(nextRun(Date.UTC(2026, 11, 31, 23, 0)), Date.UTC(2027, 0, 1, 5, 17));
   const env = fakeEnv();
+  const st = env.REPORT_LIMITS.storage;
+  assert.equal(st.alarm, null);
+  const before = Date.now();
+  const r = await worker.fetch(new Request("https://oceanlive.org/api/nova/report", { method: "POST", headers: { "CF-Connecting-IP": "203.0.113.30" }, body: formOf(GOOD) }), env);
+  assert.equal(r.status, 200);
+  assert.ok(st.alarm > before && st.alarm <= before + 24 * 3600 * 1000);
+  assert.equal(new Date(st.alarm).toISOString().slice(11, 16), "05:17");
+  // Later calls leave the alarm as it is.
+  await worker.fetch(new Request("https://oceanlive.org/api/nova/report", { method: "POST", headers: { "CF-Connecting-IP": "203.0.113.31" }, body: formOf(GOOD) }), env);
+  assert.equal(st.alarmSets.length, 1);
+});
+
+test("the Worker wakes the limits object once per isolate, so the alarm is set with no report sent", async () => {
+  const env = fakeEnv();
+  const waits = [];
+  const ctx = { waitUntil: (p) => waits.push(p) };
+  // Another test may already have woken it in this isolate (module state); a fresh import has its own.
+  const fresh = (await import(`../src/worker.js?wake=${Date.now()}`)).default;
+  await fresh.fetch(new Request("https://oceanlive.org/downloads/latest.json"), env, ctx);
+  await fresh.fetch(new Request("https://oceanlive.org/downloads/latest.json"), env, ctx);
+  assert.equal(waits.length, 1);
+  assert.equal(await waits[0], true);
+  assert.ok(env.REPORT_LIMITS.storage.alarm > Date.now());
+});
+
+test("the alarm deletes only reports older than 365 days, and ended counters and tokens, then reschedules", async () => {
+  const env = fakeEnv();
+  env.REPORT_LIMITS = fakeLimits({ env: { DOWNLOADS: env.DOWNLOADS } });
   const now = Date.now();
   const at = (days) => new Date(now - days * 24 * 3600 * 1000);
   await env.DOWNLOADS.put(`${REPORTS_PREFIX}NR-100000/report.json`, "{}");
   await env.DOWNLOADS.put(`${REPORTS_PREFIX}NR-100000/photo-1.jpg`, JPEG);
   await env.DOWNLOADS.put(`${REPORTS_PREFIX}NR-200000/report.json`, "{}");
+  await env.DOWNLOADS.put(`${REPORTS_PREFIX}NR-300000/report.json`, "{}");
   await env.DOWNLOADS.put("stable/latest.json", "{}");
+  await env.DOWNLOADS.put("private/other/old.txt", "x");
   env.DOWNLOADS.objects.get(`${REPORTS_PREFIX}NR-100000/report.json`).uploaded = at(366);
   env.DOWNLOADS.objects.get(`${REPORTS_PREFIX}NR-100000/photo-1.jpg`).uploaded = at(366);
   env.DOWNLOADS.objects.get(`${REPORTS_PREFIX}NR-200000/report.json`).uploaded = at(300);
+  env.DOWNLOADS.objects.get(`${REPORTS_PREFIX}NR-300000/report.json`).uploaded = at(364.9);
   env.DOWNLOADS.objects.get("stable/latest.json").uploaded = at(1000);
+  env.DOWNLOADS.objects.get("private/other/old.txt").uploaded = at(1000);
   // Counters and a token from a report two days ago.
   await worker.fetch(new Request("https://oceanlive.org/api/nova/report", { method: "POST", headers: { "CF-Connecting-IP": "203.0.113.9" }, body: formOf({ ...GOOD, token: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" }) }), env);
   const db = env.REPORT_LIMITS.db;
   assert.ok(db.prepare("SELECT COUNT(*) AS n FROM counters").get().n >= 3);
   db.prepare("UPDATE counters SET reset_at = ?").run(now - 1);
   db.prepare("UPDATE tokens SET expires_at = ?").run(now - 1);
-  for (const k of [...env.DOWNLOADS.objects.keys()]) if (k.includes("/NR-") && !k.includes("NR-100000") && !k.includes("NR-200000")) env.DOWNLOADS.objects.delete(k);
-  const r = await cleanReports(env, now);
+  for (const k of [...env.DOWNLOADS.objects.keys()]) if (k.includes("/NR-") && !/NR-[123]00000/.test(k)) env.DOWNLOADS.objects.delete(k);
+  const st = env.REPORT_LIMITS.storage;
+  st.alarm = null; // the alarm firing
+  await env.REPORT_LIMITS.object.alarm();
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM counters").get().n, 0);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM tokens").get().n, 0);
-  assert.ok(r.deleted >= 2 + 3 + 1);
-  assert.deepEqual([...env.DOWNLOADS.objects.keys()].sort(), [`${REPORTS_PREFIX}NR-200000/report.json`, "stable/latest.json"]);
-  // The Worker's scheduled() runs it.
-  let waited;
-  await worker.scheduled({}, env, { waitUntil: (p) => { waited = p; } });
-  await waited;
+  assert.deepEqual([...env.DOWNLOADS.objects.keys()].sort(), [
+    `${REPORTS_PREFIX}NR-200000/report.json`, `${REPORTS_PREFIX}NR-300000/report.json`, "private/other/old.txt", "stable/latest.json",
+  ]);
+  // The next run is set for the next 05:17 UTC, and nothing is left to continue.
+  assert.ok(st.alarm > now && st.alarm <= Date.now() + 24 * 3600 * 1000);
+  assert.equal(new Date(st.alarm).toISOString().slice(11, 16), "05:17");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM meta WHERE k = 'clean_after'").get().n, 0);
+  // Idempotent: running it again deletes nothing more.
+  await env.REPORT_LIMITS.object.alarm();
+  assert.equal(env.DOWNLOADS.objects.size, 4);
+});
+
+test("the R2 clean-up is bounded: pages, batches of at most 1000, an ops budget, and carries on later", async () => {
+  const bucket = fakeBucket();
+  const now = Date.now();
+  const old = new Date(now - 400 * 24 * 3600 * 1000);
+  for (let i = 0; i < 2500; i++) {
+    const k = `${REPORTS_PREFIX}NR-${String(100000 + i)}/report.json`;
+    await bucket.put(k, "{}");
+    bucket.objects.get(k).uploaded = i % 5 === 0 ? new Date(now) : old; // every 5th is new
+  }
+  // Budget of 3 calls: list (1000) + delete (800), then list again: out of budget after that.
+  let r = await cleanReports(bucket, { now, maxOps: 3 });
+  assert.equal(r.done, false);
+  assert.ok(bucket.calls.every((c) => c === "list" || Number(c.split(":")[1]) <= 1000));
+  assert.ok(bucket.calls.length <= 4);
+  assert.ok(r.startAfter && r.startAfter.startsWith(REPORTS_PREFIX));
+  // Carries on after where it stopped, until done.
+  let rounds = 1;
+  while (!r.done) {
+    r = await cleanReports(bucket, { now, maxOps: 3, startAfter: r.startAfter });
+    assert.ok(++rounds < 10);
+  }
+  assert.equal(bucket.objects.size, 500);
+  assert.ok([...bucket.objects.values()].every((o) => o.uploaded.getTime() === now));
+  assert.ok(bucket.calls.filter((c) => c.startsWith("delete:")).every((c) => Number(c.split(":")[1]) <= 1000));
+  // Small pages: batches never bigger than the page.
+  const b2 = fakeBucket();
+  for (let i = 0; i < 30; i++) { const k = `${REPORTS_PREFIX}NR-${200000 + i}/report.json`; await b2.put(k, "{}"); b2.objects.get(k).uploaded = old; }
+  const r2 = await cleanReports(b2, { now, pageSize: 10 });
+  assert.equal(r2.done, true);
+  assert.equal(r2.deleted, 30);
+  assert.ok(b2.calls.filter((c) => c.startsWith("delete:")).every((c) => Number(c.split(":")[1]) <= 10));
+  // A time budget stops it too.
+  const b3 = fakeBucket();
+  for (let i = 0; i < 5; i++) { const k = `${REPORTS_PREFIX}NR-${300000 + i}/report.json`; await b3.put(k, "{}"); b3.objects.get(k).uploaded = old; }
+  const r3 = await cleanReports(b3, { now, maxMs: -1 });
+  assert.equal(r3.done, false);
+  assert.equal(b3.objects.size, 5);
+});
+
+test("an alarm whose clean-up stops early saves its place and comes back in 5 minutes; a failed one in an hour", async () => {
+  const bucket = fakeBucket();
+  const now = Date.now();
+  for (let i = 0; i < 2500; i++) { const k = `${REPORTS_PREFIX}NR-${400000 + i}/report.json`; await bucket.put(k, "{}"); bucket.objects.get(k).uploaded = new Date(now - 400 * 24 * 3600 * 1000); }
+  const ns = fakeLimits({ env: { DOWNLOADS: bucket } });
+  const st = ns.storage;
+  const count = () => ns.db.prepare("SELECT COUNT(*) AS n FROM meta WHERE k = 'clean_after'").get().n;
+  ns.object.cleanOptions = { maxOps: 2 }; // one list and one delete per run
+  await ns.object.alarm();
+  assert.equal(bucket.objects.size, 1500);
+  assert.equal(count(), 1);
+  assert.ok(st.alarm - Date.now() > 4 * 60 * 1000 && st.alarm - Date.now() <= 5 * 60 * 1000);
+  // A run that fails: what it deleted stays deleted, its place is kept, retried in about an hour.
+  const realList = bucket.list;
+  bucket.list = async () => { throw new Error("R2 unavailable"); };
+  await ns.object.alarm();
+  assert.ok(st.alarm - Date.now() > 50 * 60 * 1000 && st.alarm - Date.now() <= 3600 * 1000);
+  assert.equal(count(), 1);
+  bucket.list = realList;
+  await ns.object.alarm();
+  await ns.object.alarm();
+  assert.equal(bucket.objects.size, 0);
+  // Done: the place is cleared and the next run is the daily one.
+  await ns.object.alarm();
+  assert.equal(count(), 0);
+  assert.equal(new Date(st.alarm).toISOString().slice(11, 16), "05:17");
 });
 
 test("rate limit holds when 20 reports from one network arrive at once (atomic counter)", async () => {

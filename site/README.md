@@ -53,7 +53,7 @@ The fault code, module and glossary pages are made only from the public owner gu
 | `public/js/` | Page modules: the mailing list forms, the fault code search, the calculators, the roadmap, the report form, the Driftwood download, Inside Driftwood Harbor and the old 3D blueprint (`js/scene/`, unused) |
 | `public/data/ocean-codes.json` | The data behind `/codes` |
 | `src/worker.js` | The Worker script for `/api/*` (the mailing list and the roadmap), the community notes pages and the APK downloads |
-| `src/report.js` | The Driftwood report form's endpoint (`POST /api/nova/report`) and its daily clean-up; `src/report-limits.js` (its rate limits, a Durable Object) and `src/image-clean.js` (removes photos' hidden data) |
+| `src/report.js` | The Driftwood report form's endpoint (`POST /api/nova/report`) and its retention clean-up; `src/report-limits.js` (its rate limits and the daily clean-up alarm, a Durable Object) and `src/image-clean.js` (removes photos' hidden data) |
 | `tools/` | Node scripts that write the generated pages (`build-*.mjs`; `build-shell.mjs` wraps the hand-written pages in the shared shell), the code data, the 3D model and the blueprint drawing, and check the site (`check-site.mjs`, which also fails on text under 13px) |
 | `design-system/` | The site's design notes |
 
@@ -95,9 +95,14 @@ their email when they gave one.
   download keys and refuses anything under `private/` (`servableDownloadKey` in `src/worker.js`).
   Read reports in the Cloudflare dashboard (R2, ocean-live-downloads, `private/nova-reports/`) or with
   `npx wrangler r2 object get`.
-- **Retention:** the daily cron (`triggers` in `wrangler.jsonc`, `scheduled()` in `src/worker.js`)
-  deletes reports 365 days after they were sent, and ended counters and tokens in the Durable Object
-  (which also drops them on every request). Emailed copies (in `REPORT_TO`'s inbox, which may be
+- **Retention:** a daily Durable Object alarm in `ReportLimits` (`alarm()` in `src/report-limits.js`,
+  about 05:17 UTC; no cron trigger, as the account's free cron triggers are all used) deletes reports
+  365 days after they were sent (`cleanReports()` in `src/report.js`), and ended counters and tokens
+  in the Durable Object (which also drops them on every request). Every call to the object sets the
+  alarm if none is set, and the Worker wakes the object once per isolate, so the alarm is set after a
+  deploy even before a report is sent. The R2 clean-up lists in pages and deletes in batches with a
+  budget; when it runs out it saves where it stopped and carries on 5 minutes later. A failed run is
+  retried an hour later. So a report is gone at most about a day after it turns 365 days old. Emailed copies (in `REPORT_TO`'s inbox, which may be
   with an outside provider, and the sender's Sent folder in webmail) are not deleted automatically:
   each email says the date by which it must be deleted, and the privacy policy promises it.
 - **Email:** through the mail Worker's `Notify` entry point (binding `NOTIFY`), which needs the

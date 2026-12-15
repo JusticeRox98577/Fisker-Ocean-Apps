@@ -29,11 +29,14 @@
 //   GET  /nova-launcher, /nova-guide, /nova/report (and /nova, .html and trailing-slash forms)
 //                                -> 301 to the renamed pages /driftwood, /driftwood-guide, /driftwood/report
 //                                   (Nova is now Driftwood; brand/driftwood.md). The query string is kept.
-//   scheduled (daily cron)       -> deletes Driftwood reports after a year and ended rate-limit counters
+//   (no cron)                    -> Driftwood reports are deleted after a year, and ended rate-limit counters,
+//                                   by the ReportLimits Durable Object's daily alarm (src/report-limits.js).
+//                                   The first request an isolate handles wakes that object once, so its
+//                                   alarm is set after a deploy even before anyone sends a report.
 //
 // Plain JS, no dependencies. Tested by tools/worker.test.mjs and tools/report.test.mjs (node --test).
 
-import { REPORT_PATH, PRIVATE_PREFIX, handleReport, cleanReports } from "./report.js";
+import { REPORT_PATH, PRIVATE_PREFIX, handleReport, wakeReportLimits } from "./report.js";
 // The Driftwood report form's rate limits (a Durable Object, binding REPORT_LIMITS in wrangler.jsonc).
 export { ReportLimits } from "./report-limits.js";
 
@@ -463,10 +466,17 @@ export async function previewGate(request, env) {
   return new Response("Private preview.", { status: 401, headers: { ...noindex, "Content-Type": "text/plain; charset=utf-8" } });
 }
 
+// Whether this isolate has woken the ReportLimits object yet (see wakeReportLimits in src/report.js).
+let limitsWoken = false;
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const locked = await previewGate(request, env);
     if (locked) return locked;
+    if (!limitsWoken && env && env.REPORT_LIMITS && ctx && typeof ctx.waitUntil === "function") {
+      limitsWoken = true;
+      ctx.waitUntil(wakeReportLimits(env));
+    }
     const url = new URL(request.url);
     const moved = renamedPage(url.pathname);
     if (moved && (request.method === "GET" || request.method === "HEAD")) return redirectRenamed(url, moved);
@@ -479,8 +489,4 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  // Daily (wrangler.jsonc "triggers"): Driftwood reports are kept for a year; ended rate-limit counters go.
-  async scheduled(controller, env, ctx) {
-    ctx.waitUntil(cleanReports(env).then((r) => console.log(`nova reports clean-up: ${r.deleted} object(s) deleted`)));
-  },
 };

@@ -36,13 +36,13 @@
   ],
   // The Driftwood report form's rate limits and duplicate check (src/report-limits.js): one Durable Object with
   // SQLite storage, so counts are atomic. Created by the migration below on the next deploy; nothing to
-  // set up by hand.
+  // set up by hand. It also runs the retention clean-up from a daily Durable Object alarm (reports older
+  // than a year deleted from R2, ended counters dropped). No cron trigger on purpose: the account's free
+  // cron triggers are all used (deploying one fails with code 10072), and alarms need no setup.
   "durable_objects": {
     "bindings": [{ "name": "REPORT_LIMITS", "class_name": "ReportLimits" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ReportLimits"] }],
-  // Every day at 05:17 UTC: delete Driftwood reports older than a year and ended rate-limit counters (src/report.js).
-  "triggers": { "crons": ["17 5 * * *"] },
   "vars": {
     // Sender of the Driftwood report emails (the mailbox keeps its old name, nova@): must be a mailbox in webmail (mail.oceanlive.org), or nothing is
     // emailed (reports are still stored). Copies land in its Sent folder.
