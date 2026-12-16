@@ -55,10 +55,9 @@ export const CATALOG: Item[] = [
     price: 9900, max: 1, orderable: false, note: "Coming soon: after it's been tested in a car",
   },
   {
-    // The owner sets the price later: keep price null (and orderable false) until then.
     sku: "shell-key", name: "Driftwood Shell install key",
     description: "A ready-made USB key that installs Driftwood on the Ocean's center screen. Nothing to download or build.",
-    price: null, max: 2, orderable: false, note: "Price coming soon",
+    price: 999, max: 2, orderable: true,
     guide: { href: "https://oceanlive.org/driftwood-shell", text: "Or make your own with the free Driftwood Shell guide" },
   },
 ];

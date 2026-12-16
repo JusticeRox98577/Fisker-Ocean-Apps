@@ -116,9 +116,9 @@ describe("the parts catalog", () => {
     expect(r.items.every((i: any) => !i.inStock)).toBe(true);
     const kit = r.items.find((i: any) => i.sku === "install-kit");
     expect(kit).toMatchObject({ price: 9900, orderable: false, note: "Coming soon: after it's been tested in a car" });
-    // the Shell key is shown without a price and with the do-it-yourself guide, and can't be bought
+    // the Shell key is $9.99 with the do-it-yourself guide; like every part, it sells once stock is set
     const shell = r.items.find((i: any) => i.sku === "shell-key");
-    expect(shell).toMatchObject({ price: null, orderable: false, note: "Price coming soon" });
+    expect(shell).toMatchObject({ price: 999, orderable: true, inStock: false });
     expect(shell.guide.href).toBe("https://oceanlive.org/driftwood-shell");
 
     await setStock("hsd-z-05", 3);
@@ -143,8 +143,7 @@ describe("the parts catalog", () => {
     await bad("nope", 400, "empty");
     await bad([{ sku: "nope", qty: 1 }], 400, "isn't sold here");
     await bad([{ sku: "install-kit", qty: 1 }], 400, "can't be ordered yet");
-    await setStock("shell-key", 5);
-    await bad([{ sku: "shell-key", qty: 1 }], 400, "can't be ordered yet");
+    await bad([{ sku: "shell-key", qty: 3 }], 400, "up to 2");
     await bad([{ sku: "hsd-z-05", qty: 0 }], 400, "Choose how many");
     await bad([{ sku: "hsd-z-05", qty: 1.5 }], 400, "Choose how many");
     await bad([{ sku: "hsd-z-05", qty: 5 }], 400, "up to 4");
