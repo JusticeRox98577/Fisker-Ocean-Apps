@@ -55,10 +55,10 @@ async function loadInfo() {
   const v = info.visit;
   $("visit").replaceChildren(
     item("Cost:", `${v.price}.`),
-    item("Where:", v.where),
-    item("Area:", v.area),
+    item("How:", v.where),
+    item("Where:", v.area),
     item("How long:", v.length),
-    item("Bring:", v.bring.join(" "), { href: v.shellLink, text: "What's a Driftwood Shell?" }),
+    item("Have ready:", v.bring.join(" "), { href: v.shellLink, text: "What's a Driftwood Shell?" }),
   );
   if (!info.open) {
     $("closed-note").hidden = false;
@@ -73,7 +73,7 @@ form.addEventListener("submit", async (e) => {
   const missing = [
     [$("h-name"), "Enter your name."],
     [$("h-email"), "Enter a valid email address."],
-    [$("h-area"), "Enter your city or area."],
+    [$("h-area"), "Tell me where you are."],
     [$("h-times"), "Tell me which days and times suit you."],
   ].find(([input]) => !input.value.trim() || !input.checkValidity());
   if (missing) {

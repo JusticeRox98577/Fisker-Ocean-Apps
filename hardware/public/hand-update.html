@@ -7,14 +7,14 @@
 <meta name="theme-color" content="#8fd6ee">
 <meta name="color-scheme" content="light">
 <!-- EDIT: the title and description shown in search results and link previews. -->
-<title>Driftwood hand updates · Ocean Live</title>
-<meta name="description" content="Reserve a spot to have Driftwood installed or updated on your Fisker Ocean's centre screen, by hand and in person.">
+<title>Driftwood car data upgrade · Ocean Live</title>
+<meta name="description" content="Reserve a spot for the Driftwood car data upgrade on your Fisker Ocean, done remotely with your laptop.">
 <link rel="canonical" href="https://hardware.oceanlive.org/hand-update">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ocean Live">
 <meta property="og:url" content="https://hardware.oceanlive.org/hand-update">
-<meta property="og:title" content="Driftwood hand updates · Ocean Live">
-<meta property="og:description" content="Reserve a spot to have Driftwood installed or updated on your Fisker Ocean's centre screen, by hand and in person.">
+<meta property="og:title" content="Driftwood car data upgrade · Ocean Live">
+<meta property="og:description" content="Reserve a spot for the Driftwood car data upgrade on your Fisker Ocean, done remotely with your laptop.">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -32,18 +32,18 @@
       <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
       Ocean Live
     </a>
-    <span class="top-label">Hand updates</span>
+    <span class="top-label">Car data upgrade</span>
   </div>
 </header>
 
 <main id="main" tabindex="-1">
 <section class="doc-hero">
   <div class="wrap">
-    <div class="eyebrow">Driftwood in person</div>
+    <div class="eyebrow">Driftwood, done remotely</div>
     <!-- EDIT: the headline and the line under it. The visit details (price, place, area, time, what to bring)
          are in the EDIT block at the top of src/handupdate.ts. -->
-    <h1>Have Driftwood updated by hand</h1>
-    <p class="lede">Reserve a spot and I'll meet you and your Ocean to install or update Driftwood on the centre screen, or help you with CoastPlay. You watch, ask anything, and drive away with it working.</p>
+    <h1>Get the Driftwood car data upgrade</h1>
+    <p class="lede">The car data upgrade lets Driftwood read much more from your Ocean than it can on its own. It's done remotely: you sit in the car with your laptop on the same Wi-Fi, and I connect and set it up while you watch. Reserve a spot and I'll email you to agree a time.</p>
   </div>
 </section>
 
@@ -61,7 +61,7 @@
     <h2 id="form-title">Reserve a spot</h2>
     <p class="muted">Takes a minute. Only I see what you send.</p>
 
-    <p class="closed-note" id="closed-note" role="note" hidden>Hand updates are closed for now. Please check back later, or write to <a href="mailto:support@oceanlive.org">support@oceanlive.org</a>.</p>
+    <p class="closed-note" id="closed-note" role="note" hidden>Car data upgrades are closed for now. Please check back later, or write to <a href="mailto:support@oceanlive.org">support@oceanlive.org</a>.</p>
 
     <form class="beta-form" id="hand-form" novalidate aria-labelledby="form-title">
       <fieldset class="group">
@@ -76,8 +76,8 @@
             <input class="input" id="h-email" name="email" type="email" required maxlength="254" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false">
           </div>
           <div class="field">
-            <label for="h-area">City or area <span class="req">required</span></label>
-            <input class="input" id="h-area" name="area" type="text" required maxlength="100" autocomplete="address-level2" placeholder="For example: Pullman">
+            <label for="h-area">Where you are (city or time zone) <span class="req">required</span></label>
+            <input class="input" id="h-area" name="area" type="text" required maxlength="100" autocomplete="address-level2" placeholder="For example: Seattle, or Pacific time">
           </div>
           <div class="field">
             <label for="h-version">Driftwood version <span class="opt">optional</span></label>
@@ -95,9 +95,7 @@
       <fieldset class="group">
         <legend>What do you need? <span class="req">required</span></legend>
         <div class="chips">
-          <label class="chip"><input type="radio" name="need" value="fresh-install" required><span>Install Driftwood for the first time</span></label>
-          <label class="chip"><input type="radio" name="need" value="update"><span>Update Driftwood</span></label>
-          <label class="chip"><input type="radio" name="need" value="coastplay"><span>Help with CoastPlay</span></label>
+          <label class="chip"><input type="radio" name="need" value="car-data" required checked><span>Car data upgrade for Driftwood</span></label>
           <label class="chip"><input type="radio" name="need" value="other"><span>Something else</span></label>
         </div>
       </fieldset>
@@ -124,10 +122,10 @@
     </form>
     <div class="thanks" id="thanks" hidden tabindex="-1">
       <h3>Thanks, your request is in</h3>
-      <p id="thanks-line">I'll email you soon to agree a day, a time and a place to meet.</p>
+      <p id="thanks-line">I'll email you soon to agree a day and time, and send the short laptop steps.</p>
       <p class="small"><button class="link-btn" type="button" id="again">Send another request</button></p>
     </div>
-    <p class="nojs">The form needs JavaScript. You can also write to <a href="mailto:support@oceanlive.org?subject=Driftwood%20hand%20update">support@oceanlive.org</a> with your name, area and the days that suit you.</p>
+    <p class="nojs">The form needs JavaScript. You can also write to <a href="mailto:support@oceanlive.org?subject=Driftwood%20car%20data%20upgrade">support@oceanlive.org</a> with your name, where you are and the days that suit you.</p>
   </section>
 
   <section class="about" aria-labelledby="faq-title">

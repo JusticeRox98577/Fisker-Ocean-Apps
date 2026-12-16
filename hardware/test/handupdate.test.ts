@@ -31,7 +31,7 @@ async function call(path: string, opts: { body?: unknown; cookie?: string; origi
 
 const good = {
   name: "Sam Jones", email: "Sam@Example.com", area: "Pullman", times: "Saturday mornings\nor weekday evenings",
-  need: "update", notes: "The screen froze once.", version: "2.0", heard: "Ocean owners forum",
+  need: "car-data", notes: "The screen froze once.", version: "2.0", heard: "Ocean owners forum",
 };
 
 async function signIn(): Promise<string> {
@@ -64,7 +64,7 @@ describe("checking a request", () => {
   it.each([
     [{ name: "" }, "Enter your name."],
     [{ email: "not-an-email" }, "Enter a valid email address."],
-    [{ area: "  " }, "Enter your city or area."],
+    [{ area: "  " }, "Tell me where you are."],
     [{ times: "" }, "Tell me which days and times suit you."],
     [{ need: "" }, "Choose what you need."],
     [{ need: "toString" }, "Choose what you need."],
@@ -78,7 +78,7 @@ describe("checking a request", () => {
     expect(r.ok && r.value.version.length).toBe(40);
   });
   it("needs only optional extras to be optional", () => {
-    expect(check({ name: "A", email: "a@b.co", area: "Seattle", times: "Any", need: "fresh-install" }).ok).toBe(true);
+    expect(check({ name: "A", email: "a@b.co", area: "Seattle", times: "Any", need: "other" }).ok).toBe(true);
   });
 });
 
@@ -105,14 +105,14 @@ describe("reserving", () => {
     expect(r.status).toBe(200);
     expect(r.body).toEqual({ ok: true, emailed: true });
     const [row] = await rows();
-    expect(row).toMatchObject({ name: "Sam Jones", email: "sam@example.com", area: "Pullman", need: "update", status: "new", version: "2.0" });
+    expect(row).toMatchObject({ name: "Sam Jones", email: "sam@example.com", area: "Pullman", need: "car-data", status: "new", version: "2.0" });
     const owner = sent.find((m) => m.to === env.ADMIN_EMAIL)!;
-    expect(owner.subject).toBe("Hand update request: Sam Jones, Pullman");
+    expect(owner.subject).toBe("Car data upgrade request: Sam Jones, Pullman");
     expect(owner.text).toContain("sam@example.com");
     expect(owner.text).toContain("Saturday mornings");
     expect(owner.text).toContain("/admin");
     const visitor = sent.find((m) => m.to === "sam@example.com")!;
-    expect(visitor.subject).toBe("Your Driftwood hand update request");
+    expect(visitor.subject).toBe("Your Driftwood car data upgrade request");
     expect(visitor.text).toContain(VISIT.shellLink);
     expect(visitor.text).not.toContain(env.ADMIN_EMAIL);
     for (const m of sent) expect(m.text).not.toMatch(/—/);
@@ -176,7 +176,7 @@ describe("emails can't carry someone else's message", () => {
     await call("/api/hand-update", { body: sneaky });
     const visitor = sent.find((m) => m.to === "sam@example.com")!;
     expect(visitor.text).not.toContain("evil.example");
-    expect(visitor.text).toContain("Update Driftwood");
+    expect(visitor.text).toContain("Car data upgrade for Driftwood");
   });
 
   it("the owner's email has no link alone in its own paragraph", async () => {
@@ -205,13 +205,13 @@ describe("admin", () => {
   it("lists newest first, sets status, downloads CSV and deletes", async () => {
     await call("/api/hand-update", { body: { ...good, name: "First" } });
     await new Promise((r) => setTimeout(r, 5));
-    await call("/api/hand-update", { body: { ...good, name: "=Second", email: "b@example.com", need: "coastplay" } });
+    await call("/api/hand-update", { body: { ...good, name: "=Second", email: "b@example.com", need: "other" } });
     const cookie = await signIn();
 
     const list = await call("/api/admin/hand-updates", { cookie });
     expect(list.status).toBe(200);
     expect(list.body.requests.map((r: any) => r.name)).toEqual(["=Second", "First"]);
-    expect(list.body.requests[0]).toMatchObject({ status: "new", needLabel: "Help with CoastPlay" });
+    expect(list.body.requests[0]).toMatchObject({ status: "new", needLabel: "Something else" });
     const id = list.body.requests[1].id;
 
     const set = await call("/api/admin/hand-updates/status", { cookie, body: { id, status: "scheduled" } });

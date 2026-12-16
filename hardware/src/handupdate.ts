@@ -1,6 +1,6 @@
 /**
- * Hand updates (public/hand-update.html, at /hand-update): Fisker Ocean owners reserve a spot to have Driftwood
- * installed or updated on their centre screen by hand, in person, by the owner of Ocean Live. Nothing is booked
+ * Car data upgrade (public/hand-update.html, at /hand-update): Fisker Ocean owners reserve a spot for the Driftwood
+ * car data upgrade, done remotely by the owner of Ocean Live with the customer's laptop on the car's Wi-Fi. Nothing is booked
  * here: the owner gets an email with the request and writes back to agree a day, time and place.
  *
  * Public:
@@ -25,14 +25,14 @@ import { bump, json, plainHeaders, sha256 } from "./util";
 export const VISIT = {
   /** What it costs. */
   price: "Free",
-  /** Where you meet. */
-  where: "We meet at a place we agree on by email, like a parking lot, a charger or your driveway.",
-  /** Where you go for now. */
-  area: "Washington State for now: around Pullman, and on my trips to Seattle.",
+  /** How it's done. */
+  where: "Done remotely: you stay with your car and your laptop, I connect and do the rest. We agree a time by email.",
+  /** Who can book. */
+  area: "Anywhere with Wi-Fi for the car. Your car and your laptop need to be on the same Wi-Fi network.",
   /** How long it takes. */
-  length: "About 30 minutes, with the car in Park.",
-  /** What to bring. */
-  bring: ["Your Ocean.", "Your Driftwood Shell install key, if you have one."],
+  length: "About 30 minutes, with the car in Park and switched on.",
+  /** What to have ready. */
+  bring: ["A laptop (Mac or Windows) on the same Wi-Fi as your car.", "Driftwood already installed. If it isn't yet, you'll need a Driftwood Shell install key first."],
   /** The Shell guide, linked next to "what to bring". */
   shellLink: "https://oceanlive.org/driftwood-shell",
   /** Set to false to close the form (the page then says so and the API refuses new requests). */
@@ -41,9 +41,7 @@ export const VISIT = {
 
 /** What they need. The ids are what the page sends (the radio values in hand-update.html). */
 export const NEEDS: Record<string, string> = {
-  "fresh-install": "Install Driftwood for the first time",
-  update: "Update Driftwood",
-  coastplay: "Help with CoastPlay",
+  "car-data": "Car data upgrade for Driftwood",
   other: "Something else",
 };
 
@@ -52,7 +50,7 @@ export type Status = (typeof STATUSES)[number];
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-const LABEL = "Driftwood hand update";
+const LABEL = "Driftwood car data upgrade";
 /** Confirmation emails per address per day, so the form can't be used to flood someone's inbox. */
 const CONFIRMS_PER_EMAIL_PER_DAY = 3;
 /** Confirmation emails per day across all addresses, so rotating networks can't turn the form into a mailer. */
@@ -77,7 +75,7 @@ export function check(body: Record<string, unknown>): Checked {
   const email = line(body.email, 254).toLowerCase();
   if (!EMAIL.test(email)) return { ok: false, error: "Enter a valid email address." };
   const area = line(body.area, 100);
-  if (!area) return { ok: false, error: "Enter your city or area." };
+  if (!area) return { ok: false, error: "Tell me where you are." };
   const times = text(body.times, 500);
   if (!times) return { ok: false, error: "Tell me which days and times suit you." };
   const need = String(body.need ?? "").trim();
@@ -105,9 +103,9 @@ const tight = (s: string) => s.replace(/\n\s*\n+/g, "\n");
 
 function ownerEmail(r: HandRequest, id: number, env: Env) {
   return {
-    subject: `Hand update request: ${r.name}, ${r.area}`,
+    subject: `Car data upgrade request: ${r.name}, ${r.area}`,
     text: [
-      `${r.name} reserved a spot for a Driftwood hand update (request ${id}).`,
+      `${r.name} reserved a spot for the Driftwood car data upgrade (request ${id}).`,
       [
         `Name: ${r.name}`,
         `Email: ${r.email}`,
@@ -130,20 +128,20 @@ function ownerEmail(r: HandRequest, id: number, env: Env) {
  */
 function visitorEmail(r: HandRequest) {
   return {
-    subject: "Your Driftwood hand update request",
+    subject: "Your Driftwood car data upgrade request",
     text: [
       "Hi,",
-      "Thanks for asking to have Driftwood updated by hand. I'll email you soon to agree a day, a time and a place to meet. Nothing is booked until we've agreed on it.",
+      "Thanks for asking for the Driftwood car data upgrade. I'll email you soon to agree a day and time, and send the short laptop steps. Nothing is booked until we've agreed on it.",
       `What you asked for: ${NEEDS[r.need]}`,
-      [`${VISIT.price}. ${VISIT.length}`, `Please bring: ${VISIT.bring.join(" ")}`, `About the Shell key: ${VISIT.shellLink}`].join("\n"),
-      "Can't make it any more, or need to change something? Just reply to this email.",
+      [`${VISIT.price}. ${VISIT.length}`, `Have ready: ${VISIT.bring.join(" ")}`, `About the Shell key: ${VISIT.shellLink}`].join("\n"),
+      "Changed your mind, or need to change something? Just reply to this email.",
     ].join("\n\n"),
   };
 }
 
 /** POST /api/hand-update (index.ts has already checked the method, the origin and the body's shape). */
 export async function reserve(env: Env, ctx: ExecutionContext, req: Request, body: Record<string, unknown>, now: number): Promise<Response> {
-  if (!isOpen()) return json({ error: "Hand updates are closed for now. Please check back later." }, 403);
+  if (!isOpen()) return json({ error: "Car data upgrades are closed for now. Please check back later." }, 403);
   // Honeypot: people never see this field, so anything in it is a bot. Answer as if it worked.
   if (String(body.website ?? "").trim()) return json({ ok: true, emailed: true });
 
