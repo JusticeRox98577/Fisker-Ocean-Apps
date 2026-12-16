@@ -161,6 +161,11 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
     if (req.method === "GET") return remote.output(env, u);
     return wrongMethod("GET or POST");
   }
+  // A time-limited download link for one Inbox file (send.ts): the release key only.
+  if (path === "/api/admin/inbox/link") {
+    if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
+    return req.method === "POST" ? send.makeLink(env, req, new URL(req.url), now) : wrongMethod("POST");
+  }
   // The Inbox (send.ts) for build tools and agents: the release key may read and list it (GET only).
   if (path.startsWith("/api/admin/inbox") && req.method === "GET" && req.headers.has("Authorization")) {
     if (!(await releaseKeyOk(req, env))) return json({ error: "Wrong key." }, 401);
@@ -392,6 +397,8 @@ export default {
         case "/api/send/finish":
         case "/api/send/abort":
           return await send.handle(env, req, url, now);
+        case "/api/inbox/dl":
+          return await send.download(env, req, url, now);
         case "/api/backup/start":
         case "/api/backup/part":
         case "/api/backup/finish":

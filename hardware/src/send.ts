@@ -11,6 +11,11 @@
  *   GET  /api/admin/inbox                    (signed in) -> { files: [{ key, name, size, uploaded, from, note }] }
  *   GET  /api/admin/inbox/file?key=          (signed in) the file
  *   POST /api/admin/inbox/delete { key }     (signed in)
+ *   POST /api/admin/inbox/link { key, hours } (release key) -> { url, expires }: a download link for one file
+ *   GET  /api/inbox/dl?key=&exp=&sig=        anyone holding that link, until it expires; supports Range
+ *
+ * A link is an HMAC of "dl|key|exp" under RELEASE_KEY_SHA256 (a server-only secret), so it opens one file, for at
+ * most LINK_MAX_HOURS, and can't be stretched to another file or a later time.
  *
  * Limits: 20 files per address per hour; MAX_FILE per file. The upload id R2 hands out is the only way to add
  * parts to an upload, so nobody can write into someone else's.
@@ -21,6 +26,7 @@ import { bump, json, plainHeaders, readJson } from "./util";
 export const PART = 64 * 1024 * 1024;               // 64 MB parts
 export const MAX_FILE = 50 * 1024 * 1024 * 1024;     // 50 GB per file (800 parts)
 const PER_HOUR = 20;
+export const LINK_MAX_HOURS = 48;
 const KEY = /^inbox\/[0-9a-f]{16}\/[A-Za-z0-9 ._()+-]{1,150}$/;
 
 /** A safe file name: letters, digits and . _ - ( ) + and spaces; anything else becomes "_". */
@@ -136,4 +142,62 @@ export async function admin(env: Env, req: Request, url: URL, path: string): Pro
     return json({ ok: true });
   }
   return json({ error: "Not found." }, 404);
+}
+
+async function linkSig(env: Env, key: string, exp: number): Promise<string | null> {
+  const secret = (env.RELEASE_KEY_SHA256 ?? "").toLowerCase();
+  if (secret.length !== 64) return null;
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(`inbox-link:${secret}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`dl|${key}|${exp}`));
+  return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** POST /api/admin/inbox/link (the caller has checked the release key). */
+export async function makeLink(env: Env, req: Request, url: URL, now: number): Promise<Response> {
+  const b = await readJson(req);
+  if (!b || b === "too-big" || typeof b.key !== "string" || !KEY.test(b.key)) return json({ error: "Bad key." }, 400);
+  const hours = Number(b.hours ?? 12);
+  if (!Number.isFinite(hours) || hours <= 0 || hours > LINK_MAX_HOURS) return json({ error: `hours: 1 to ${LINK_MAX_HOURS}.` }, 400);
+  if (!env.RELEASES || !(await env.RELEASES.head(b.key))) return json({ error: "No such file." }, 404);
+  const exp = Math.floor(now / 1000) + Math.round(hours * 3600);
+  const sig = await linkSig(env, b.key, exp);
+  if (!sig) return json({ error: "Links aren't set up." }, 503);
+  const q = new URLSearchParams({ key: b.key, exp: String(exp), sig });
+  return json({ url: `${url.origin}/api/inbox/dl?${q}`, expires: new Date(exp * 1000).toISOString() });
+}
+
+/** GET /api/inbox/dl?key=&exp=&sig= : one file for whoever holds an unexpired link. Range requests work. */
+export async function download(env: Env, req: Request, url: URL, now: number): Promise<Response> {
+  if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "GET" }, 405);
+  const key = url.searchParams.get("key") ?? "";
+  const exp = Number(url.searchParams.get("exp") ?? "");
+  const sig = (url.searchParams.get("sig") ?? "").toLowerCase();
+  const want = KEY.test(key) && Number.isInteger(exp) ? await linkSig(env, key, exp) : null;
+  let diff = want && sig.length === want.length ? 0 : 1;
+  if (want) for (let i = 0; i < want.length && i < sig.length; i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
+  if (diff !== 0) return json({ error: "Bad link." }, 403);
+  if (exp * 1000 < now) return json({ error: "This link has expired." }, 410);
+  const R = env.RELEASES;
+  if (!R) return json({ error: "No bucket." }, 503);
+  const head = await R.head(key);
+  if (!head) return json({ error: "No such file." }, 404);
+  const name = key.split("/").pop()!.replace(/"/g, "_");
+  const base = { "Content-Type": "application/octet-stream", "Accept-Ranges": "bytes", "Content-Disposition": `attachment; filename="${name}"` };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("Range") ?? "");
+  let start = 0, end = head.size - 1, partial = false;
+  if (m && (m[1] || m[2])) {
+    if (m[1]) { start = Number(m[1]); if (m[2]) end = Math.min(Number(m[2]), head.size - 1); }
+    else { start = Math.max(0, head.size - Number(m[2])); }
+    if (start > end || start >= head.size) {
+      return new Response(null, { status: 416, headers: plainHeaders({ "Content-Range": `bytes */${head.size}` }) });
+    }
+    partial = true;
+  }
+  const len = end - start + 1;
+  const headers = plainHeaders({ ...base, "Content-Length": String(len),
+    ...(partial ? { "Content-Range": `bytes ${start}-${end}/${head.size}` } : {}) });
+  if (req.method === "HEAD") return new Response(null, { status: partial ? 206 : 200, headers });
+  const obj = await R.get(key, partial ? { range: { offset: start, length: len } } : undefined);
+  if (!obj) return json({ error: "No such file." }, 404);
+  return new Response(obj.body, { status: partial ? 206 : 200, headers });
 }
