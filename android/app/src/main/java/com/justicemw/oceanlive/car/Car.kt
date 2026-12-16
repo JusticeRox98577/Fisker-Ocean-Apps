@@ -24,6 +24,7 @@ import com.justicemw.oceanlive.bluetoothPermissions
 import com.justicemw.oceanlive.obd.Did
 import com.justicemw.oceanlive.obd.Dtc
 import com.justicemw.oceanlive.obd.DtcCatalog
+import com.justicemw.oceanlive.obd.DtcDetail
 import com.justicemw.oceanlive.obd.DtcReadResult
 import com.justicemw.oceanlive.obd.Dtcs
 import com.justicemw.oceanlive.obd.Ecu
@@ -1206,15 +1207,53 @@ object Car {
 
     private val descriptionsFile get() = java.io.File(app.filesDir, "dtc-descriptions.json")
     private val _importedDescriptions = MutableStateFlow(0)
-    /** How many imported descriptions are loaded; also bumps the UI when it changes. */
+    /** How many descriptions the owner imported (not counting the Fisker download); also bumps the UI. */
     val importedDescriptions: StateFlow<Int> = _importedDescriptions.asStateFlow()
 
+    /** The downloaded Fisker descriptions (FiskerDescriptions), kept apart from the owner's own imports. */
+    private val fiskerFile get() = java.io.File(app.filesDir, "dtc-fisker.json")
+    private val _fiskerDescriptions = MutableStateFlow(FiskerDescriptions.State())
+    val fiskerDescriptions: StateFlow<FiskerDescriptions.State> = _fiskerDescriptions.asStateFlow()
+
+    private fun readList(f: java.io.File): Map<String, DtcDetail> = try {
+        if (f.exists()) DtcCatalog.parseImport(f.readText()) else emptyMap()
+    } catch (_: Exception) { emptyMap() }
+
+    /** The saved Fisker download, read back the way it was downloaded (rank 2 at most, Ocean Live's label). */
+    private fun readFisker(): Map<String, DtcDetail> = try {
+        if (fiskerFile.exists()) FiskerDescriptions.parse(fiskerFile.readText()).orEmpty() else emptyMap()
+    } catch (_: Exception) { emptyMap() }
+
+    /** The owner's lists and the Fisker download together; the higher rank wins each field (the owner's, 4, over 2). */
+    private fun applyDescriptions(own: Map<String, DtcDetail>, fisker: Map<String, DtcDetail>) {
+        DtcCatalog.setImported(DtcCatalog.mergeAll(fisker, own))
+        _importedDescriptions.value = own.size
+        _fiskerDescriptions.update { it.copy(count = fisker.size) }
+    }
+
     private fun loadDescriptions() {
-        try {
-            if (descriptionsFile.exists()) DtcCatalog.setImported(DtcCatalog.parseImport(descriptionsFile.readText()))
-        } catch (_: Exception) {
+        applyDescriptions(readList(descriptionsFile), readFisker())
+    }
+
+    /** Downloads the Fisker fault descriptions on request and keeps them on the phone. Read-only: nothing goes to the car. */
+    fun downloadFiskerDescriptions() {
+        if (_fiskerDescriptions.value.loading) return
+        _fiskerDescriptions.update { it.copy(loading = true, last = null) }
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val r = FiskerDescriptions.fetch()
+                if (r is FiskerDescriptions.Fetch.Loaded) {
+                    try {
+                        fiskerFile.writeText(DtcCatalog.toJson(r.map))
+                        applyDescriptions(readList(descriptionsFile), r.map)
+                    } catch (_: Exception) {
+                        return@withContext FiskerDescriptions.Fetch.Failed
+                    }
+                }
+                r
+            }
+            _fiskerDescriptions.update { it.copy(loading = false, last = result) }
         }
-        _importedDescriptions.value = DtcCatalog.importedCount
     }
 
     /** Adds descriptions from a CSV or JSON file to the saved list. Returns how many were read, or null if none. */
@@ -1226,15 +1265,17 @@ object Car {
         } catch (_: Exception) { emptyMap() }
         val merged = DtcCatalog.mergeAll(existing, parsed)
         descriptionsFile.writeText(DtcCatalog.toJson(merged))
-        DtcCatalog.setImported(merged)
-        _importedDescriptions.value = DtcCatalog.importedCount
+        applyDescriptions(merged, readFisker())
         return parsed.size
     }
 
+    /** Removes the owner's imported lists and the downloaded Fisker descriptions. */
     fun clearImportedDescriptions() {
         descriptionsFile.delete()
+        fiskerFile.delete()
         DtcCatalog.setImported(emptyMap())
         _importedDescriptions.value = 0
+        _fiskerDescriptions.value = FiskerDescriptions.State()
     }
 
     fun dismissActionResults() {

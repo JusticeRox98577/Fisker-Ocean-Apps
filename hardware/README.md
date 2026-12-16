@@ -178,6 +178,14 @@ card on a Stripe Checkout page, shipped to US addresses only.
   days by the daily cleanup).
 * Mark an order shipped in /admin, with an optional tracking note: the buyer gets an email.
 
+## Fault-code descriptions for Ocean Live (/api/dtc-catalog)
+
+`GET /api/dtc-catalog` serves plain-language fault-code descriptions that Ocean Live can download (Faults, Code
+descriptions, "Get Fisker fault descriptions"). The list is not in this repo: it is uploaded to the release bucket
+at `private-catalog/ocean-dtc-catalog.json` by the owner's private tooling. The route answers 404 unless the var
+`DTC_CATALOG_PUBLIC` is `"1"` (wrangler.jsonc ships `"0"`), so uploading the file shares nothing on its own.
+Read-only: there is no upload route (src/dtccatalog.ts).
+
 ## Map gateway for Nova's navigation (/api/maps)
 
 Nova does turn-by-turn navigation with the heavy work on this server (`src/maps.ts`; its header comment has every

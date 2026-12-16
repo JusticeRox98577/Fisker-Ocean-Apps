@@ -45,6 +45,8 @@ data class DtcDetail(
     val causes: List<String> = emptyList(),
     val steps: List<String> = emptyList(),
     val rank: Int = RANK_USER,
+    /** Where it came from, when the rank alone would name the wrong source (the Ocean Live download). */
+    @StringRes val label: Int? = null,
 ) {
     val isEmpty: Boolean get() = title == null && impact == null && causes.isEmpty() && steps.isEmpty()
 
@@ -93,7 +95,7 @@ object DtcCatalog {
     private fun withDetail(base: DtcInfo, d: DtcDetail, title: String?): DtcInfo = base.copy(
         title = title ?: base.title,
         source = if (title != null) DescriptionSource.Imported else base.source,
-        from = if (title != null) DtcDetail.rankLabel(d.rank) else null,
+        from = if (title != null) d.label ?: DtcDetail.rankLabel(d.rank) else null,
         severity = d.severity,
         module = d.module,
         impact = d.impact,
@@ -238,6 +240,7 @@ object DtcCatalog {
             causes = hi.causes.ifEmpty { lo.causes },
             steps = hi.steps.ifEmpty { lo.steps },
             rank = hi.rank,
+            label = if (hi.title != null) hi.label else lo.label,
         )
     }
 

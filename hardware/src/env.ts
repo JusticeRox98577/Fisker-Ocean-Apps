@@ -49,6 +49,11 @@ export interface Env extends MapsEnv {
    * (releases.ts iccAccess). Unset: device hashes change nothing (they are still recorded for /admin).
    */
   OWNER_DEVICE_IDS?: string;
+  /**
+   * "1" serves the fault-code descriptions at GET /api/dtc-catalog (from RELEASES, private-catalog/ocean-dtc-catalog.json).
+   * Anything else, or unset: that route answers 404. Off until the owner approves sharing them.
+   */
+  DTC_CATALOG_PUBLIC?: string;
   /** Seconds the public counters are reused (0: never). */
   STATS_CACHE_SECONDS?: string;
 }

@@ -296,6 +296,13 @@
     <string name="faults_import">Omschrijvingen importeren</string>
     <string name="faults_import_more">Meer omschrijvingen importeren</string>
     <string name="faults_remove_imported">Geïmporteerde omschrijvingen verwijderen</string>
+    <string name="faults_fisker_get">Fisker-foutomschrijvingen ophalen</string>
+    <string name="faults_fisker_update">Fisker-foutomschrijvingen bijwerken</string>
+    <string name="faults_fisker_explain">Optionele download met duidelijke namen, mogelijke oorzaken en wat je kunt doen voor foutcodes van de Ocean. Blijft op deze telefoon; lijsten die je zelf importeert gaan nog steeds voor.</string>
+    <string name="faults_fisker_loading">Bezig met downloaden…</string>
+    <string name="faults_fisker_unavailable">De Fisker-foutomschrijvingen zijn nog niet beschikbaar.</string>
+    <string name="faults_fisker_failed">Downloaden lukte niet. Controleer de internetverbinding en probeer het opnieuw.</string>
+    <string name="faults_fisker_loaded">Fisker-foutomschrijvingen op deze telefoon: %1$d codes.</string>
     <string name="faults_results">Resultaten</string>
     <string name="faults_listed_first">bovenaan</string>
     <string name="faults_tap_to_list">tik om te tonen</string>
@@ -367,6 +374,7 @@
     <string name="source_service_guide">Fisker-servicehandleiding</string>
     <string name="source_diagnostic_data">Fisker-diagnosegegevens</string>
     <string name="source_community">Communitylijst</string>
+    <string name="source_ocean_live_list">Ocean Live-foutenlijst</string>
     <string name="code_tap_details">Tik voor oorzaken en oplossingen</string>
     <string name="code_new">Nieuw</string>
     <string name="code_affects">Wat het beïnvloedt</string>
@@ -415,6 +423,11 @@
     <string name="v12_overnight_note">Rustspanning toen de auto ging slapen tegenover de meting in de ochtend. Een gezonde auto verliest maar een paar honderdste volt per nacht.</string>
     <string name="v12_meaning">Wat de cijfers betekenen</string>
     <string name="v12_note">De rustspanning wordt gemeten nadat de auto heeft geslapen, voordat hij de 12V-accu gaat laden. 12,4 V of meer is gezond. In rust onder 12,4 V betekent dat de 12V-accu zwak is of dat de auto stroom trekt terwijl hij geparkeerd staat. Onder 12,0 V wordt de auto misschien niet wakker. Boven 13,2 V laadt de DC-DC-omvormer van de auto de 12V-accu.</string>
+    <string name="v12_calib_note">Ocean Live meet de 12V-spanning rechtstreeks. De eigen waarden van de auto voor lading en conditie van de 12V-accu komen van de accusensor en kunnen niet kloppen nadat de 12V-accu is losgekoppeld of vervangen, na diepontlading, of bij auto\'s gebouwd vóór oktober 2023, totdat die sensor opnieuw is gekalibreerd.</string>
+    <string name="v12_calib_title">De 12V-accusensor opnieuw kalibreren</string>
+    <string name="v12_calib_show">Zo kalibreer je hem</string>
+    <string name="v12_calib_hide">Stappen verbergen</string>
+    <string name="v12_calib_steps">Duurt ongeveer 35 minuten. Parkeer op een vlakke ondergrond met de deuren dicht.\nLaad eerst de 12V-accu helemaal vol met een aparte 12V-lader (kijk naar de stand op de lader, niet die van de auto of een app; liefst 15 A of meer). Laat de lader aangesloten tot vlak voor het wachten van 30 minuten.\n1. Ga zitten, doe de bestuurdersgordel om, trap de rem in tot de auto READY toont en zet hem in N met de parkeerrem aan.\n2. Stap uit met de sleutel in de auto en de gordel achter je vastgeklikt, en sluit de deur. Open hem pas weer bij stap 5.\n3. Open de kofferbak en daarna de motorkap. Bij de Ocean zit de motorkap vastgeschroefd: haal het servicedeksel voorin weg en draai de motorkapbouten los met een dop van 13 mm.\n4. Wacht minstens 30 minuten. Intussen klinkt het voetgangerswaarschuwingsgeluid.\n5. Open het bestuurdersportier en controleer dat het waarschuwingsgeluid is gestopt.\n6. Koppel de hulpdienstenlus los achter het serviceluik rechts in de kofferbak.\n7. Open de afdekking boven de 12V-accu, trek de 5 A-minizekering eruit, wacht een minuut, zet hem terug en sluit de afdekking.\n8. Steek de hulpdienstenlus weer in tot hij klikt.\n9. Stap in, trap de rem in en controleer dat READY verschijnt. Stap uit, maak de gordel los en sluit de kofferbak. Sluit de motorkap en draai de bouten stevig vast (19 Nm met een momentsleutel).\nWordt het onderbroken, begin dan opnieuw bij stap 1. Wil je liever niet aan de 12V-accu werken, laat het dan een garage doen.</string>
     <string name="v12_share">12V-gegevens delen</string>
     <string name="v12_share_from">Metingen van de %1$s.</string>
     <string name="v12_share_csv">Metingen (CSV)</string>
@@ -483,6 +496,13 @@
     <string name="ecu_trm">Aanhangermodule</string>
     <string name="ecu_amp">Audioversterker</string>
     <string name="ecu_vsp">Voetgangerswaarschuwingsluidspreker</string>
+    <string name="ecu_adas">Rijassistentiecomputer</string>
+    <string name="ecu_ampha">Audioversterker (HA)</string>
+    <string name="ecu_ampso">Premium audioversterker (SO)</string>
+    <string name="ecu_pviu">Zonnedak-omvormer</string>
+    <string name="ecu_scm">Ophangingsregeling</string>
+    <string name="ecu_wtc_b">Koelvloeistofverwarming accu</string>
+    <string name="ecu_wtc_h">Koelvloeistofverwarming interieur</string>
     <plurals name="import_done">
         <item quantity="one">%d omschrijving geïmporteerd</item>
         <item quantity="other">%d omschrijvingen geïmporteerd</item>

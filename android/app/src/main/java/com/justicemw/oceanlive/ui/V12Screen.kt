@@ -1,5 +1,6 @@
 package com.justicemw.oceanlive.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -182,6 +183,18 @@ fun V12Screen(
     SectionTitle(stringResource(R.string.v12_meaning))
     Card {
         Text(stringResource(R.string.v12_note), color = Dim, fontSize = 13.sp)
+    }
+
+    SectionTitle(stringResource(R.string.v12_calib_title))
+    Card(Modifier.animateContentSize()) {
+        // The car's own 12V charge/health figures come from its battery sensor, which needs recalibrating
+        // after a disconnect or a deep drain (and on early cars); the owner steps are in our own words.
+        var steps by rememberSaveable { mutableStateOf(false) }
+        Text(stringResource(R.string.v12_calib_note), color = Dim, fontSize = 13.sp)
+        TextButton(onClick = { steps = !steps }) {
+            Text(stringResource(if (steps) R.string.v12_calib_hide else R.string.v12_calib_show), color = Aqua, fontSize = 13.sp)
+        }
+        if (steps) Text(stringResource(R.string.v12_calib_steps), color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
     }
 
     Spacer(Modifier.height(16.dp))

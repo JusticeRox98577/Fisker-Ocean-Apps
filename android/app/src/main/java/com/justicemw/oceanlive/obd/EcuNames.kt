@@ -6,9 +6,14 @@ import androidx.compose.ui.res.stringResource
 import com.justicemw.oceanlive.R
 import com.justicemw.oceanlive.Strings
 
-/** The module's plain name as a string resource, or null for a module not in the list (shown by its English [Ecu.name]). */
+/**
+ * The module's plain name as a string resource, or null for a module not in the list (shown by its English [Ecu.name]).
+ * Case doesn't matter ("iBooster" and "IBOOSTER" are the same module). Besides the scanned modules, this names the
+ * modules that description lists use (ADAS, the two audio amplifiers, the solar converter, suspension, the two
+ * coolant heaters).
+ */
 @StringRes
-fun ecuNameRes(code: String): Int? = when (code) {
+fun ecuNameRes(code: String): Int? = when (code.uppercase()) {
     "BMS" -> R.string.ecu_bms
     "BCM" -> R.string.ecu_bcm
     "VCU" -> R.string.ecu_vcu
@@ -48,6 +53,13 @@ fun ecuNameRes(code: String): Int? = when (code) {
     "TRM" -> R.string.ecu_trm
     "AMP" -> R.string.ecu_amp
     "VSP" -> R.string.ecu_vsp
+    "ADAS" -> R.string.ecu_adas
+    "AMPHA" -> R.string.ecu_ampha
+    "AMPSO" -> R.string.ecu_ampso
+    "PVIU" -> R.string.ecu_pviu
+    "SCM" -> R.string.ecu_scm
+    "WTC_B" -> R.string.ecu_wtc_b
+    "WTC_H" -> R.string.ecu_wtc_h
     else -> null
 }
 

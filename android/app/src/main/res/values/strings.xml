@@ -301,6 +301,13 @@
     <string name="faults_import">Import descriptions</string>
     <string name="faults_import_more">Import more descriptions</string>
     <string name="faults_remove_imported">Remove imported descriptions</string>
+    <string name="faults_fisker_get">Get Fisker fault descriptions</string>
+    <string name="faults_fisker_update">Update Fisker fault descriptions</string>
+    <string name="faults_fisker_explain">Optional download of plain-language names, likely causes and what to do for Ocean fault codes. Kept on this phone; lists you import still take priority.</string>
+    <string name="faults_fisker_loading">Downloading…</string>
+    <string name="faults_fisker_unavailable">The Fisker fault descriptions aren\'t available yet.</string>
+    <string name="faults_fisker_failed">Couldn\'t download them. Check the internet connection and try again.</string>
+    <string name="faults_fisker_loaded">Fisker fault descriptions on this phone: %1$d codes.</string>
     <string name="faults_results">Results</string>
     <string name="faults_listed_first">listed first</string>
     <string name="faults_tap_to_list">tap to list</string>
@@ -373,6 +380,7 @@
     <string name="source_service_guide">Fisker service guide</string>
     <string name="source_diagnostic_data">Fisker diagnostic data</string>
     <string name="source_community">Community list</string>
+    <string name="source_ocean_live_list">Ocean Live fault list</string>
     <string name="code_tap_details">Tap for causes and fixes</string>
     <string name="code_new">New</string>
     <string name="code_affects">What it affects</string>
@@ -421,6 +429,11 @@
     <string name="v12_overnight_note">Resting voltage when the car went to sleep against the morning reading. A healthy car loses only a few hundredths of a volt a night.</string>
     <string name="v12_meaning">What the numbers mean</string>
     <string name="v12_note">Resting voltage is read after the car has slept, before it starts charging the 12V. 12.4 V or more is healthy. Resting under 12.4 V means the 12V battery is weak or the car is drawing power while parked. Under 12.0 V the car may not wake up. Over 13.2 V the car\'s DC-DC converter is charging the 12V.</string>
+    <string name="v12_calib_note">Ocean Live measures the 12V voltage directly. The car\'s own 12V charge and health figures come from its battery sensor, and can be wrong after the 12V battery was disconnected or replaced, after a deep drain, or on cars built before October 2023, until that sensor is recalibrated.</string>
+    <string name="v12_calib_title">Recalibrating the 12V battery sensor</string>
+    <string name="v12_calib_show">How to recalibrate it</string>
+    <string name="v12_calib_hide">Hide the steps</string>
+    <string name="v12_calib_steps">Takes about 35 minutes. Park on level ground with the doors closed.\nFirst charge the 12V battery to full with a separate 12V charger (go by the charger\'s reading, not the car\'s or an app\'s; 15 A or more is best). Keep the charger on until just before the 30-minute wait.\n1. Sit in, buckle the driver\'s seat belt, press the brake so the car shows READY, then select N with the parking brake on.\n2. Get out, leaving the key inside and the belt buckled behind you, and close the door. Don\'t open it again until step 5.\n3. Open the trunk, then the hood. The Ocean\'s hood is bolted down: lift out the service lid at the front and undo the hood bolts with a 13 mm socket.\n4. Wait at least 30 minutes. The pedestrian warning sound plays meanwhile.\n5. Open the driver\'s door and check the pedestrian sound has stopped.\n6. Unplug the first-responder loop behind the service flap on the right of the trunk.\n7. Open the cover over the 12V battery, pull the 5 A mini fuse, wait one minute, put it back and close the cover.\n8. Plug the first-responder loop back in until it clicks.\n9. Get in, press the brake and check READY comes on. Get out, unbuckle the belt, and close the trunk. Close the hood and tighten its bolts firmly (19 Nm with a torque wrench).\nIf anything interrupts it, start again from step 1. If you\'d rather not work at the 12V battery, a service centre can do it.</string>
     <string name="v12_share">Share 12V data</string>
     <string name="v12_share_from">Readings from the %1$s.</string>
     <string name="v12_share_csv">Readings (CSV)</string>
@@ -490,6 +503,13 @@
     <string name="ecu_trm">Trailer module</string>
     <string name="ecu_amp">Audio amplifier</string>
     <string name="ecu_vsp">Pedestrian warning speaker</string>
+    <string name="ecu_adas">Driver-assist computer</string>
+    <string name="ecu_ampha">Audio amplifier (HA)</string>
+    <string name="ecu_ampso">Premium audio amplifier (SO)</string>
+    <string name="ecu_pviu">Solar roof converter</string>
+    <string name="ecu_scm">Suspension control</string>
+    <string name="ecu_wtc_b">Battery coolant heater</string>
+    <string name="ecu_wtc_h">Cabin coolant heater</string>
     <plurals name="import_done">
         <item quantity="one">Imported %d description</item>
         <item quantity="other">Imported %d descriptions</item>

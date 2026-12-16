@@ -296,6 +296,13 @@
     <string name="faults_import">Importar descripciones</string>
     <string name="faults_import_more">Importar más descripciones</string>
     <string name="faults_remove_imported">Quitar las descripciones importadas</string>
+    <string name="faults_fisker_get">Obtener descripciones de averías de Fisker</string>
+    <string name="faults_fisker_update">Actualizar descripciones de averías de Fisker</string>
+    <string name="faults_fisker_explain">Descarga opcional con nombres claros, causas probables y qué hacer para los códigos de avería del Ocean. Se guarda en este teléfono; las listas que importes siguen teniendo prioridad.</string>
+    <string name="faults_fisker_loading">Descargando…</string>
+    <string name="faults_fisker_unavailable">Las descripciones de averías de Fisker aún no están disponibles.</string>
+    <string name="faults_fisker_failed">No se pudieron descargar. Revisa la conexión a internet y vuelve a intentarlo.</string>
+    <string name="faults_fisker_loaded">Descripciones de averías de Fisker en este teléfono: %1$d códigos.</string>
     <string name="faults_results">Resultados</string>
     <string name="faults_listed_first">primero</string>
     <string name="faults_tap_to_list">toca para listar</string>
@@ -367,6 +374,7 @@
     <string name="source_service_guide">Guía de servicio de Fisker</string>
     <string name="source_diagnostic_data">Datos de diagnóstico de Fisker</string>
     <string name="source_community">Lista de la comunidad</string>
+    <string name="source_ocean_live_list">Lista de fallos de Ocean Live</string>
     <string name="code_tap_details">Toca para ver causas y soluciones</string>
     <string name="code_new">Nuevo</string>
     <string name="code_affects">A qué afecta</string>
@@ -415,6 +423,11 @@
     <string name="v12_overnight_note">Tensión en reposo al dormirse el coche frente a la lectura de la mañana. Un coche sano solo pierde unas centésimas de voltio por noche.</string>
     <string name="v12_meaning">Qué significan los números</string>
     <string name="v12_note">La tensión en reposo se lee después de que el coche haya dormido, antes de que empiece a cargar la de 12 V. 12,4 V o más es buena señal. En reposo por debajo de 12,4 V, la batería de 12 V está débil o el coche consume estando aparcado. Por debajo de 12,0 V puede que el coche no se despierte. Por encima de 13,2 V, el convertidor DC-DC del coche está cargando la de 12 V.</string>
+    <string name="v12_calib_note">Ocean Live mide la tensión de 12 V directamente. Las cifras propias del coche de carga y salud de la batería de 12 V vienen de su sensor de batería y pueden ser erróneas después de desconectar o cambiar la batería de 12 V, tras una descarga profunda o en coches fabricados antes de octubre de 2023, hasta que ese sensor se recalibre.</string>
+    <string name="v12_calib_title">Recalibrar el sensor de la batería de 12 V</string>
+    <string name="v12_calib_show">Cómo recalibrarlo</string>
+    <string name="v12_calib_hide">Ocultar los pasos</string>
+    <string name="v12_calib_steps">Lleva unos 35 minutos. Aparca en suelo llano con las puertas cerradas.\nPrimero carga del todo la batería de 12 V con un cargador de 12 V aparte (guíate por la lectura del cargador, no por la del coche ni la de una app; mejor 15 A o más). Deja el cargador puesto hasta justo antes de la espera de 30 minutos.\n1. Siéntate, abrocha el cinturón del conductor, pisa el freno hasta que el coche muestre READY y pon N con el freno de estacionamiento puesto.\n2. Sal dejando la llave dentro y el cinturón abrochado detrás de ti, y cierra la puerta. No la vuelvas a abrir hasta el paso 5.\n3. Abre el maletero y luego el capó. En el Ocean el capó va atornillado: quita la tapa de servicio delantera y afloja los tornillos del capó con una llave de vaso de 13 mm.\n4. Espera al menos 30 minutos. Mientras, suena el aviso a peatones.\n5. Abre la puerta del conductor y comprueba que el aviso a peatones ha parado.\n6. Desenchufa el lazo de primeros intervinientes detrás de la tapa de servicio, a la derecha del maletero.\n7. Abre la tapa de la batería de 12 V, saca el minifusible de 5 A, espera un minuto, vuelve a ponerlo y cierra la tapa.\n8. Vuelve a enchufar el lazo de primeros intervinientes hasta que haga clic.\n9. Entra, pisa el freno y comprueba que aparece READY. Sal, desabrocha el cinturón y cierra el maletero. Cierra el capó y aprieta bien sus tornillos (19 Nm con llave dinamométrica).\nSi algo lo interrumpe, empieza de nuevo desde el paso 1. Si prefieres no tocar la batería de 12 V, puede hacerlo un taller.</string>
     <string name="v12_share">Compartir datos de 12 V</string>
     <string name="v12_share_from">Lecturas de los %1$s.</string>
     <string name="v12_share_csv">Lecturas (CSV)</string>
@@ -483,6 +496,13 @@
     <string name="ecu_trm">Módulo de remolque</string>
     <string name="ecu_amp">Amplificador de audio</string>
     <string name="ecu_vsp">Altavoz de aviso a peatones</string>
+    <string name="ecu_adas">Unidad de asistencia a la conducción</string>
+    <string name="ecu_ampha">Amplificador de audio (HA)</string>
+    <string name="ecu_ampso">Amplificador de audio premium (SO)</string>
+    <string name="ecu_pviu">Convertidor del techo solar</string>
+    <string name="ecu_scm">Control de suspensión</string>
+    <string name="ecu_wtc_b">Calentador de refrigerante de la batería</string>
+    <string name="ecu_wtc_h">Calentador de refrigerante del habitáculo</string>
     <plurals name="import_done">
         <item quantity="one">%d descripción importada</item>
         <item quantity="many">%d descripciones importadas</item>

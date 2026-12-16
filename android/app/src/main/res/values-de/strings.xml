@@ -296,6 +296,13 @@
     <string name="faults_import">Beschreibungen importieren</string>
     <string name="faults_import_more">Weitere Beschreibungen importieren</string>
     <string name="faults_remove_imported">Importierte Beschreibungen entfernen</string>
+    <string name="faults_fisker_get">Fisker-Fehlerbeschreibungen laden</string>
+    <string name="faults_fisker_update">Fisker-Fehlerbeschreibungen aktualisieren</string>
+    <string name="faults_fisker_explain">Optionaler Download mit verständlichen Namen, möglichen Ursachen und was zu tun ist für Ocean-Fehlercodes. Bleibt auf diesem Telefon; selbst importierte Listen haben weiter Vorrang.</string>
+    <string name="faults_fisker_loading">Wird geladen…</string>
+    <string name="faults_fisker_unavailable">Die Fisker-Fehlerbeschreibungen sind noch nicht verfügbar.</string>
+    <string name="faults_fisker_failed">Laden fehlgeschlagen. Prüfe die Internetverbindung und versuche es noch einmal.</string>
+    <string name="faults_fisker_loaded">Fisker-Fehlerbeschreibungen auf diesem Telefon: %1$d Codes.</string>
     <string name="faults_results">Ergebnisse</string>
     <string name="faults_listed_first">zuerst gelistet</string>
     <string name="faults_tap_to_list">tippen zum Auflisten</string>
@@ -367,6 +374,7 @@
     <string name="source_service_guide">Fisker-Werkstatthandbuch</string>
     <string name="source_diagnostic_data">Fisker-Diagnosedaten</string>
     <string name="source_community">Community-Liste</string>
+    <string name="source_ocean_live_list">Ocean-Live-Fehlerliste</string>
     <string name="code_tap_details">Tippen für Ursachen und Lösungen</string>
     <string name="code_new">Neu</string>
     <string name="code_affects">Was betroffen ist</string>
@@ -415,6 +423,11 @@
     <string name="v12_overnight_note">Ruhespannung beim Einschlafen des Autos im Vergleich zur Messung am Morgen. Ein gesundes Auto verliert nur wenige Hundertstel Volt pro Nacht.</string>
     <string name="v12_meaning">Was die Werte bedeuten</string>
     <string name="v12_note">Die Ruhespannung wird gemessen, nachdem das Auto geschlafen hat und bevor es die 12-V-Batterie lädt. 12,4 V oder mehr ist gesund. Unter 12,4 V im Ruhezustand ist die 12-V-Batterie schwach oder das Auto zieht im Stand Strom. Unter 12,0 V wacht das Auto vielleicht nicht auf. Über 13,2 V lädt der DC-DC-Wandler des Autos die 12-V-Batterie.</string>
+    <string name="v12_calib_note">Ocean Live misst die 12-V-Spannung direkt. Die eigenen Werte des Autos für Ladung und Zustand der 12-V-Batterie kommen von seinem Batteriesensor und können falsch sein, nachdem die 12-V-Batterie abgeklemmt oder getauscht wurde, nach einer Tiefentladung oder bei Autos, die vor Oktober 2023 gebaut wurden, bis dieser Sensor neu kalibriert ist.</string>
+    <string name="v12_calib_title">Den 12-V-Batteriesensor neu kalibrieren</string>
+    <string name="v12_calib_show">So wird er kalibriert</string>
+    <string name="v12_calib_hide">Schritte ausblenden</string>
+    <string name="v12_calib_steps">Dauert etwa 35 Minuten. Auf ebenem Boden parken, Türen geschlossen.\nZuerst die 12-V-Batterie mit einem separaten 12-V-Ladegerät voll laden (maßgeblich ist die Anzeige des Ladegeräts, nicht die des Autos oder einer App; am besten 15 A oder mehr). Das Ladegerät bis kurz vor der 30-minütigen Wartezeit angeschlossen lassen.\n1. Einsteigen, den Fahrergurt anlegen, auf die Bremse treten, bis das Auto READY zeigt, dann N wählen, Parkbremse an.\n2. Aussteigen, den Schlüssel im Auto und den Gurt hinter dir eingesteckt lassen, Tür schließen. Erst in Schritt 5 wieder öffnen.\n3. Kofferraum öffnen, dann die Motorhaube. Beim Ocean ist sie verschraubt: die Serviceabdeckung vorne herausnehmen und die Haubenschrauben mit einer 13-mm-Nuss lösen.\n4. Mindestens 30 Minuten warten. Währenddessen läuft der Fußgängerwarnton.\n5. Fahrertür öffnen und prüfen, dass der Fußgängerwarnton aus ist.\n6. Die Rettungsschleife hinter der Serviceklappe rechts im Kofferraum abziehen.\n7. Die Abdeckung über der 12-V-Batterie öffnen, die 5-A-Minisicherung ziehen, eine Minute warten, wieder einsetzen und die Abdeckung schließen.\n8. Die Rettungsschleife wieder einstecken, bis sie einrastet.\n9. Einsteigen, auf die Bremse treten und prüfen, dass READY erscheint. Aussteigen, Gurt lösen, Kofferraum schließen. Motorhaube schließen und ihre Schrauben fest anziehen (19 Nm mit Drehmomentschlüssel).\nWird der Ablauf unterbrochen, wieder bei Schritt 1 beginnen. Wer nicht an der 12-V-Batterie arbeiten möchte, lässt es eine Werkstatt machen.</string>
     <string name="v12_share">12-V-Daten teilen</string>
     <string name="v12_share_from">Messwerte der %1$s.</string>
     <string name="v12_share_csv">Messwerte (CSV)</string>
@@ -483,6 +496,13 @@
     <string name="ecu_trm">Anhängermodul</string>
     <string name="ecu_amp">Audioverstärker</string>
     <string name="ecu_vsp">Fußgängerwarnton-Lautsprecher</string>
+    <string name="ecu_adas">Fahrassistenz-Steuergerät</string>
+    <string name="ecu_ampha">Audioverstärker (HA)</string>
+    <string name="ecu_ampso">Premium-Audioverstärker (SO)</string>
+    <string name="ecu_pviu">Solardach-Wandler</string>
+    <string name="ecu_scm">Fahrwerksregelung</string>
+    <string name="ecu_wtc_b">Batterie-Kühlmittelheizung</string>
+    <string name="ecu_wtc_h">Innenraum-Kühlmittelheizung</string>
     <plurals name="import_done">
         <item quantity="one">%d Beschreibung importiert</item>
         <item quantity="other">%d Beschreibungen importiert</item>

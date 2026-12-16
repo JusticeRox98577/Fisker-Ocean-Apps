@@ -209,6 +209,7 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
     val pastScans by Car.pastScans.collectAsState()
     val v12Misses by Car.v12Misses.collectAsState()
     val importedCount by Car.importedDescriptions.collectAsState()
+    val fiskerDescriptions by Car.fiskerDescriptions.collectAsState()
     val v12 by Car.v12.collectAsState()
     // The app opens on a choice: the OBD dashboard, or Nova. Back returns to it.
     var section by rememberSaveable { mutableStateOf<String?>(null) }
@@ -440,6 +441,8 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
                                         importedCount = importedCount,
                                         onImport = { importLauncher.launch(arrayOf("text/*", "application/json", "application/octet-stream")) },
                                         onClearImported = { Car.clearImportedDescriptions() },
+                                        fisker = fiskerDescriptions,
+                                        onGetFisker = { Car.downloadFiskerDescriptions() },
                                     )
                                     Tab.Settings -> SettingsScreen(
                                         settings, Car::updateSettings,

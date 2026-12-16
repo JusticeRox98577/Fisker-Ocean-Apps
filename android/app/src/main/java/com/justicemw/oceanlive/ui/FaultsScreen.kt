@@ -52,6 +52,7 @@ import com.justicemw.oceanlive.car.CarAction
 import com.justicemw.oceanlive.car.CarState
 import com.justicemw.oceanlive.car.FaultHistory
 import com.justicemw.oceanlive.car.FaultScan
+import com.justicemw.oceanlive.car.FiskerDescriptions
 import com.justicemw.oceanlive.car.SavedScan
 import com.justicemw.oceanlive.car.VersionRun
 import com.justicemw.oceanlive.obd.Dtc
@@ -91,6 +92,8 @@ fun FaultsScreen(
     importedCount: Int,
     onImport: () -> Unit,
     onClearImported: () -> Unit,
+    fisker: FiskerDescriptions.State = FiskerDescriptions.State(),
+    onGetFisker: () -> Unit = {},
 ) {
     var confirm by remember { mutableStateOf<Pending?>(null) }
 
@@ -126,6 +129,8 @@ fun FaultsScreen(
         Text(stringResource(R.string.faults_descriptions_explain), color = Dim, fontSize = 13.sp)
         Spacer(Modifier.height(12.dp))
         GhostButton(stringResource(if (importedCount > 0) R.string.faults_import_more else R.string.faults_import), onImport)
+        Spacer(Modifier.height(8.dp))
+        FiskerDownload(fisker, onGetFisker)
         if (importedCount > 0) {
             Text(pluralStringResource(R.plurals.faults_imported_loaded, importedCount, importedCount), color = Good, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             TextButton(onClick = onClearImported) { Text(stringResource(R.string.faults_remove_imported), color = Bad, fontSize = 13.sp) }
@@ -601,4 +606,18 @@ private fun moduleStatusLabel(status: String): Int? = when (status) {
     "refused" -> R.string.module_refused
     "unreadable" -> R.string.module_unreadable
     else -> null
+}
+
+/** "Get Fisker fault descriptions": an optional download of plain-language descriptions, kept on the phone. */
+@Composable
+private fun FiskerDownload(f: FiskerDescriptions.State, onGet: () -> Unit) {
+    GhostButton(stringResource(if (f.count > 0) R.string.faults_fisker_update else R.string.faults_fisker_get), { if (!f.loading) onGet() })
+    val (text, color) = when {
+        f.loading -> stringResource(R.string.faults_fisker_loading) to Dim
+        f.last is FiskerDescriptions.Fetch.Unavailable -> stringResource(R.string.faults_fisker_unavailable) to Warn
+        f.last is FiskerDescriptions.Fetch.Failed -> stringResource(R.string.faults_fisker_failed) to Bad
+        f.count > 0 -> stringResource(R.string.faults_fisker_loaded, f.count) to Good
+        else -> stringResource(R.string.faults_fisker_explain) to Dim
+    }
+    Text(text, color = color, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
 }

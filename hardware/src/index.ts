@@ -50,6 +50,7 @@ import * as devtx from "./devtx";
 import * as probe from "./probe";
 import * as apps from "./apps";
 import * as appstore from "./appstore";
+import * as dtccatalog from "./dtccatalog";
 import * as remote from "./remote";
 import * as backup from "./backup";
 import * as signing from "./signing";
@@ -406,6 +407,10 @@ export default {
         case "/api/store/catalog":
           if (req.method !== "GET") return wrongMethod("GET");
           return await appstore.catalog(env);
+        case "/api/dtc-catalog":
+          // Fault-code descriptions for Ocean Live: 404 unless the owner set DTC_CATALOG_PUBLIC to "1".
+          if (req.method !== "GET" && req.method !== "HEAD") return wrongMethod("GET, HEAD");
+          return await dtccatalog.catalog(env, req);
         case "/api/apps":
           if (req.method !== "GET") return wrongMethod("GET");
           return await apps.list(env, url);

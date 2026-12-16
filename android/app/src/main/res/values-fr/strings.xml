@@ -296,6 +296,13 @@
     <string name="faults_import">Importer des descriptions</string>
     <string name="faults_import_more">Importer d\'autres descriptions</string>
     <string name="faults_remove_imported">Supprimer les descriptions importées</string>
+    <string name="faults_fisker_get">Obtenir les descriptions de défauts Fisker</string>
+    <string name="faults_fisker_update">Mettre à jour les descriptions de défauts Fisker</string>
+    <string name="faults_fisker_explain">Téléchargement facultatif de noms clairs, de causes probables et de quoi faire pour les codes défaut de l\'Ocean. Gardé sur ce téléphone ; les listes que vous importez restent prioritaires.</string>
+    <string name="faults_fisker_loading">Téléchargement…</string>
+    <string name="faults_fisker_unavailable">Les descriptions de défauts Fisker ne sont pas encore disponibles.</string>
+    <string name="faults_fisker_failed">Téléchargement impossible. Vérifiez la connexion internet et réessayez.</string>
+    <string name="faults_fisker_loaded">Descriptions de défauts Fisker sur ce téléphone : %1$d codes.</string>
     <string name="faults_results">Résultats</string>
     <string name="faults_listed_first">en premier</string>
     <string name="faults_tap_to_list">touchez pour lister</string>
@@ -367,6 +374,7 @@
     <string name="source_service_guide">Guide d\'entretien Fisker</string>
     <string name="source_diagnostic_data">Données de diagnostic Fisker</string>
     <string name="source_community">Liste communautaire</string>
+    <string name="source_ocean_live_list">Liste de défauts Ocean Live</string>
     <string name="code_tap_details">Touchez pour les causes et solutions</string>
     <string name="code_new">Nouveau</string>
     <string name="code_affects">Ce que cela affecte</string>
@@ -415,6 +423,11 @@
     <string name="v12_overnight_note">Tension au repos à la mise en veille comparée à la mesure du matin. Une voiture en bonne santé ne perd que quelques centièmes de volt par nuit.</string>
     <string name="v12_meaning">Ce que signifient les chiffres</string>
     <string name="v12_note">La tension au repos est lue après la veille de la voiture, avant qu\'elle ne recharge la 12 V. 12,4 V ou plus, c\'est sain. Au repos sous 12,4 V, la batterie 12 V est faible ou la voiture consomme à l\'arrêt. Sous 12,0 V, la voiture risque de ne pas se réveiller. Au-dessus de 13,2 V, le convertisseur DC-DC de la voiture recharge la 12 V.</string>
+    <string name="v12_calib_note">Ocean Live mesure directement la tension 12 V. Les valeurs de charge et d\'état de la batterie 12 V affichées par la voiture viennent de son capteur de batterie et peuvent être fausses après un débranchement ou un remplacement de la batterie 12 V, après une décharge profonde, ou sur les voitures construites avant octobre 2023, jusqu\'à ce que ce capteur soit recalibré.</string>
+    <string name="v12_calib_title">Recalibrer le capteur de la batterie 12 V</string>
+    <string name="v12_calib_show">Comment le recalibrer</string>
+    <string name="v12_calib_hide">Masquer les étapes</string>
+    <string name="v12_calib_steps">Compter environ 35 minutes. Garez-vous sur un sol plat, portes fermées.\nRechargez d\'abord complètement la batterie 12 V avec un chargeur 12 V séparé (fiez-vous à l\'affichage du chargeur, pas à celui de la voiture ni d\'une appli ; 15 A ou plus de préférence). Laissez le chargeur branché jusqu\'à juste avant l\'attente de 30 minutes.\n1. Installez-vous, bouclez la ceinture conducteur, appuyez sur le frein pour que la voiture affiche READY, puis passez en N, frein de stationnement serré.\n2. Sortez en laissant la clé à l\'intérieur et la ceinture bouclée derrière vous, puis fermez la porte. Ne la rouvrez pas avant l\'étape 5.\n3. Ouvrez le coffre, puis le capot. Sur l\'Ocean, le capot est vissé : retirez le couvercle de service à l\'avant et desserrez les vis du capot avec une douille de 13 mm.\n4. Attendez au moins 30 minutes. Le son d\'alerte piétons retentit pendant ce temps.\n5. Ouvrez la porte conducteur et vérifiez que le son d\'alerte piétons s\'est arrêté.\n6. Débranchez la boucle de coupure secours derrière la trappe de service, à droite du coffre.\n7. Ouvrez le cache de la batterie 12 V, retirez le mini-fusible de 5 A, attendez une minute, remettez-le et refermez le cache.\n8. Rebranchez la boucle de coupure secours jusqu\'au clic.\n9. Montez, appuyez sur le frein et vérifiez que READY s\'affiche. Sortez, débouclez la ceinture et fermez le coffre. Fermez le capot et serrez bien ses vis (19 Nm avec une clé dynamométrique).\nEn cas d\'interruption, recommencez à l\'étape 1. Si vous préférez ne pas intervenir sur la batterie 12 V, un atelier peut le faire.</string>
     <string name="v12_share">Partager les données 12 V</string>
     <string name="v12_share_from">Mesures des %1$s.</string>
     <string name="v12_share_csv">Mesures (CSV)</string>
@@ -483,6 +496,13 @@
     <string name="ecu_trm">Module remorque</string>
     <string name="ecu_amp">Amplificateur audio</string>
     <string name="ecu_vsp">Haut-parleur d\'alerte piétons</string>
+    <string name="ecu_adas">Calculateur d\'aide à la conduite</string>
+    <string name="ecu_ampha">Amplificateur audio (HA)</string>
+    <string name="ecu_ampso">Amplificateur audio premium (SO)</string>
+    <string name="ecu_pviu">Convertisseur du toit solaire</string>
+    <string name="ecu_scm">Contrôle de suspension</string>
+    <string name="ecu_wtc_b">Chauffage liquide de la batterie</string>
+    <string name="ecu_wtc_h">Chauffage liquide de l\'habitacle</string>
     <plurals name="import_done">
         <item quantity="one">%d description importée</item>
         <item quantity="many">%d descriptions importées</item>
