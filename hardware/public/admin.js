@@ -581,6 +581,78 @@ async function loadShop() {
 }
 $("shop-reload").addEventListener("click", loadShop);
 
+// ---- hand updates (src/handupdate.ts) -----------------------------------------------------------
+
+const HAND_STATUS = { new: "New", scheduled: "Scheduled", done: "Done", cancelled: "Cancelled" };
+const HAND_PILL = { new: "invited", scheduled: "invited", done: "accepted", cancelled: "declined" };
+let hand = [];
+
+function handRow(r) {
+  const li = el("li", "person panel");
+  const head = el("div", "person-head");
+  const who = el("div");
+  who.append(el("h3", "", `${r.name}, ${r.area}`), el("span", "small muted", `Request ${r.id} · ${when(r.createdAt)}`));
+  head.append(who, el("span", `pill is-${HAND_PILL[r.status] || "declined"}`, HAND_STATUS[r.status] || r.status));
+  li.append(head);
+  const mail = el("a", "", r.email);
+  mail.href = `mailto:${encodeURIComponent(r.email).replace(/%40/g, "@")}?subject=${encodeURIComponent("Your Driftwood hand update")}`;
+  const facts = el("p", "facts");
+  facts.append(mail, ` · ${r.needLabel}`, r.version ? ` · Driftwood ${r.version}` : "", r.heard ? ` · heard from: ${r.heard}` : "");
+  li.append(facts);
+  li.append(el("p", "notes", `When: ${r.times}`));
+  if (r.notes) li.append(el("p", "notes", r.notes));
+  const actions = el("div", "actions");
+  const pick = el("select", "input");
+  pick.setAttribute("aria-label", `Status of request ${r.id}`);
+  for (const [v, t] of Object.entries(HAND_STATUS)) {
+    const o = el("option", "", t);
+    o.value = v;
+    o.selected = v === r.status;
+    pick.append(o);
+  }
+  const save = el("button", "btn btn-small btn-primary", "Save status");
+  save.type = "button";
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    const x = await call("/api/admin/hand-updates/status", { id: r.id, status: pick.value });
+    save.disabled = false;
+    if (x.error) return say($("dash-status"), x.error, "error");
+    say($("dash-status"), `${r.name}: ${HAND_STATUS[x.status].toLowerCase()}.`, "ok");
+    loadHand();
+  });
+  const del = el("button", "btn btn-small btn-ghost btn-danger", "Delete");
+  del.type = "button";
+  del.addEventListener("click", async () => {
+    if (!confirm(`Delete the request from ${r.name} (${r.email})? This can't be undone.`)) return;
+    del.disabled = true;
+    const x = await call("/api/admin/hand-updates/delete", { id: r.id });
+    del.disabled = false;
+    if (x.error) return say($("dash-status"), x.error, "error");
+    say($("dash-status"), `Deleted the request from ${r.name}.`, "ok");
+    loadHand();
+  });
+  actions.append(pick, save, del);
+  li.append(actions);
+  return li;
+}
+
+function renderHand() {
+  const f = $("hand-filter").value;
+  const rows = hand.filter((r) => f === "all" || (f === "open" ? r.status === "new" || r.status === "scheduled" : r.status === f));
+  const fresh = hand.filter((r) => r.status === "new").length;
+  $("hand-n").textContent = fresh ? `${hand.length}, ${fresh} new` : String(hand.length);
+  $("hand-list").replaceChildren(...(rows.length ? rows.map(handRow) : [el("li", "muted", hand.length ? "None with this status." : "No requests yet.")]));
+}
+
+async function loadHand() {
+  const out = await call("/api/admin/hand-updates");
+  if (out.signedOut || out.error) return;
+  hand = out.requests;
+  renderHand();
+}
+$("hand-reload").addEventListener("click", loadHand);
+$("hand-filter").addEventListener("change", renderHand);
+
 // ---- box codes (Driftwood Buoy) ---------------------------------------------------------------------
 
 $("code-make").addEventListener("click", async () => {
@@ -1589,6 +1661,7 @@ async function load() {
   loadTx();
   loadPreorders();
   loadShop();
+  loadHand();
 }
 
 function showSignIn() {

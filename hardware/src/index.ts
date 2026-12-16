@@ -30,6 +30,7 @@
  * (payments, stripe.ts). On preorder.oceanlive.org
  * the home page is public/preorder.html.
  * The parts shop (shop.ts, public/parts.html): /api/shop*; /api/admin/shop*.
+ * Hand updates (handupdate.ts, public/hand-update.html): /api/hand-update*; /api/admin/hand-updates*.
  * Files sent to the owner (send.ts, public/send.html): /api/send/*; /api/admin/inbox*.
  * The map gateway for Nova's navigation (maps.ts): /api/maps/route, geocode, reverse, chargers-along, weather, tiles.
  *   Cars sign in with their Ocean Live session (Authorization: Bearer, the same as the copilot on api.oceanlive.org).
@@ -55,6 +56,7 @@ import * as signing from "./signing";
 import * as preorders from "./preorders";
 import * as send from "./send";
 import * as shop from "./shop";
+import * as handupdate from "./handupdate";
 import * as maps from "./maps";
 import { inviteAnswer, inviteInfo, pick, unpick } from "./testers";
 import { bump, cleanup, json, plainHeaders, readJson, sameOrigin, sha256, tokenFrom } from "./util";
@@ -290,6 +292,14 @@ async function admin(req: Request, env: Env, ctx: ExecutionContext, path: string
     if (!body || body === "too-big") return badBody();
     return path.endsWith("/stock") ? shop.setStock(env, body) : shop.ship(env, body, now);
   }
+  if (path === "/api/admin/hand-updates") return req.method === "GET" ? handupdate.list(env, new URL(req.url), now) : wrongMethod("GET");
+  if (path === "/api/admin/hand-updates/status" || path === "/api/admin/hand-updates/delete") {
+    if (req.method !== "POST") return wrongMethod("POST");
+    if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
+    const body = await readJson(req);
+    if (!body || body === "too-big") return badBody();
+    return path.endsWith("/status") ? handupdate.setStatus(env, body, now) : handupdate.remove(env, body);
+  }
   if (path === "/api/admin/dev") return req.method === "GET" ? listCerts(env, now) : wrongMethod("GET");
   if (path === "/api/admin/dev/checkins") {
     return req.method === "GET" ? checkins(env, Number(new URL(req.url).searchParams.get("serial"))) : wrongMethod("GET");
@@ -483,6 +493,18 @@ export default {
           if (body === "too-big") return json({ error: "That cart is too big." }, 413);
           if (!body) return badBody();
           return await shop.checkout(env, body, now);
+        }
+        case "/api/hand-update/info":
+          if (req.method !== "GET" && req.method !== "HEAD") return wrongMethod("GET, HEAD");
+          return handupdate.info();
+        case "/api/hand-update": {
+          if (req.method !== "POST") return wrongMethod("POST");
+          if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
+          if (!(req.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/json")) return json({ error: "Send JSON." }, 415);
+          const body = await readJson(req);
+          if (body === "too-big") return json({ error: "That's too long. Shorten the notes and try again." }, 413);
+          if (!body) return badBody();
+          return await handupdate.reserve(env, ctx, req, body, now);
         }
         case "/api/stripe/webhook":
           // from Stripe, not a browser: no same-origin check; the signature is checked instead

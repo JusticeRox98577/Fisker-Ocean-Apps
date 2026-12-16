@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#8fd6ee">
+<meta name="color-scheme" content="light">
+<!-- EDIT: the title and description shown in search results and link previews. -->
+<title>Driftwood hand updates · Ocean Live</title>
+<meta name="description" content="Reserve a spot to have Driftwood installed or updated on your Fisker Ocean's centre screen, by hand and in person.">
+<link rel="canonical" href="https://hardware.oceanlive.org/hand-update">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ocean Live">
+<meta property="og:url" content="https://hardware.oceanlive.org/hand-update">
+<meta property="og:title" content="Driftwood hand updates · Ocean Live">
+<meta property="og:description" content="Reserve a spot to have Driftwood installed or updated on your Fisker Ocean's centre screen, by hand and in person.">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/icons/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" href="/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/hand-update.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="https://oceanlive.org/">
+      <picture class="brand-logo"><source srcset="/icons/logo-rounded-96.webp" type="image/webp"><img src="/icons/logo-rounded-96.png" width="34" height="34" alt="" decoding="async"></picture>
+      Ocean Live
+    </a>
+    <span class="top-label">Hand updates</span>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<section class="doc-hero">
+  <div class="wrap">
+    <div class="eyebrow">Driftwood in person</div>
+    <!-- EDIT: the headline and the line under it. The visit details (price, place, area, time, what to bring)
+         are in the EDIT block at the top of src/handupdate.ts. -->
+    <h1>Have Driftwood updated by hand</h1>
+    <p class="lede">Reserve a spot and I'll meet you and your Ocean to install or update Driftwood on the centre screen, or help you with CoastPlay. You watch, ask anything, and drive away with it working.</p>
+  </div>
+</section>
+
+<div class="wrap">
+  <section class="about" aria-labelledby="visit-title">
+    <h2 id="visit-title" class="section-title">How it works</h2>
+    <!-- Filled in from /api/hand-update/info (the EDIT block in src/handupdate.ts). -->
+    <ul class="value-list" id="visit" aria-live="polite">
+      <li class="muted">Loading the details…</li>
+    </ul>
+    <p>After you send the form, I'll email you to agree a day, a time and a place. Nothing is booked until we've agreed on it.</p>
+  </section>
+
+  <section class="sheet form-sheet" aria-labelledby="form-title" id="reserve">
+    <h2 id="form-title">Reserve a spot</h2>
+    <p class="muted">Takes a minute. Only I see what you send.</p>
+
+    <p class="closed-note" id="closed-note" role="note" hidden>Hand updates are closed for now. Please check back later, or write to <a href="mailto:support@oceanlive.org">support@oceanlive.org</a>.</p>
+
+    <form class="beta-form" id="hand-form" novalidate aria-labelledby="form-title">
+      <fieldset class="group">
+        <legend>About you</legend>
+        <div class="fields">
+          <div class="field">
+            <label for="h-name">Name <span class="req">required</span></label>
+            <input class="input" id="h-name" name="name" type="text" required maxlength="100" autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="h-email">Email address <span class="req">required</span></label>
+            <input class="input" id="h-email" name="email" type="email" required maxlength="254" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="h-area">City or area <span class="req">required</span></label>
+            <input class="input" id="h-area" name="area" type="text" required maxlength="100" autocomplete="address-level2" placeholder="For example: Pullman">
+          </div>
+          <div class="field">
+            <label for="h-version">Driftwood version <span class="opt">optional</span></label>
+            <input class="input" id="h-version" name="version" type="text" maxlength="40" autocomplete="off" aria-describedby="h-version-help" placeholder="For example: 2.0">
+            <p class="help" id="h-version-help">In Driftwood: Car, then Status, in the Health list. Leave it empty if you're not sure.</p>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="field field-wide">
+        <label for="h-times">Days and times that suit you <span class="req">required</span></label>
+        <textarea class="input" id="h-times" name="times" rows="3" required maxlength="500" placeholder="For example: weekday evenings, or Saturday mornings"></textarea>
+      </div>
+
+      <fieldset class="group">
+        <legend>What do you need? <span class="req">required</span></legend>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="need" value="fresh-install" required><span>Install Driftwood for the first time</span></label>
+          <label class="chip"><input type="radio" name="need" value="update"><span>Update Driftwood</span></label>
+          <label class="chip"><input type="radio" name="need" value="coastplay"><span>Help with CoastPlay</span></label>
+          <label class="chip"><input type="radio" name="need" value="other"><span>Something else</span></label>
+        </div>
+      </fieldset>
+
+      <div class="field field-wide">
+        <label for="h-notes">Tell me more <span class="opt">optional</span></label>
+        <textarea class="input" id="h-notes" name="notes" rows="3" maxlength="1000" placeholder="What's going on, or what you'd like help with"></textarea>
+      </div>
+
+      <div class="field field-wide">
+        <label for="h-heard">How did you hear about this? <span class="opt">optional</span></label>
+        <input class="input" id="h-heard" name="heard" type="text" maxlength="200" autocomplete="off">
+      </div>
+
+      <div class="hp" aria-hidden="true">
+        <label for="h-website">Leave this empty</label>
+        <input id="h-website" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+
+      <div class="submit-row">
+        <button class="btn btn-primary" type="submit">Reserve a spot</button>
+        <p class="status" id="status" role="status" aria-live="polite" tabindex="-1"></p>
+      </div>
+    </form>
+    <div class="thanks" id="thanks" hidden tabindex="-1">
+      <h3>Thanks, your request is in</h3>
+      <p id="thanks-line">I'll email you soon to agree a day, a time and a place to meet.</p>
+      <p class="small"><button class="link-btn" type="button" id="again">Send another request</button></p>
+    </div>
+    <p class="nojs">The form needs JavaScript. You can also write to <a href="mailto:support@oceanlive.org?subject=Driftwood%20hand%20update">support@oceanlive.org</a> with your name, area and the days that suit you.</p>
+  </section>
+
+  <section class="about" aria-labelledby="faq-title">
+    <h2 id="faq-title" class="section-title">Questions</h2>
+    <h3>Can I do it myself instead?</h3>
+    <p>You can. The <a href="https://oceanlive.org/driftwood-shell">Driftwood Shell guide</a> and the <a href="https://oceanlive.org/driftwood-guide">Driftwood guide</a> walk you through it. This is for anyone who'd like a hand.</p>
+    <h3>Who sees what I send?</h3>
+    <p>Only me. I use it to arrange the visit and nothing else. To have it deleted, write to <a href="mailto:support@oceanlive.org">support@oceanlive.org</a>.</p>
+  </section>
+</div>
+</main>
+
+<footer class="foot wrap">
+  <a href="https://oceanlive.org/">oceanlive.org</a>
+  <a href="https://oceanlive.org/driftwood">Driftwood</a>
+  <a href="https://oceanlive.org/driftwood-guide">Guide</a>
+  <a href="https://oceanlive.org/driftwood-shell">Shell</a>
+  <a href="https://oceanlive.org/driftwood/report">Report a problem</a>
+  <a href="https://oceanlive.org/privacy">Privacy</a>
+  <a href="mailto:support@oceanlive.org">Contact</a>
+  <p class="foot-note">Ocean Live is an independent owner project, not affiliated with Fisker.</p>
+</footer>
+</body>
+</html>
