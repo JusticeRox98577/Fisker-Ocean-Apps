@@ -1225,8 +1225,12 @@ final class Car: ObservableObject {
         do {
             if !state.connected { bus.unlock(); return .noAnswer }
             try await selectEcu(ecu)
+            // The key is 27 02 + 64 bytes = a 65-byte message. ELM327/vLinker adapters refuse to
+            // send messages longer than 7 bytes unless "Allow Long" is on, and reply "?" otherwise.
+            _ = try await query("ATAL")
             // Enter the extended session, and give the adapter a long response window + keep the
             // session alive: the seed and (especially) the key-verify can be slower than a PID read.
+            // (Many modules do SecurityAccess in the default session, so a 10 03 refusal is harmless.)
             let sessionReply = try await query(Uds.extendedSession, timeout: 6)
             _ = try await query("ATSTFF")        // ELM response timeout to its max (~1 s)
             _ = try await query("3E00", timeout: 4) // TesterPresent, keep the session open
@@ -1252,7 +1256,7 @@ final class Car: ObservableObject {
                         default:
                             outcome = .moduleSilent(
                                 step: "key (27 \(String(format: "%02X", keySub)))",
-                                detail: "reply: \(rawReply(keyReply)); 10 03: \(rawReply(sessionReply))")
+                                detail: "key: \(rawReply(keyReply)); seed: \(rawReply(seedReply)); 10 03: \(rawReply(sessionReply))")
                         }
                     case .error(let code, let message): outcome = .serverError(code: code, message: message)
                     case .network: outcome = .network
