@@ -1224,12 +1224,15 @@ final class Car: ObservableObject {
         var outcome: SecurityOutcome = .noAnswer
         do {
             if !state.connected { bus.unlock(); return .noAnswer }
-            _ = try await query("ATST96")
             try await selectEcu(ecu)
-            _ = try await query(Uds.extendedSession)
+            // Enter the extended session, and give the adapter a long response window + keep the
+            // session alive: the seed and (especially) the key-verify can be slower than a PID read.
+            let sessionReply = try await query(Uds.extendedSession, timeout: 6)
+            _ = try await query("ATSTFF")        // ELM response timeout to its max (~1 s)
+            _ = try await query("3E00", timeout: 4) // TesterPresent, keep the session open
             let reqSub = 2 * level - 1
             let keySub = 2 * level
-            let seedReply = try await query(String(format: "27%02X", reqSub), timeout: 8)
+            let seedReply = try await query(String(format: "27%02X", reqSub), timeout: 10)
             if let seed = securitySeed(seedReply, reqSub: reqSub) {
                 if seed.allSatisfy({ $0 == 0 }) {
                     outcome = .alreadyUnlocked
@@ -1239,11 +1242,17 @@ final class Car: ObservableObject {
                     switch await SeedKeySigner.sign(ecu: ecu.code, level: level, seedHex: seedHex, vin: vin, token: token) {
                     case .ok(let keyHex):
                         security.step = String(localized: "Sending key…")
-                        let keyReply = try await query(String(format: "27%02X", keySub) + keyHex, timeout: 8)
+                        // The signing round-trip took a moment; nudge the session before the key so the
+                        // module hasn't dropped it, then send the (multi-frame) key with a long window.
+                        _ = try await query("3E00", timeout: 4)
+                        let keyReply = try await query(String(format: "27%02X", keySub) + keyHex, timeout: 12)
                         switch Uds.result(keyReply, service: 0x27) {
                         case .done: outcome = .unlocked
                         case .refused(let nrc): outcome = .refused(nrc: nrc)
-                        default: outcome = .noAnswer
+                        default:
+                            outcome = .moduleSilent(
+                                step: "key (27 \(String(format: "%02X", keySub)))",
+                                detail: "reply: \(rawReply(keyReply)); 10 03: \(rawReply(sessionReply))")
                         }
                     case .error(let code, let message): outcome = .serverError(code: code, message: message)
                     case .network: outcome = .network
@@ -1252,9 +1261,11 @@ final class Car: ObservableObject {
             } else if case .refused(let nrc) = Uds.result(seedReply, service: 0x27) {
                 outcome = .refused(nrc: nrc)
             } else {
-                outcome = .noSeed
+                outcome = .moduleSilent(
+                    step: "seed (27 \(String(format: "%02X", reqSub)))",
+                    detail: "reply: \(rawReply(seedReply)); 10 03: \(rawReply(sessionReply))")
             }
-            // Always drop back to the default session afterwards, unlocked or not.
+            // Always drop back to the default session and the normal timeout afterwards.
             _ = try await query(Uds.defaultSession)
             _ = try await query("ATST20")
         } catch {
@@ -1262,6 +1273,12 @@ final class Car: ObservableObject {
         }
         bus.unlock()
         return outcome
+    }
+
+    /// A raw adapter reply trimmed for display, or "NO DATA" when the adapter gave nothing.
+    private func rawReply(_ s: String?) -> String {
+        let t = (s ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? "NO DATA" : t
     }
 
     /// Extracts the seed bytes from a `27 <reqSub>` positive reply (`67 <reqSub> <seed...>`), or nil.

@@ -151,6 +151,8 @@ struct SecurityAccessView: View {
             return (code == 0 ? message : String(localized: "Signing service: \(message) (HTTP \(code))."), Theme.bad)
         case .noSeed: return (String(localized: "No seed in the module's reply."), Theme.bad)
         case .noAnswer: return (String(localized: "The module didn't answer."), Theme.bad)
+        case .moduleSilent(let step, let detail):
+            return (String(localized: "No answer to the \(step). \(detail)"), Theme.bad)
         case .network: return (String(localized: "Couldn't reach the signing service."), Theme.bad)
         case .blocked(let reason): return (reason, Theme.warn)
         }
