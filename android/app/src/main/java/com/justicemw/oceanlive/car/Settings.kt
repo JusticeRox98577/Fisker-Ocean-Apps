@@ -48,6 +48,10 @@ data class Settings(
     val watchKeepConnected: Boolean = false,
     /** "Any questions?": include the car's latest readings and fault codes with each question. */
     val askShareCar: Boolean = true,
+    /** Security Access: the account token for the signing service (sign.oceanlive.org). */
+    val securityToken: String = "",
+    /** Security Access: the user accepted the add-on EULA (owners are exempt). */
+    val eulaAccepted: Boolean = false,
 ) {
     val usableKwh: Double get() = if (model == CarModel.Custom) customKwh else model.usableKwh
     val abrpEnabled: Boolean get() = abrpToken.isNotBlank() && abrpKey.isNotBlank()
@@ -79,6 +83,8 @@ data class Settings(
             watchEveryMin = p.getInt("watch_every", V12Watch.DEFAULT_INTERVAL).takeIf { it in V12Watch.INTERVALS } ?: V12Watch.DEFAULT_INTERVAL,
             watchKeepConnected = p.getBoolean("watch_keep_connected", false),
             askShareCar = p.getBoolean("ask_share_car", true),
+            securityToken = p.getString("security_token", "")!!,
+            eulaAccepted = p.getBoolean("security_eula_accepted", false),
         )
 
         fun prefs(context: Context): SharedPreferences =
@@ -111,5 +117,7 @@ data class Settings(
         putInt("watch_every", watchEveryMin)
         putBoolean("watch_keep_connected", watchKeepConnected)
         putBoolean("ask_share_car", askShareCar)
+        putString("security_token", securityToken)
+        putBoolean("security_eula_accepted", eulaAccepted)
     }
 }

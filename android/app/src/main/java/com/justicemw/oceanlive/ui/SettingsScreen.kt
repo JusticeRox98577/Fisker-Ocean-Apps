@@ -48,6 +48,7 @@ fun SettingsScreen(
     onNeedNotifications: () -> Unit,
     onNeedLocation: () -> Unit,
     onSupport: () -> Unit,
+    onSecurity: () -> Unit,
 ) {
     if (com.justicemw.oceanlive.car.Accounts.required) AccountSection()
     SupportRow(onSupport)
@@ -152,6 +153,21 @@ fun SettingsScreen(
     Card {
         Toggle(stringResource(R.string.settings_flip_current), s.flipCurrent) { v -> update { it.copy(flipCurrent = v) } }
         Text(stringResource(R.string.settings_flip_note), color = Dim, fontSize = 13.sp)
+    }
+
+    SectionTitle("Security access")
+    Card {
+        Row(
+            Modifier.fillMaxWidth().clickable { onSecurity() }.padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Open Security Access", color = Ink, modifier = Modifier.weight(1f), fontSize = 15.sp)
+            Text("›", color = Dim, fontSize = 20.sp)
+        }
+        Text(
+            "Advanced: unlock UDS SecurityAccess (0x27) on a module. Owner or authorized use only.",
+            color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+        )
     }
 
     Spacer(Modifier.height(18.dp))

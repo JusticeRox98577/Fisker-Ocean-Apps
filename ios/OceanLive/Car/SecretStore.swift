@@ -10,6 +10,8 @@ enum SecretStore {
     static let keyAccount = "abrpKey"
     /// The Ocean Live account's session token (see Accounts).
     static let sessionAccount = "oceanLiveSession"
+    /// The Security Access signing-service account token (see SecurityAccess / SecurityAccessView).
+    static let securityTokenAccount = "securityToken"
 
     /// The saved value, "" when there is none, or nil when the Keychain can't be read right now
     /// (for example before the first unlock).

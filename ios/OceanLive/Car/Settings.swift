@@ -59,6 +59,8 @@ struct Settings: Codable, Equatable {
     var v12WatchKeepConnected = false
     /// "Any questions?": include the car's latest readings and fault codes with each question.
     var askShareCar = true
+    /// Security Access: the user accepted the add-on EULA (owners are exempt).
+    var eulaAccepted = false
 
     var usableKwh: Double { model == .custom ? customKwh : model.usableKwh }
     var abrpEnabled: Bool {
@@ -138,7 +140,7 @@ struct Settings: Codable, Equatable {
         case adapterId, adapterName, autoStart, keepScreenOn, useMiles, useFahrenheit, model, customKwh
         case alertsOn, alertHigh, alertLow, alertStop, healthAlerts, abrpToken, abrpKey, abrpEverySec, abrpLocation
         case flipCurrent, currency, homePrice, dcPrice, v12Watch, v12WatchMinutes, v12WatchKeepConnected
-        case askShareCar
+        case askShareCar, eulaAccepted
     }
 
     /// Everything but the ABRP token and key, which are in the Keychain (unless they couldn't be moved there yet).
@@ -171,6 +173,7 @@ struct Settings: Codable, Equatable {
         try c.encode(v12WatchMinutes, forKey: .v12WatchMinutes)
         try c.encode(v12WatchKeepConnected, forKey: .v12WatchKeepConnected)
         try c.encode(askShareCar, forKey: .askShareCar)
+        try c.encode(eulaAccepted, forKey: .eulaAccepted)
     }
 
     // Decode field by field so settings saved by an older version keep working when fields are added.
@@ -204,5 +207,6 @@ struct Settings: Codable, Equatable {
         v12WatchMinutes = V12Watch.interval(try c.decodeIfPresent(Int.self, forKey: .v12WatchMinutes) ?? d.v12WatchMinutes)
         v12WatchKeepConnected = try c.decodeIfPresent(Bool.self, forKey: .v12WatchKeepConnected) ?? d.v12WatchKeepConnected
         askShareCar = try c.decodeIfPresent(Bool.self, forKey: .askShareCar) ?? d.askShareCar
+        eulaAccepted = try c.decodeIfPresent(Bool.self, forKey: .eulaAccepted) ?? d.eulaAccepted
     }
 }

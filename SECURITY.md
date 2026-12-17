@@ -46,13 +46,34 @@ This is a spare-time project, so there is no bug bounty.
 
 ## What the app sends to the car
 
-Ocean Live mostly reads. It never uses UDS security access (service 27), never writes data
-(2E) and never runs routines (31). Only two actions change anything, and both need you to
-confirm them: clearing stored fault codes (14), and restarting a module (11). For these it
-also switches the module's diagnostic session (10) and fault logging (85) and back. A module
-that needs security access refuses them.
+Ocean Live mostly reads. The main app never writes data (2E) and never runs routines (31).
+Only two built-in actions change anything, and both need you to confirm them: clearing stored
+fault codes (14), and restarting a module (11). For these it also switches the module's
+diagnostic session (10) and fault logging (85) and back.
 
-Before these actions, and again before each module, the app needs fresh readings from the
+### Security Access add-on (opt-in)
+
+There is a separate, opt-in **Security Access** page that performs UDS SecurityAccess
+(service 27) to unlock a module. It is not part of the read-only flow above, and it is off the
+main path:
+
+* It is gated behind an end-user agreement that everyone must accept except the app's owner
+  (see `legal/security-access-eula.md`).
+* The keys are never in the app. The page reads the module's seed, sends it with your VIN and a
+  per-account token to an access-controlled signing service (`sign.oceanlive.org`), and sends
+  back the key it returns. The service grants access per account and per VIN, logs every request,
+  and can revoke it.
+* Unlocking SecurityAccess only unlocks it — the app still does not write data (2E) or run
+  routines (31) itself. But unlocking is a precursor to privileged operations, so treat it with
+  care and only on a car you own or are authorized to service.
+* It reuses the same guard as the actions below (Park, unplugged, near-zero power, fresh
+  readings) and asks you to confirm before it runs.
+
+If you do not use the Security Access page, the app behaves as it always has: read-mostly, with
+only the two confirmed actions above. A module that needs security access refuses those two
+actions unless you have unlocked it.
+
+Before the built-in actions, and again before each module, the app needs fresh readings from the
 current connection: the odometer hasn't changed and almost no power is going in or out of the
 battery (under 1 kW either way). If the connection drops, it starts over. Restart isn't offered
 at all for the brakes, steering, airbags, drive motors, gateway or battery management. The app

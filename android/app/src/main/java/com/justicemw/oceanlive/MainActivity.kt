@@ -206,6 +206,7 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
     val faults by Car.faults.collectAsState()
     val action by Car.action.collectAsState()
     val versions by Car.versions.collectAsState()
+    val security by Car.security.collectAsState()
     val pastScans by Car.pastScans.collectAsState()
     val v12Misses by Car.v12Misses.collectAsState()
     val importedCount by Car.importedDescriptions.collectAsState()
@@ -231,6 +232,9 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
     val closeSupport = { showSupport = false; TipJar.clearMessages() }
     BackHandler(enabled = showSupport) { closeSupport() }
     val tips by TipJar.state.collectAsState()
+    // Security Access (UDS 0x27) — a separate page, EULA-gated for everyone but the owner.
+    var showSecurity by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = showSecurity) { showSecurity = false }
 
     fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
     val pending = remember { arrayOfNulls<() -> Unit>(1) }
@@ -305,6 +309,23 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
         if (showSupport) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                 SupportScreen(tips, onBuy = { activity, id -> TipJar.buy(activity, id) }, onRetry = { TipJar.load() }, onBack = closeSupport)
+            }
+            return@BoxWithConstraints
+        }
+        if (showSecurity) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                com.justicemw.oceanlive.ui.SecurityScreen(
+                    settings = settings,
+                    state = state,
+                    security = security,
+                    isOwner = accountState.account?.email?.equals(com.justicemw.oceanlive.car.OWNER_EMAIL, ignoreCase = true) == true,
+                    blockedReason = Car.changeBlockedReason(),
+                    onAcceptEula = { Car.updateSettings { it.copy(eulaAccepted = true) } },
+                    onSetToken = { v -> Car.updateSettings { it.copy(securityToken = v) } },
+                    onUnlock = { ecu, lvl -> Car.unlockSecurity(ecu, lvl) },
+                    onDismissResult = { Car.dismissSecurity() },
+                    onBack = { showSecurity = false },
+                )
             }
             return@BoxWithConstraints
         }
@@ -458,6 +479,7 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
                                             }
                                         },
                                         onSupport = { showSupport = true },
+                                        onSecurity = { showSecurity = true },
                                     )
                                 }
                             }
