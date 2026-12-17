@@ -24,6 +24,8 @@ enum SecurityOutcome: Equatable {
     case noSeed
     /// The module didn't answer.
     case noAnswer
+    /// The module stayed silent at a specific step; detail carries the raw adapter reply for diagnosis.
+    case moduleSilent(step: String, detail: String)
     /// The signing service couldn't be reached.
     case network
     /// The car wasn't in a safe state (not parked, charging, driving, stale readings).
