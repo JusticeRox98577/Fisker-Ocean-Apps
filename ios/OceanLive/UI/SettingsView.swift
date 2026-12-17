@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var customKwh = ""
     @State private var homePrice = ""
     @State private var dcPrice = ""
+    @State private var showSecurity = false
 
     var body: some View {
         Page(title: String(localized: "Settings"), band: true) {
@@ -151,13 +152,26 @@ struct SettingsView: View {
                 Note(String(localized: "Turn on only if charging shows as using power on your car."))
             }
 
+            SectionTitle(String(localized: "Security access"))
+            CardBox {
+                Button { showSecurity = true } label: {
+                    HStack {
+                        Text("Open Security Access").font(.ds(size: 15)).foregroundStyle(Theme.text)
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(Theme.dim)
+                    }
+                }
+                .buttonStyle(PressStyle())
+                Note(String(localized: "Advanced: unlock UDS SecurityAccess (0x27) on a module. Owner or authorized use only."))
+            }
+
             // The owner's business use log: TestFlight and debug builds only, and only for the owner.
             if BusinessLog.available(isTestFlight: BusinessLog.isTestFlight, isDebug: BusinessLog.isDebug,
                                      email: accounts.account?.email, unlocked: businessLog.unlocked) {
                 BusinessLogSection()
             }
 
-            let footer = Text("Ocean Live 3.3 · unofficial community app. It only reads from the car, except when you clear fault codes or restart a module from the Faults tab.")
+            let footer = Text("Ocean Live 3.3 · unofficial community app. It mostly reads from the car, except when you clear fault codes or restart a module from the Faults tab, or use the Security Access add-on.")
                 .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 18)
             if BusinessLog.buildAllows {
                 // Holding the version text for two seconds turns the business use log on or off, for when the
@@ -172,6 +186,7 @@ struct SettingsView: View {
                 footer
             }
         }
+        .sheet(isPresented: $showSecurity) { SecurityAccessView().environmentObject(car) }
     }
 
     /// A typed price, or nil while it isn't a valid number. Empty means not set.

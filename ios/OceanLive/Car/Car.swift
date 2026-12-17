@@ -122,6 +122,8 @@ final class Car: ObservableObject {
     @Published private(set) var v12: [V12Sample] = []
     /// Quick checks that couldn't reach the adapter during the latest night of watching.
     @Published private(set) var v12Missed = 0
+    /// Live state of a Security Access (UDS 0x27) unlock attempt.
+    @Published private(set) var security = SecurityState()
 
     private let transport = ElmTransport()
     private let bus = AsyncLock()
@@ -1185,6 +1187,92 @@ final class Car: ObservableObject {
 
     func dismissActionResults() {
         if !action.running { action = ActionRun() }
+    }
+
+    // MARK: Security access (service 27): seed -> signed key
+
+    func dismissSecurity() {
+        if !security.running { security = SecurityState() }
+    }
+
+    /// Unlocks UDS SecurityAccess on `ecu` at `level` (1/2/3): requests a seed, has the
+    /// access-controlled signing service sign it, and sends the key back. Owner-gated feature; the
+    /// private key is computed server-side and never stored in the app. Reuses the same Park/unplugged
+    /// guard as clearing codes, since unlocking security precedes privileged operations.
+    func unlockSecurity(ecu: Ecu, level: Int) {
+        guard !security.running, !action.running, !faults.running, !versions.running else { return }
+        let token = SecretStore.get(SecretStore.securityTokenAccount) ?? ""
+        let vin = state.vin
+        security = SecurityState(running: true, step: String(localized: "Requesting seed…"), ecuCode: ecu.code, level: level)
+        Task {
+            let outcome = await runSecurity(ecu: ecu, level: level, token: token, vin: vin)
+            security.running = false
+            security.step = nil
+            security.outcome = outcome
+        }
+    }
+
+    private func runSecurity(ecu: Ecu, level: Int, token: String, vin: String?) async -> SecurityOutcome {
+        if !state.connected { return .noAnswer }
+        if token.isEmpty { return .serverError(code: 0, message: String(localized: "Enter your signing token first.")) }
+        guard let vin, !vin.isEmpty else {
+            return .serverError(code: 0, message: String(localized: "Connect and read the VIN first."))
+        }
+        if let reason = changeBlockedReason { return .blocked(reason: reason) }
+
+        await bus.lock()
+        var outcome: SecurityOutcome = .noAnswer
+        do {
+            if !state.connected { bus.unlock(); return .noAnswer }
+            _ = try await query("ATST96")
+            try await selectEcu(ecu)
+            _ = try await query(Uds.extendedSession)
+            let reqSub = 2 * level - 1
+            let keySub = 2 * level
+            let seedReply = try await query(String(format: "27%02X", reqSub), timeout: 8)
+            if let seed = securitySeed(seedReply, reqSub: reqSub) {
+                if seed.allSatisfy({ $0 == 0 }) {
+                    outcome = .alreadyUnlocked
+                } else {
+                    security.step = String(localized: "Signing…")
+                    let seedHex = seed.map { String(format: "%02x", Int($0)) }.joined()
+                    switch await SeedKeySigner.sign(ecu: ecu.code, level: level, seedHex: seedHex, vin: vin, token: token) {
+                    case .ok(let keyHex):
+                        security.step = String(localized: "Sending key…")
+                        let keyReply = try await query(String(format: "27%02X", keySub) + keyHex, timeout: 8)
+                        switch Uds.result(keyReply, service: 0x27) {
+                        case .done: outcome = .unlocked
+                        case .refused(let nrc): outcome = .refused(nrc: nrc)
+                        default: outcome = .noAnswer
+                        }
+                    case .error(let code, let message): outcome = .serverError(code: code, message: message)
+                    case .network: outcome = .network
+                    }
+                }
+            } else if case .refused(let nrc) = Uds.result(seedReply, service: 0x27) {
+                outcome = .refused(nrc: nrc)
+            } else {
+                outcome = .noSeed
+            }
+            // Always drop back to the default session afterwards, unlocked or not.
+            _ = try await query(Uds.defaultSession)
+            _ = try await query("ATST20")
+        } catch {
+            outcome = .noAnswer
+        }
+        bus.unlock()
+        return outcome
+    }
+
+    /// Extracts the seed bytes from a `27 <reqSub>` positive reply (`67 <reqSub> <seed...>`), or nil.
+    private func securitySeed(_ reply: String?, reqSub: Int) -> [Int]? {
+        guard let reply else { return nil }
+        let b = Elm.parse(reply).bytes.map { Int($0) }
+        guard b.count >= 2,
+              let i = (0..<(b.count - 1)).first(where: { b[$0] == 0x67 && b[$0 + 1] == reqSub })
+        else { return nil }
+        let seed = Array(b[(i + 2)...])
+        return seed.isEmpty ? nil : seed
     }
 
     private func runAction(_ kind: CarAction, _ requested: [Ecu]) {

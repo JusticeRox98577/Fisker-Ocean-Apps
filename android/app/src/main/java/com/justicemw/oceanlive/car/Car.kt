@@ -212,6 +212,9 @@ object Car {
     val pastScans: StateFlow<List<SavedScan>> = _pastScans.asStateFlow()
     private val _versions = MutableStateFlow(VersionRun())
     val versions: StateFlow<VersionRun> = _versions.asStateFlow()
+    private val _security = MutableStateFlow(SecurityState())
+    /** Live state of a Security Access (UDS 0x27) unlock attempt. */
+    val security: StateFlow<SecurityState> = _security.asStateFlow()
     private val _parked = MutableStateFlow<List<ParkedDrain>>(emptyList())
     /** Recent periods the car sat parked while the app wasn't connected, oldest first. */
     val parked: StateFlow<List<ParkedDrain>> = _parked.asStateFlow()
@@ -1280,6 +1283,82 @@ object Car {
 
     fun dismissActionResults() {
         if (!_action.value.running) _action.value = ActionRun()
+    }
+
+    // ── Security access (service 27): seed -> signed key ────────
+
+    fun dismissSecurity() {
+        if (!_security.value.running) _security.value = SecurityState()
+    }
+
+    /**
+     * Unlocks UDS SecurityAccess on [ecu] at [level] (1/2/3): requests a seed, has the
+     * access-controlled signing service sign it, and sends the key back. Owner-gated feature; the
+     * private key is computed server-side and never stored in the app. Reuses the same Park/unplugged
+     * guard as clearing codes, since unlocking security precedes privileged operations.
+     */
+    fun unlockSecurity(ecu: Ecu, level: Int) {
+        if (_security.value.running || _action.value.running || _faults.value.running || _versions.value.running) return
+        val token = _settings.value.securityToken
+        val vin = _state.value.vin
+        _security.value = SecurityState(running = true, ecuCode = ecu.code, level = level, step = "Requesting seed…")
+        scope.launch {
+            val outcome: SecurityOutcome = try {
+                when {
+                    !_state.value.connected -> SecurityOutcome.NoAnswer
+                    token.isBlank() -> SecurityOutcome.ServerError(0, "Enter your signing token first.")
+                    vin.isNullOrBlank() -> SecurityOutcome.ServerError(0, "Connect and read the VIN first.")
+                    changeBlock() != null -> SecurityOutcome.Blocked(app.getString(changeBlock()!!))
+                    else -> bus.withLock {
+                        if (!_state.value.connected) return@withLock SecurityOutcome.NoAnswer
+                        query("ATST96")
+                        selectEcu(ecu)
+                        query(Uds.EXTENDED_SESSION)
+                        val reqSub = 2 * level - 1
+                        val keySub = 2 * level
+                        val seedReply = query("27" + "%02X".format(reqSub), 8_000)
+                        val seed = securitySeed(seedReply, reqSub)
+                        val result = when {
+                            seed == null -> (Uds.result(seedReply, 0x27) as? UdsResult.Refused)
+                                ?.let { SecurityOutcome.Refused(it.nrc) } ?: SecurityOutcome.NoSeed
+                            seed.all { it == 0 } -> SecurityOutcome.AlreadyUnlocked
+                            else -> {
+                                _security.update { it.copy(step = "Signing…") }
+                                val seedHex = seed.joinToString("") { "%02x".format(it) }
+                                when (val s = SeedKeySigner.sign(ecu.code, level, seedHex, vin, token)) {
+                                    is SeedKeySigner.Result.Ok -> {
+                                        _security.update { it.copy(step = "Sending key…") }
+                                        val keyReply = query("27" + "%02X".format(keySub) + s.keyHex, 8_000)
+                                        when (val kr = Uds.result(keyReply, 0x27)) {
+                                            UdsResult.Done -> SecurityOutcome.Unlocked
+                                            is UdsResult.Refused -> SecurityOutcome.Refused(kr.nrc)
+                                            else -> SecurityOutcome.NoAnswer
+                                        }
+                                    }
+                                    is SeedKeySigner.Result.Error -> SecurityOutcome.ServerError(s.code, s.message)
+                                    SeedKeySigner.Result.Network -> SecurityOutcome.Network
+                                }
+                            }
+                        }
+                        // Always drop back to the default session afterwards, unlocked or not.
+                        query(Uds.DEFAULT_SESSION)
+                        query("ATST20")
+                        result
+                    }
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException && e !is TimeoutCancellationException) throw e
+                SecurityOutcome.NoAnswer
+            }
+            _security.update { it.copy(running = false, step = null, outcome = outcome) }
+        }
+    }
+
+    /** Extracts the seed bytes from a `27 <reqSub>` positive reply (`67 <reqSub> <seed...>`), or null. */
+    private fun securitySeed(reply: String?, reqSub: Int): List<Int>? {
+        val b = Elm.parse(reply ?: return null).bytes
+        val i = (0 until b.size - 1).firstOrNull { b[it] == 0x67 && b[it + 1] == reqSub } ?: return null
+        return b.subList(i + 2, b.size).takeIf { it.isNotEmpty() }
     }
 
     private fun looksLikeObd(name: String): Boolean {
