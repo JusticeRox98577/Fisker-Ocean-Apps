@@ -54,10 +54,12 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 @Composable
-fun TripsScreen(history: List<HistoryEntry>, settings: Settings, onExport: () -> Unit, onClear: () -> Unit, onDelete: (HistoryEntry) -> Unit) {
+fun TripsScreen(history: List<HistoryEntry>, settings: Settings, onExport: () -> Unit, onClear: () -> Unit, onDelete: (HistoryEntry) -> Unit, onPlanTrip: (() -> Unit)? = null) {
     var filter by remember { mutableStateOf<EntryKind?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
 
+    // These trips are the OBD history; planning a drive for Driftwood is its own page.
+    onPlanTrip?.let { PlanTripCard(it) }
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(stringResource(R.string.trips_all), filter == null) { filter = null }

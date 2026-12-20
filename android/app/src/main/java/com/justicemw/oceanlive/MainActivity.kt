@@ -120,6 +120,7 @@ import com.justicemw.oceanlive.ui.StartScreen
 import com.justicemw.oceanlive.ui.SupportScreen
 import com.justicemw.oceanlive.ui.TipBanner
 import com.justicemw.oceanlive.ui.TripsScreen
+import com.justicemw.oceanlive.ui.TripPlanScreen
 import com.justicemw.oceanlive.ui.V12Screen
 import com.justicemw.oceanlive.ui.V12Share
 import com.justicemw.oceanlive.ui.faultReport
@@ -235,6 +236,10 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
     // Security Access (UDS 0x27) — a separate page, EULA-gated for everyone but the owner.
     var showSecurity by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = showSecurity) { showSecurity = false }
+    // "Plan a trip" for Driftwood (route and chargers here, the car starts it). Needs the Ocean Live account.
+    var showPlan by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = showPlan) { showPlan = false }
+    val onPlanTrip: (() -> Unit)? = if (Accounts.required) ({ showPlan = true }) else null
 
     fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
     val pending = remember { arrayOfNulls<() -> Unit>(1) }
@@ -306,6 +311,12 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
             }
             return@BoxWithConstraints
         }
+        if (showPlan) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                TripPlanScreen(onBack = { showPlan = false })
+            }
+            return@BoxWithConstraints
+        }
         if (showSupport) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                 SupportScreen(tips, onBuy = { activity, id -> TipJar.buy(activity, id) }, onRetry = { TipJar.load() }, onBack = closeSupport)
@@ -332,7 +343,7 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
         if (section == null || section == "nova") {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                 if (section == null) StartScreen(onObd = { section = "obd" }, onNova = { section = "nova" })
-                else NovaScreen(onBack = { section = null })
+                else NovaScreen(onBack = { section = null }, onPlanTrip = onPlanTrip)
             }
             return@BoxWithConstraints
         }
@@ -445,6 +456,7 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
                                         onExport = { exportLauncher.launch("ocean-live-history.csv") },
                                         onClear = { Car.clearHistory() },
                                         onDelete = { Car.deleteHistory(it) },
+                                        onPlanTrip = onPlanTrip,
                                     )
                                     Tab.Faults -> FaultsScreen(
                                         state, faults, action, versions, pastScans,

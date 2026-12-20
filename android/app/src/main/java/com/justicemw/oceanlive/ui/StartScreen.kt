@@ -82,7 +82,7 @@ private fun Choice(icon: TabIcon?, title: String, body: String, onClick: () -> U
 
 /** The Nova section, on its own page. */
 @Composable
-fun NovaScreen(onBack: () -> Unit) {
+fun NovaScreen(onBack: () -> Unit, onPlanTrip: (() -> Unit)? = null) {
     Column(Modifier.fillMaxSize().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp),
@@ -98,7 +98,19 @@ fun NovaScreen(onBack: () -> Unit) {
                 stringResource(R.string.home_nova_title), color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold,
                 fontFamily = Sora, modifier = Modifier.semantics { heading() },
             )
+            onPlanTrip?.let { PlanTripCard(it) }
             NovaSection()
         }
+    }
+}
+
+/** The way into "Plan a trip": pick the route and chargers on the phone, Driftwood starts it. */
+@Composable
+fun PlanTripCard(onOpen: () -> Unit) {
+    Spacer(Modifier.height(12.dp))
+    Card(Modifier.clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onOpen)) {
+        Text(stringResource(R.string.plan_entry), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.plan_entry_body), color = Dim, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        Text(stringResource(R.string.plan_title) + " ›", color = Aqua, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
     }
 }

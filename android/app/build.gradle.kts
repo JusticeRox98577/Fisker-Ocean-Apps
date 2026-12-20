@@ -87,6 +87,8 @@ dependencies {
     implementation("com.android.billingclient:billing:9.1.0")
     // Ed25519 for SuperNova remote commands (Android's own Ed25519 needs API 33; minSdk is 26)
     implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
+    // The map on "Plan a trip": the same MapLibre build as Driftwood's own map (Ocean Live's map style, no key).
+    implementation("org.maplibre.gl:android-sdk-opengl:13.0.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
