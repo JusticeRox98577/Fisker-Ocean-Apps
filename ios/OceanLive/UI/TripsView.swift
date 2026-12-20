@@ -28,6 +28,8 @@ struct TripsView: View {
         Page(title: String(localized: "Trips"), band: true) {
             let history = car.history
             let settings = car.settings
+            // "Plan a trip for your car" (only in builds with the Ocean Live account server).
+            PlanTripCard()
             HStack(spacing: 8) {
                 Chip(text: String(localized: "All"), selected: filter == nil) { filter = nil }
                 Chip(text: String(localized: "Drives"), selected: filter == .Drive) { filter = .Drive }

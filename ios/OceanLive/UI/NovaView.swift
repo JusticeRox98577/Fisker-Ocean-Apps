@@ -75,6 +75,8 @@ struct NovaView: View {
                 }
                 .frame(minHeight: 44)
                 Text("Driftwood").font(.ds(size: 24, weight: .bold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                // "Plan a trip for your car" (only in builds with the Ocean Live account server).
+                PlanTripCard()
                 if phone.paired {
                     dashboard
                 } else {

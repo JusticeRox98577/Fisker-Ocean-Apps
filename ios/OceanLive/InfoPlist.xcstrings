@@ -40,31 +40,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wird nur genutzt, wenn du die Standortfreigabe für A Better Route Planner einschaltest, damit ABRP von deinem Standort aus planen kann."
+            "value": "Wird genutzt, wenn du eine Fahrt ab deinem Standort planst und wenn du die Standortfreigabe für A Better Route Planner einschaltest."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only used when you turn on location sharing for A Better Route Planner, so ABRP can plan from where you are."
+            "value": "Used when you plan a trip from your location, and when you turn on location sharing for A Better Route Planner."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo se usa si activas compartir la ubicación con A Better Route Planner, para que ABRP planifique desde donde estás."
+            "value": "Se usa cuando planificas un viaje desde tu ubicación y cuando activas compartir la ubicación con A Better Route Planner."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilisée uniquement si vous activez le partage de position pour A Better Route Planner, afin qu’ABRP planifie depuis votre position."
+            "value": "Utilisée quand vous planifiez un trajet depuis votre position, et quand vous activez le partage de position avec A Better Route Planner."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alleen gebruikt als je locatie delen voor A Better Route Planner aanzet, zodat ABRP kan plannen vanaf waar je bent."
+            "value": "Wordt gebruikt als je een rit plant vanaf je locatie, en als je locatie delen met A Better Route Planner aanzet."
           }
         }
       }

@@ -74,7 +74,7 @@ targets:
         BGTaskSchedulerPermittedIdentifiers:
           - com.justice.OceanABRP.v12refresh
         NSBluetoothAlwaysUsageDescription: Ocean Live reads your car's battery and fault codes through your Bluetooth OBD adapter.
-        NSLocationWhenInUseUsageDescription: Only used when you turn on location sharing for A Better Route Planner, so ABRP can plan from where you are.
+        NSLocationWhenInUseUsageDescription: Used when you plan a trip from your location, and when you turn on location sharing for A Better Route Planner.
         ITSAppUsesNonExemptEncryption: false
         # Driftwood fonts, bundled from Shared/Fonts (no network fonts).
         UIAppFonts: [Sora-Bold.ttf, Sora-SemiBold.ttf, NunitoSans-Regular.ttf, NunitoSans-SemiBold.ttf, NunitoSans-Bold.ttf]
