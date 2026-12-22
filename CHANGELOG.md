@@ -2,6 +2,14 @@
 
 Each `## x.y.z` section is used as the release notes for that version.
 
+The number goes up by how big the update is, the same as Driftwood in the car: the last number for fixes (3.5.1), the
+middle one for new features or screens (3.6.0), the first one for a redesign (4.0.0). The iPhone and Android apps share
+one list of numbers; an update for only one of them leaves the other where it is.
+
+## 3.5.1
+
+* iPhone: built with Apple's newest tools (Xcode 27), which Apple requires from April 2027. The app itself is the same
+
 ## 3.5.0
 
 * New app icon for the phone and watch apps: the Driftwood sun and waves

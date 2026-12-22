@@ -14,8 +14,9 @@ workflows:
       # Gives the steps APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER and APP_STORE_CONNECT_PRIVATE_KEY.
       app_store_connect: oceanlive
     environment:
-      # App Store Connect only accepts builds made with the iOS 26 SDK or later. The same version GitHub's Macs use.
-      xcode: "26.3"
+      # From April 2027 App Store Connect only accepts builds made with the iOS 27 SDK or later. A fixed version, so a new
+      # Xcode never changes a release by surprise. GitHub's backup still uses Xcode 26, so the code must build with both.
+      xcode: "27.2"
       vars:
         # The app server ("Any questions?", accounts). A public address.
         OCEAN_ASK_URL: https://api.oceanlive.org/ask
@@ -88,10 +89,6 @@ workflows:
         script: |
           #!/usr/bin/env bash
           set -eu
-          if [ "${CM_BRANCH:-}" != "main" ] || [ "${CM_PULL_REQUEST:-false}" = "true" ]; then
-            echo "Built and tested only. TestFlight uploads are made from main."
-            exit 0
-          fi
           cd "$CM_BUILD_DIR/ios"
           # Above GitHub's numbers (4000 + run number), and always counting up. Never lower it. If this app is ever
           # removed from Codemagic and added again, its count starts at 1: raise 5000 past the last upload first.
@@ -105,6 +102,12 @@ workflows:
             -destination 'generic/platform=iOS' -archivePath "$WORK/OceanLive.xcarchive" \
             CURRENT_PROJECT_VERSION="$BUILD" OCEAN_ASK_URL="$OCEAN_ASK_URL" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= archive
+          if [ "${CM_BRANCH:-}" != "main" ] || [ "${CM_PULL_REQUEST:-false}" = "true" ]; then
+            echo "Built and tested only. TestFlight uploads are made from main."
+            echo "Upload commands this Xcode has:"
+            xcrun altool --help 2>&1 | grep -E -- "--upload-(app|package)" || true
+            exit 0
+          fi
           # An unsigned archive carries no entitlements, and export only re-signs what is there. Ad-hoc sign it with
           # ours (no certificate needed) so the CarPlay and App Group entitlements survive export. Inside-out: the
           # widget extension first, then the app around it.
