@@ -8,7 +8,9 @@ one list of numbers; an update for only one of them leaves the other where it is
 
 ## 3.5.1
 
-* iPhone: built with Apple's newest tools (Xcode 27), which Apple requires from April 2027. The app itself is the same
+* iPhone: while charging, the battery percentage in the Dynamic Island now shrinks to fit when the phone is
+  sideways, where iOS 27 gives it less room
+* iPhone: built with Apple's newest tools (Xcode 27), which Apple requires from April 2027
 
 ## 3.5.0
 

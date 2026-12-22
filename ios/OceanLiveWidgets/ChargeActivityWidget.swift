@@ -55,8 +55,11 @@ struct ChargeActivityWidget: Widget {
                 GlanceRing(soc: s.soc, charging: s.charging, lineWidth: 3)
                     .frame(width: 22, height: 22)
             } compactTrailing: {
+                // With the phone sideways, iOS 27 gives this side only 28 pt; "100%" is 39 pt wide, so let it shrink to fit.
                 Text(OceanShared.percent(s.soc))
                     .font(.ds(size: 14, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .foregroundStyle(s.charging ? OceanPalette.good : OceanPalette.text)
             } minimal: {
                 GlanceRing(soc: s.soc, charging: s.charging, lineWidth: 3)
