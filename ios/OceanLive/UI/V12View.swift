@@ -63,16 +63,28 @@ struct V12View: View {
     @EnvironmentObject var car: Car
     @Environment(\.dismiss) private var dismiss
     @State private var range: V12Range = .week
+    /// Made again when the range or the saved readings change, not each time the screen is drawn.
+    @State private var made: V12Report?
+
+    /// What the report depends on.
+    private struct ReportKey: Equatable {
+        let range: V12Range
+        let count: Int
+        let last: Int64?
+    }
 
     var body: some View {
-        let report = V12Report(all: car.v12, range: range, now: nowMs())
+        // Empty until the first one is ready.
+        let report = made ?? V12Report(all: [], range: range, now: nowMs())
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header
                 if car.state.watching { watchCard }
                 rangeChips.padding(.top, 14)
                 CardBox {
-                    if report.samples.isEmpty {
+                    if made == nil {
+                        ProgressView().tint(Theme.aqua).frame(maxWidth: .infinity, minHeight: 230)
+                    } else if report.samples.isEmpty {
                         Text("No 12V readings in this range")
                             .font(.ds(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
                         Text("Ocean Live saves the 12V every time it reads the car. Nothing extra is asked of the car for it.")
@@ -89,7 +101,7 @@ struct V12View: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !report.stats.nights.isEmpty { V12NightsCard(nights: report.stats.nights) }
-                shareMenu.padding(.top, 18)
+                shareMenu(report).padding(.top, 18)
                 SectionTitle(String(localized: "What the numbers mean"))
                 CardBox {
                     Text(V12Text.meaning).font(.ds(size: 13)).foregroundStyle(Theme.dim)
@@ -104,6 +116,12 @@ struct V12View: View {
         .background(Theme.background.ignoresSafeArea())
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.bg)
+        .task(id: ReportKey(range: range, count: car.v12.count, last: car.v12.last?.time)) {
+            let all = car.v12, chosen = range
+            // Several passes over up to 90 days of readings: not on the main thread.
+            let next = await Task.detached(priority: .userInitiated) { V12Report(all: all, range: chosen, now: nowMs()) }.value
+            if !Task.isCancelled { made = next }
+        }
     }
 
     private var header: some View {
@@ -169,14 +187,13 @@ struct V12View: View {
         }
     }
 
-    private var shareMenu: some View {
-        let report = V12Report(all: car.v12, range: range, now: nowMs())
-        return Menu {
-            ShareLink(item: V12CsvExport(samples: report.samples, name: "ocean-live-12v-" + range.fileName),
+    private func shareMenu(_ report: V12Report) -> some View {
+        Menu {
+            ShareLink(item: V12CsvExport(samples: report.samples, name: "ocean-live-12v-" + report.range.fileName),
                       preview: SharePreview("Ocean Live 12V data (CSV)")) {
                 Label("Data as CSV", systemImage: "tablecells")
             }
-            ShareLink(item: V12PdfExport(report: report, name: "ocean-live-12v-" + range.fileName),
+            ShareLink(item: V12PdfExport(report: report, name: "ocean-live-12v-" + report.range.fileName),
                       preview: SharePreview("Ocean Live 12V graph (PDF)")) {
                 Label("Graph and stats as PDF", systemImage: "doc.richtext")
             }

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older. Backup is off (allowBackup="false"); this also keeps the settings,
-     which hold the ABRP token and key, out of any backup. -->
+<!-- Android 11 and older. Backup is off (allowBackup="false"); this also keeps everything the app
+     stores (settings with the ABRP token and key, VIN, history, pairing) out of any backup. -->
 <full-backup-content>
-    <exclude domain="sharedpref" path="ocean_live.xml" />
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
 </full-backup-content>

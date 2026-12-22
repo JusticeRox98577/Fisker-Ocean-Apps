@@ -42,8 +42,8 @@ import org.maplibre.android.style.sources.GeoJsonSource
 /**
  * The trip on a map: the route line, start and end, numbered stops (coral) and the chargers along the
  * route (teal dots; grey when slow or the power isn't listed). Tapping a charger or stop calls [onPick]
- * with its key ([TripPlan.keyOf]). Ocean Live's own map style from the gateway (no key needed); if it
- * can't load, [onFailed] hides the map and the lists still work.
+ * with its key ([TripPlan.keyOf]). Ocean Live's own map style from the gateway where its tiles are (no key
+ * needed), else OpenFreeMap ([TripMapStyle]); if none loads, [onFailed] hides the map and the lists still work.
  */
 @SuppressLint("ClickableViewAccessibility")
 @Composable
@@ -76,17 +76,31 @@ fun TripMap(
                 if (e.actionMasked == MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true)
                 false
             }
-            addOnDidFailLoadingMapListener { failed() }
+            // The gateway's style list (as the web planner reads it): our own style only where our tiles are, else
+            // OpenFreeMap's worldwide one (loaded straight from its CDN). A style that fails to load: the next one.
+            val styles = java.util.ArrayDeque<String>()
+            fun loadNext(m: MapLibreMap) {
+                val url = styles.pollFirst() ?: return failed()
+                m.setStyle(Style.Builder().fromUri(url)) { s ->
+                    addLayers(s, colors)
+                    style = s
+                }
+            }
+            addOnDidFailLoadingMapListener { map?.let { loadNext(it) } ?: failed() }
             getMapAsync { m ->
                 m.uiSettings.isRotateGesturesEnabled = false
                 m.uiSettings.isTiltGesturesEnabled = false
                 m.uiSettings.isAttributionEnabled = true
                 m.uiSettings.isLogoEnabled = false
-                val path = if (night) "/api/maps/styles/oceanlive-dark.json" else "/api/maps/styles/oceanlive-light.json"
-                m.setStyle(Style.Builder().fromUri(NovaPhone.BASE + path)) { s ->
-                    addLayers(s, colors)
-                    style = s
-                }
+                val near = (origin?.let { it.lat to it.lon }) ?: points.firstOrNull()
+                val main = android.os.Handler(android.os.Looper.getMainLooper())
+                Thread {
+                    val list = TripMapStyle.fetchList(TripMapStyle.listUrl(NovaPhone.BASE, near?.first, near?.second))
+                    main.post {
+                        styles.clear(); styles.addAll(TripMapStyle.candidates(list, night))
+                        loadNext(m)
+                    }
+                }.start()
                 m.addOnMapClickListener { at ->
                     val pt: PointF = m.projection.toScreenLocation(at)
                     val hit = m.queryRenderedFeatures(pt, STOPS_LAYER, CHARGERS_LAYER).firstOrNull()

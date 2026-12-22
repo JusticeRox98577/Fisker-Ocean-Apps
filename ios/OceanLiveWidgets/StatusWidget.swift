@@ -17,9 +17,15 @@ struct StatusProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<StatusEntry>) -> Void) {
-        let entry = StatusEntry(date: Date(), data: WidgetData.load())
+        let now = Date()
+        let data = WidgetData.load()
+        // If iPhone ends the app nobody asks for a reload, so the widget itself has to stop saying "Charging", and
+        // put a date to the last reading once the day is over.
+        let later = [data.map { $0.updatedAt.addingTimeInterval(WidgetData.freshFor) },
+                     Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))]
+        let moments = [now] + later.compactMap { $0 }.filter { $0 > now }.sorted()
         // The app asks for a reload whenever it has new readings; this is only a fallback.
-        completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(15 * 60))))
+        completion(Timeline(entries: moments.map { StatusEntry(date: $0, data: data) }, policy: .after(now.addingTimeInterval(60 * 60))))
     }
 }
 
@@ -31,7 +37,7 @@ extension WidgetData {
 struct StatusWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: OceanShared.widgetKind, provider: StatusProvider()) { entry in
-            StatusWidgetView(data: entry.data)
+            StatusWidgetView(data: entry.data?.shown(at: entry.date), now: entry.date)
                 .containerBackground(for: .widget) { OceanPalette.background }
         }
         .configurationDisplayName("Ocean Live")
@@ -43,6 +49,7 @@ struct StatusWidget: Widget {
 struct StatusWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let data: WidgetData?
+    let now: Date
 
     var body: some View {
         switch family {
@@ -138,7 +145,7 @@ struct StatusWidgetView: View {
     }
 
     private func updated(_ data: WidgetData) -> some View {
-        Text("Updated \(data.updatedAt.formatted(date: .omitted, time: .shortened))")
+        Text("Updated \(OceanShared.time(data.updatedAt, now: now))")
             .font(.ds(size: 10))
             .foregroundStyle(OceanPalette.dim)
             .lineLimit(1)
@@ -180,7 +187,7 @@ struct StatusWidgetView: View {
             }
             .gaugeStyle(.accessoryLinearCapacity)
             .widgetAccentable()
-            Text(data.map { "\($0.status) · \($0.updatedAt.formatted(date: .omitted, time: .shortened))" } ?? String(localized: "Open Ocean Live"))
+            Text(data.map { "\($0.status) · \(OceanShared.time($0.updatedAt, now: now))" } ?? String(localized: "Open Ocean Live"))
                 .font(.caption2)
                 .lineLimit(1)
         }

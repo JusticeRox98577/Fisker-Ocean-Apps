@@ -178,6 +178,14 @@ enum Uds {
         return busy && !positiveAt(b, service)
     }
 
+    /// The seed from a SecurityAccess reply (67 <sub> <seed>), or nil.
+    static func seed(_ response: String?, sub: Int) -> [Int]? {
+        guard let response else { return nil }
+        let b = Elm.parse(response).bytes
+        guard b.count >= 2, let i = (0..<(b.count - 1)).first(where: { b[$0] == 0x67 && b[$0 + 1] == sub }) else { return nil }
+        return i + 2 < b.count ? Array(b[(i + 2)...]) : nil
+    }
+
     /// Positive reply byte at the start of the reply or right after a "busy" frame.
     private static func positiveAt(_ b: [Int], _ service: Int) -> Bool {
         b.indices.contains { i in

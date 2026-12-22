@@ -17,9 +17,7 @@ final class WatchStore: NSObject, ObservableObject {
     }
 
     fileprivate func receive(_ next: WatchSummary) {
-        // Ignore an older reading arriving late.
-        if let summary, next.updatedAt < summary.updatedAt { return }
-        guard next != summary else { return }
+        guard next.replaces(summary) else { return }
         summary = next
         next.save()
     }

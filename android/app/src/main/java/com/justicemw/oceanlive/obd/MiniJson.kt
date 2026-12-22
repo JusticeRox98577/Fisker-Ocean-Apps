@@ -59,8 +59,12 @@ object MiniJson {
         sb.append('"')
     }
 
+    /** Deepest nesting read. No list the app uses comes close; without a limit a crafted file overflows the stack. */
+    private const val MAX_DEPTH = 32
+
     private class Parser(val s: String) {
         var i = 0
+        private var depth = 0
 
         fun fail(msg: String): Nothing = throw IllegalArgumentException("JSON: $msg at $i")
 
@@ -71,14 +75,19 @@ object MiniJson {
         fun value(): Any? {
             if (i >= s.length) fail("unexpected end")
             return when (s[i]) {
-                '{' -> obj()
-                '[' -> arr()
+                '{' -> nested { obj() }
+                '[' -> nested { arr() }
                 '"' -> str()
                 't' -> word("true", true)
                 'f' -> word("false", false)
                 'n' -> word("null", null)
                 else -> num()
             }
+        }
+
+        private fun <T> nested(read: () -> T): T {
+            if (++depth > MAX_DEPTH) fail("nested too deep")
+            return read().also { depth-- }
         }
 
         fun word(w: String, v: Any?): Any? {

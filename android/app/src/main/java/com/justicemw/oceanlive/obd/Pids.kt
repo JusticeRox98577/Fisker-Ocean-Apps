@@ -14,8 +14,9 @@ data class Ecu(
     /** Telematics boxes expect a hard reset; everything else takes a soft one. */
     val hardRestart: Boolean = false,
     /**
-     * Brakes, steering, airbags, drive, gateway and the HV battery: never offered a restart,
-     * whatever state the car is in. Clearing their codes is still allowed.
+     * Brakes, steering, airbags, drive, gateway, the HV battery and driver assistance (its controller,
+     * camera and radars): never offered a restart, whatever state the car is in. Clearing their codes
+     * is still allowed.
      */
     val safetyCritical: Boolean = false,
 ) {
@@ -86,15 +87,15 @@ object Ecus {
         Ecu("GW", "Gateway", "7B6", "7BE", safetyCritical = true),
         Ecu("TBOX_EU", "Telematics (EU)", "7D1", "7D9", hardRestart = true),
         Ecu("TBOX_US", "Telematics (US)", "742", "74A", hardRestart = true),
-        Ecu("HYDRA", "Driver assist (ADAS)", "7A6", "7AE"),
-        Ecu("FCM", "Front camera", "780", "788"),
-        Ecu("MRR", "Front radar", "781", "789"),
-        Ecu("CMRR_FL", "Corner radar front left", "794", "79C"),
-        Ecu("CMRR_FR", "Corner radar front right", "782", "78A"),
-        Ecu("CMRR_RL", "Corner radar rear left", "796", "79E"),
-        Ecu("CMRR_RR", "Corner radar rear right", "7A7", "7AF"),
+        Ecu("HYDRA", "Driver assist (ADAS)", "7A6", "7AE", safetyCritical = true),
+        Ecu("FCM", "Front camera", "780", "788", safetyCritical = true),
+        Ecu("MRR", "Front radar", "781", "789", safetyCritical = true),
+        Ecu("CMRR_FL", "Corner radar front left", "794", "79C", safetyCritical = true),
+        Ecu("CMRR_FR", "Corner radar front right", "782", "78A", safetyCritical = true),
+        Ecu("CMRR_RL", "Corner radar rear left", "796", "79E", safetyCritical = true),
+        Ecu("CMRR_RR", "Corner radar rear right", "7A7", "7AF", safetyCritical = true),
         Ecu("OHC", "Overhead console", "783", "78B"),
-        Ecu("CIM", "Steering column", "7D3", "7DB"),
+        Ecu("CIM", "Steering column", "7D3", "7DB", safetyCritical = true),
         Ecu("MFSS", "Steering wheel switches", "797", "79F"),
         Ecu("DSMC", "Driver seat", "7A4", "7AC"),
         Ecu("PSM", "Passenger seat", "793", "79B"),

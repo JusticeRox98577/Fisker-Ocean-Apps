@@ -42,7 +42,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -52,6 +51,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.Font
@@ -250,17 +250,18 @@ fun KeyValue(key: String, value: String?, valueColor: Color = Ink) {
  */
 @Composable
 fun Pill(text: String, color: Color, pulse: Boolean = false) {
-    val alpha = if (pulse) {
-        val t = rememberInfiniteTransition(label = "pill")
-        t.animateFloat(0.45f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pillAlpha").value
-    } else 1f
+    // Read only while drawing the dot, so pulsing redraws the dot and doesn't rebuild the pill on every frame.
+    val pulsing = if (pulse) {
+        rememberInfiniteTransition(label = "pill")
+            .animateFloat(0.45f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pillAlpha")
+    } else null
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(CardBg)
             .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(50))
             .padding(horizontal = 12.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(7.dp).alpha(alpha).clip(CircleShape).background(color))
+        Box(Modifier.size(7.dp).graphicsLayer { alpha = pulsing?.value ?: 1f }.clip(CircleShape).background(color))
         Spacer(Modifier.width(7.dp))
         Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
@@ -274,9 +275,15 @@ fun Pill(text: String, color: Color, pulse: Boolean = false) {
 fun SocRing(soc: Double?, charging: Boolean, live: Boolean, size: Dp = 230.dp, center: @Composable () -> Unit) {
     val target = ((soc ?: 0.0) / 100).coerceIn(0.0, 1.0).toFloat()
     val sweep by animateFloatAsState(target, tween(1200, easing = FastOutSlowInEasing), label = "sweep")
-    val inf = rememberInfiniteTransition(label = "ring")
-    val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "spin")
-    val breathe by inf.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "breathe")
+    // Each runs only while it shows, and is read only while drawing: a still ring asks for no new frames.
+    val spinning = if (charging) {
+        rememberInfiniteTransition(label = "ringSpin")
+            .animateFloat(0f, 360f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "spin")
+    } else null
+    val breathing = if (live) {
+        rememberInfiniteTransition(label = "ringBreathe")
+            .animateFloat(0.55f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "breathe")
+    } else null
     val low = soc != null && soc < 20
     val colors = when {
         charging -> listOf(Good, Aqua, Good)
@@ -294,10 +301,11 @@ fun SocRing(soc: Double?, charging: Boolean, live: Boolean, size: Dp = 230.dp, c
             drawArc(Track, 135f, 270f, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
             if (soc == null) return@Canvas
             val brush = Brush.sweepGradient(colors)
-            val glowAlpha = if (live) breathe * 0.35f else 0.15f
-            rotate(if (charging) spin else 0f) {
+            val spin = spinning?.value ?: 0f
+            val glowAlpha = breathing?.let { it.value * 0.35f } ?: 0.15f
+            rotate(spin) {
                 // Soft glow under the arc.
-                drawArc(brush, 135f - (if (charging) spin else 0f), 270f * sweep, false, topLeft, arc,
+                drawArc(brush, 135f - spin, 270f * sweep, false, topLeft, arc,
                     alpha = glowAlpha, style = Stroke(stroke * 2.2f, cap = StrokeCap.Round))
             }
             drawArc(brush, 135f, 270f * sweep, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))

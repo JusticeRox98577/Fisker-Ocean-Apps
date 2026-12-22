@@ -68,6 +68,8 @@ object TipJar {
     private const val FIRST_LAUNCH = "tip_first_launch"
     private const val DISMISSED_AT = "tip_dismissed_at"
     private const val LAST_TIP_AT = "tip_last_at"
+    /** A tip was waiting for its payment, so it still gets its thank-you when that clears, even after a restart. */
+    private const val WAS_PENDING = "tip_was_pending"
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -197,7 +199,10 @@ object TipJar {
     /** Checks a purchase is one of this app's tips, then consumes it (which also acknowledges it). */
     private fun handle(purchase: Purchase, celebrate: Boolean) {
         when (purchase.purchaseState) {
-            Purchase.PurchaseState.PENDING -> _state.update { it.copy(buying = null, pending = true) }
+            Purchase.PurchaseState.PENDING -> {
+                prefs?.edit { putBoolean(WAS_PENDING, true) }
+                _state.update { it.copy(buying = null, pending = true) }
+            }
             Purchase.PurchaseState.PURCHASED -> consume(purchase, celebrate)
             else -> _state.update { it.copy(buying = null) }
         }
@@ -213,7 +218,7 @@ object TipJar {
                 // ITEM_NOT_OWNED: already consumed, e.g. finished a moment ago.
                 BillingResponseCode.OK, BillingResponseCode.ITEM_NOT_OWNED -> {
                     val now = System.currentTimeMillis()
-                    prefs?.edit { putLong(LAST_TIP_AT, now) }
+                    prefs?.edit { putLong(LAST_TIP_AT, now).remove(WAS_PENDING) }
                     _state.update {
                         it.copy(
                             buying = null,
@@ -259,8 +264,12 @@ object TipJar {
             // The pre-registration reward shows up here (a purchase made outside the app).
             PlayRewards.onPurchases(purchases, ::acknowledge)
             val ours = purchases.filter(::isOurTip)
+            // Read before the flags are cleared: a tip that was pending and has now cleared gets its thank-you.
+            val wasPending = _state.value.pending || prefs?.getBoolean(WAS_PENDING, false) == true
             if (ours.none { it.purchaseState == Purchase.PurchaseState.PENDING }) _state.update { it.copy(pending = false) }
-            ours.forEach { handle(it, celebrate = false) }
+            // No tip left at all: the payment never came through.
+            if (ours.isEmpty()) prefs?.edit { remove(WAS_PENDING) }
+            ours.forEach { handle(it, celebrate = wasPending) }
         }
     }
 

@@ -10,6 +10,7 @@ import com.justicemw.oceanlive.car.SavedCode
 import com.justicemw.oceanlive.car.SavedScan
 import com.justicemw.oceanlive.car.Settings
 import com.justicemw.oceanlive.car.Snapshot
+import com.justicemw.oceanlive.car.capacitySamplesKwh
 import com.justicemw.oceanlive.car.measuredCapacityKwh
 import com.justicemw.oceanlive.obd.DtcState
 import com.justicemw.oceanlive.ui.auxStatus
@@ -66,9 +67,12 @@ object BatteryReports {
         parked: List<ParkedDrain>,
         scans: List<SavedScan>,
         dateText: (Long) -> String = ::defaultDate,
+        /** False shows only the last 4 characters of [vin]. */
+        includeVin: Boolean = true,
         describe: (SavedCode) -> String = { it.toDtc().info.title },
     ): BatteryReport {
         val snap = snapshot
+        val shownVin = if (includeVin) vin else vin?.let { Format.maskedVin(it) }
         val notMeasured = s.get(NOT_MEASURED)
         fun row(@StringRes label: Int, value: String?, tone: ReportTone? = null) =
             if (value == null) ReportRow(s.get(label), notMeasured, ReportTone.Missing) else ReportRow(s.get(label), value, tone ?: ReportTone.Normal)
@@ -76,7 +80,7 @@ object BatteryReports {
         val rated = settings.usableKwh
         val measured = measuredCapacityKwh(history)
         val pct = if (measured != null && rated > 0) measured / rated * 100 else null
-        val samples = history.count { it.impliedCapacityKwh != null }
+        val samples = capacitySamplesKwh(history).size
         val spread = snap.cellSpread
         val aux = snap.aux12v
 
@@ -104,7 +108,7 @@ object BatteryReports {
         val car = ReportSection(
             s.get(R.string.settings_car),
             listOf(
-                row(R.string.vin, vin),
+                row(R.string.vin, shownVin),
                 row(R.string.report_model, s.get(settings.model.label)),
                 row(R.string.rated_usable, rated.takeIf { it > 0 }?.let { Format.n(it, 1) + " kWh" }),
                 row(R.string.report_live_from, snap.time.takeIf { it > 0 }?.let(dateText)),
@@ -180,25 +184,55 @@ object BatteryReports {
             carLine = listOfNotNull(
                 "Fisker " + s.get(settings.model.label),
                 rated.takeIf { it > 0 }?.let { s.get(R.string.report_kwh_rated, Format.n(it, 1)) },
-                vin?.let { s.get(R.string.report_vin_short, it) },
+                shownVin?.let { s.get(R.string.report_vin_short, it) },
             ).joinToString(" · "),
             tiles = tiles,
             sections = listOf(car, health, cells, temps, electrical, drain, charging),
-            faults = faultSection(s, scans.maxByOrNull { it.time }, dateText, describe),
+            faults = faultSection(s, vin, latestScan(vin, scans), dateText, describe),
             footer = s.get(R.string.report_footer),
         )
     }
 
-    private fun faultSection(s: Strings, scan: SavedScan?, dateText: (Long) -> String, describe: (SavedCode) -> String): ReportSection {
+    /**
+     * The newest scan of this car. A scan saved without a VIN counts only when none has this car's, and while
+     * this car's VIN isn't known the newest scan of any car does; [faultSection] says so in both cases.
+     */
+    private fun latestScan(vin: String?, scans: List<SavedScan>): SavedScan? {
+        val mine = if (vin == null) scans else scans.filter { it.vin == vin }.ifEmpty { scans.filter { it.vin == null } }
+        return mine.maxByOrNull { it.time }
+    }
+
+    private fun faultSection(s: Strings, vin: String?, scan: SavedScan?, dateText: (Long) -> String, describe: (SavedCode) -> String): ReportSection {
         val title = s.get(R.string.report_latest_scan)
         if (scan == null) return ReportSection(title, listOf(ReportRow(s.get(R.string.report_last_scan), s.get(R.string.report_not_run), ReportTone.Missing)))
         val active = scan.codes.filter { it.state == DtcState.Active }
+        val answered = scan.modules.keys.count { scan.answered(it) }
+        // "No codes" is good news only when every module gave its whole list.
+        val complete = answered > 0 && scan.modules.values.all { it == "ok" }
+        fun codes(count: Int, some: ReportTone, none: ReportTone) = when {
+            count > 0 -> count.toString() to some
+            answered == 0 -> "—" to ReportTone.Missing // nobody answered, so nothing was checked
+            else -> "0" to none
+        }
+        val (activeText, activeTone) = codes(scan.active, ReportTone.Bad, if (complete) ReportTone.Good else ReportTone.Normal)
+        val (storedText, storedTone) = codes(scan.stored, ReportTone.Warn, ReportTone.Normal)
         return ReportSection(
             title,
-            listOf(
+            listOfNotNull(
                 ReportRow(s.get(R.string.report_scanned), dateText(scan.time)),
-                ReportRow(s.get(R.string.report_active_codes), scan.active.toString(), if (scan.active > 0) ReportTone.Bad else ReportTone.Good),
-                ReportRow(s.get(R.string.report_stored_codes), scan.stored.toString(), if (scan.stored > 0) ReportTone.Warn else ReportTone.Normal),
+                ReportRow(s.get(R.string.report_active_codes), activeText, activeTone),
+                ReportRow(s.get(R.string.report_stored_codes), storedText, storedTone),
+                ReportRow(
+                    s.get(R.string.faults_modules), s.get(R.string.report_modules_answered, answered, scan.modules.size),
+                    if (answered == 0) ReportTone.Warn else ReportTone.Normal,
+                ),
+                // Which car was scanned, when it isn't the VIN at the top of the report. Only the last 4 characters:
+                // enough to tell two cars apart, and the report may be posted in public.
+                when {
+                    scan.vin == null -> ReportRow(s.get(R.string.vin), s.get(R.string.report_vin_unknown), ReportTone.Missing)
+                    scan.vin != vin -> ReportRow(s.get(R.string.vin), "…" + scan.vin.takeLast(4))
+                    else -> null
+                },
             ),
             codes = active.map { ReportCode(it.module, it.code, describe(it)) },
         )

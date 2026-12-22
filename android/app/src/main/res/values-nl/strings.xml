@@ -37,6 +37,13 @@
     <string name="share_failed">Kon het bestand om te delen niet maken.</string>
     <string name="report_failed">Kon het rapport niet maken</string>
     <string name="import_none">Geen storingscodes gevonden in dat bestand. Gebruik CSV (code,omschrijving) of JSON.</string>
+    <string name="import_failed">Kon dat bestand niet lezen of opslaan. Lijsten mogen tot 8 MB groot zijn.</string>
+    <string name="export_done">Bestand opgeslagen.</string>
+    <string name="export_failed">Kon het bestand niet opslaan. Probeer een andere plek.</string>
+    <string name="bt_denied_title">Bluetooth is niet toegestaan</string>
+    <string name="bt_denied_nearby">Om je adapter te vinden en te gebruiken, sta Apparaten in de buurt toe voor Ocean Live in de telefooninstellingen.</string>
+    <string name="bt_denied_location">Om je adapter te vinden heeft deze Android-versie je locatie nodig. Sta die toe voor Ocean Live in de telefooninstellingen.</string>
+    <string name="bt_denied_open">Instellingen openen</string>
     <string name="power_label">vermogen</string>
     <string name="power_into_battery">de accu in</string>
     <string name="power_regenerating">regenereren</string>
@@ -96,6 +103,7 @@
     <string name="scan_hint">Zorg dat de adapter erin zit en de auto aan staat.</string>
     <string name="scan_hint_asleep">Slaapt hij, druk dan op de knop of steek hem opnieuw in, en sluit andere apps die hem gebruiken.</string>
     <string name="scan_failed">Kon niet naar adapters zoeken (fout %1$d). Zet Bluetooth uit en weer aan en probeer het opnieuw.</string>
+    <string name="scan_ended">Het zoeken is gestopt om de batterij te sparen. Zoek opnieuw als je klaar bent.</string>
     <string name="scan_location_off">Zet Locatie aan om naar adapters te zoeken. Android 11 en ouder hebben dat nodig om via Bluetooth te zoeken.</string>
     <string name="battery_health">Accugezondheid</string>
     <string name="battery_measured_capacity">Gemeten capaciteit</string>
@@ -157,7 +165,7 @@
     <string name="trips_export">CSV exporteren</string>
     <string name="trips_clear">Geschiedenis wissen</string>
     <string name="trips_clear_title">Alle geschiedenis wissen?</string>
-    <string name="trips_clear_body">Hiermee worden alle opgeslagen ritten en laadsessies gewist, ook de gegevens om de accucapaciteit te meten. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="trips_clear_body">Hiermee worden alle opgeslagen ritten en laadsessies (ook de gegevens om de accucapaciteit te meten), de 12V-metingen, de accugeschiedenis tijdens parkeren en alle opgeslagen storingsscans van deze telefoon gewist. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="trips_dc_charge">DC-laadsessie</string>
     <string name="trips_charge">Laadsessie</string>
     <string name="trips_drive">Rit</string>
@@ -179,7 +187,7 @@
     <string name="settings_units">Eenheden en scherm</string>
     <string name="settings_miles">Mijlen gebruiken</string>
     <string name="settings_fahrenheit">Fahrenheit gebruiken</string>
-    <string name="settings_screen_on">Scherm aan houden tijdens verbinding</string>
+    <string name="settings_screen_on">Scherm aan houden tijdens rijden of laden</string>
     <string name="settings_adapter">Adapter</string>
     <string name="settings_auto_connect">Automatisch verbinden als de app opent</string>
     <string name="settings_saved_adapter">Opgeslagen adapter: %1$s</string>
@@ -204,7 +212,7 @@
     <string name="settings_abrp_both">Om naar ABRP te sturen zijn zowel de token als de API-sleutel nodig.</string>
     <string name="settings_abrp_every">Versturen elke</string>
     <string name="settings_abrp_location">Locatie van de telefoon meesturen</string>
-    <string name="settings_abrp_note">Laat beide leeg om niets naar ABRP te sturen. Open in ABRP je auto, kies Live data en dan Generic om de token te krijgen. De API-sleutel is een gratis telemetriesleutel van abetterrouteplanner.com/resources/api. Behalve voor ABRP gebruikt Ocean Live internet alleen voor je account en tegoed, Vragen? (vragen en meldingen over antwoorden) en fooien, die via Google Play gaan.</string>
+    <string name="settings_abrp_note">Laat beide leeg om niets naar ABRP te sturen. Open in ABRP je auto, kies Live data en dan Generic om de token te krijgen. De API-sleutel is een gratis telemetriesleutel van abetterrouteplanner.com/resources/api. Behalve voor ABRP gebruikt Ocean Live internet voor je account en tegoed, Vragen?, fooien (via Google Play), Rit plannen en de kaart daarbij (met je locatie, als je dat toestaat), Driftwood Harbor en Buoy, foutomschrijvingen die je ophaalt en Security Access, dat je VIN verstuurt.</string>
     <string name="settings_advanced">Geavanceerd</string>
     <string name="settings_flip_current">Teken van stroom omdraaien</string>
     <string name="settings_flip_note">Alleen aanzetten als laden bij jouw auto als verbruik wordt getoond.</string>
@@ -225,6 +233,8 @@
     <string name="alert_12v_low_body">Hij meet %1$s V terwijl de auto slaapt. Misschien trekt iets stroom, of de 12V-accu is zwak.</string>
     <string name="alert_12v_very_low_title">12V-accu is zeer laag</string>
     <string name="alert_12v_very_low_body">Hij meet %1$s V terwijl de auto slaapt. De Ocean wordt misschien niet wakker. Rij binnenkort of laad de 12V-accu op.</string>
+    <string name="alert_watch_stopped_title">12V-bewaking gestopt</string>
+    <string name="alert_watch_stopped_body">Je telefoon heeft Ocean Live gesloten. Open de app om weer te bewaken.</string>
     <string name="alert_stopped_title">Laden gestopt</string>
     <string name="alert_stopped_at">Lading staat op %1$d%%.</string>
     <string name="alert_stopped_added">%1$s kWh toegevoegd.</string>
@@ -235,11 +245,11 @@
     <string name="notif_watching_next">12V in de gaten · volgende controle over %1$d min</string>
     <string name="notif_reconnecting_to">Opnieuw verbinden met %1$s</string>
     <string name="auto_open_phone">Open Ocean Live op je telefoon om met de adapter te verbinden.</string>
-    <string name="auto_charge">Lading %1$s</string>
+    <string name="auto_charge">Lading</string>
     <string name="auto_range">Bereik %1$s</string>
     <string name="auto_kwh_added">%1$s kWh toegevoegd</string>
-    <string name="auto_power">Vermogen %1$s</string>
-    <string name="auto_battery">Accu %1$s</string>
+    <string name="auto_power">Vermogen</string>
+    <string name="auto_battery">Accu</string>
     <string name="auto_cell_spread">Celspreiding %1$d mV</string>
     <string name="auto_live">Live</string>
     <string name="widget_asleep">Auto slaapt</string>
@@ -258,7 +268,7 @@
     <string name="msg_watch_unreachable">Kan de adapter niet bereiken. Opnieuw proberen elke %1$d min.</string>
     <string name="msg_scan_stopped">Scan gestopt.</string>
     <string name="sleep_asleep">De auto slaapt. Ocean Live is gestopt met uitlezen zodat hij kan slapen.</string>
-    <string name="sleep_parked">De auto stond 10 minuten geparkeerd met de app gesloten. Ocean Live is gestopt met uitlezen zodat hij kan slapen.</string>
+    <string name="sleep_parked">De auto staat al een tijdje geparkeerd. Ocean Live is gestopt met uitlezen zodat hij kan slapen.</string>
     <string name="sleep_gave_up">Adapter kwijt. Ocean Live probeert het niet meer zodat de auto kan slapen.</string>
     <string name="elm_no_bluetooth">Bluetooth is niet beschikbaar.</string>
     <string name="elm_could_not_connect">Kon geen verbinding maken met de adapter.</string>
@@ -323,6 +333,10 @@
     <string name="faults_full_restart">volledige herstart</string>
     <string name="faults_share_report">Rapport delen</string>
     <string name="faults_share_title">Storingsrapport delen</string>
+    <string name="share_vin_title">VIN meesturen?</string>
+    <string name="share_vin_body">Iedereen die het rapport krijgt, kan het lezen. Laat het VIN weg als je het rapport openbaar deelt: dan staan alleen de laatste 4 tekens erin.</string>
+    <string name="share_vin_without">Weglaten</string>
+    <string name="share_vin_with">VIN meesturen</string>
     <string name="faults_past_scans">Eerdere scans</string>
     <string name="faults_none_in_scan">Geen storingscodes in deze scan.</string>
     <string name="versions_title">Moduleversies</string>
@@ -458,6 +472,8 @@
     <string name="report_scanned">Gescand</string>
     <string name="report_active_codes">Actieve codes</string>
     <string name="report_stored_codes">Opgeslagen codes</string>
+    <string name="report_modules_answered">%1$d van %2$d gelezen</string>
+    <string name="report_vin_unknown">niet bekend</string>
     <string name="ecu_bms">HV-accu</string>
     <string name="ecu_bcm">Carrosseriebesturing</string>
     <string name="ecu_vcu">Voertuigbesturing</string>
@@ -585,7 +601,7 @@
     <string name="ask_intro">Vraag iets over je Fisker Ocean of Ocean Live. De antwoorden komen van Claude, een AI van Anthropic, met een Ocean-gids, een tabel met foutcodes, zoeken op het web en Ocean Live op GitHub.</string>
     <string name="ask_share_car">Waarden van mijn auto meesturen</string>
     <string name="ask_share_car_on">Je laatste waarden en foutcodes gaan mee met elke vraag, nooit je VIN of locatie. Vragen maakt de auto nooit wakker.</string>
-    <string name="ask_share_car_off">Alleen je vraag wordt verstuurd.</string>
+    <string name="ask_share_car_off">Je vraag en de eerdere berichten in deze chat worden verstuurd. Er gaan geen waarden van je auto mee.</string>
     <string name="ask_show_sent">Laat zien wat er verstuurd wordt</string>
     <string name="ask_hide_sent">Verbergen</string>
     <string name="ask_example_1">Wat betekent mijn 12V-spanning?</string>
@@ -621,6 +637,8 @@
     <string name="account_cancelled">Inloggen geannuleerd.</string>
     <string name="account_error_network">De Ocean Live-server is niet bereikbaar. Voor het inloggen heb je één keer internet nodig.</string>
     <string name="account_error_failed">Inloggen mislukt. Probeer het opnieuw.</string>
+    <string name="account_error_email_code">Google kan niet bevestigen dat dit adres van jou is. Log in met een e-mailcode.</string>
+    <string name="account_error_not_deleted">Je was al uitgelogd, dus er is deze keer niets verwijderd. Log opnieuw in en ga naar Instellingen om je account te verwijderen, of ga naar account.oceanlive.org.</string>
     <string name="account_error_no_google">Geen Google-account op deze telefoon. Voeg er een toe in de Android-instellingen of log in met e-mail.</string>
     <string name="account_error_code">Die code klopt niet.</string>
     <string name="account_error_expired">Die code is verlopen. Vraag een nieuwe aan.</string>
@@ -698,11 +716,12 @@
     <string name="nova_code">Code van het scherm in de auto</string>
     <string name="nova_pair">Deze telefoon koppelen</string>
     <string name="nova_waiting">Wachten op goedkeuring in de auto…</string>
+    <string name="nova_check">Het autoscherm toont een controlecode. Keur daar alleen goed als die gelijk is aan deze:</string>
     <string name="nova_refused">Koppelen is in de auto geweigerd.</string>
     <string name="nova_expired">Die code is verlopen. Begin opnieuw op het autoscherm.</string>
     <string name="nova_controls">Bediening</string>
     <string name="nova_flash_lights">Lichten laten knipperen</string>
-    <string name="nova_acts_note">De auto voert een opdracht uit bij de volgende melding, meestal binnen een minuut. Alleen geparkeerd en met een gezonde 12V-accu.</string>
+    <string name="nova_acts_note">Een opdracht geldt 2 minuten. Met de auto aan meldt je kastje zich ongeveer elke minuut. Geparkeerd en uit maar ongeveer elke 15 minuten, dus dan mist het de opdracht waarschijnlijk. De auto doet het alleen geparkeerd en met een gezonde 12V-accu.</string>
     <string name="nova_section_car">Auto</string>
     <string name="nova_speed">Snelheid</string>
     <string name="nova_phones">Gekoppelde telefoons</string>
@@ -762,10 +781,16 @@
     <string name="nova_demo_leave">Demo verlaten</string>
     <string name="nova_lock">Vergrendelen</string>
     <string name="nova_unlock">Ontgrendelen</string>
+    <string name="nova_unlock_confirm">Je Ocean ontgrendelen?</string>
     <string name="nova_climate_on">Klimaat aan</string>
     <string name="nova_climate_off">Klimaat uit</string>
-    <string name="nova_sent">Verstuurd. De auto voert het uit bij de volgende melding.</string>
+    <string name="nova_sent">Verstuurd. De auto voert het uit als hij zich binnen 2 minuten meldt.</string>
     <string name="nova_forget">Deze auto vergeten</string>
+    <string name="nova_forget_title">Deze auto vergeten?</string>
+    <string name="nova_forget_text">Deze telefoon kan je Ocean dan niet meer zien of bedienen tot je hem opnieuw koppelt.</string>
+    <string name="nova_forget_failed">Server niet bereikbaar, dus deze telefoon houdt een van de 4 plaatsen op je kastje bezet. Probeer het opnieuw als je online bent, of vergeet de auto toch.</string>
+    <string name="nova_forget_yes">Vergeten</string>
+    <string name="nova_forget_anyway">Toch vergeten</string>
     <string name="nova_error">Server niet bereikbaar: %1$s</string>
 
     <!-- start page: OBD or Nova -->
@@ -782,6 +807,7 @@
     <string name="plan_from">Van</string>
     <string name="plan_from_mine">Mijn locatie</string>
     <string name="plan_from_mine_found">Start vanaf waar je telefoon nu is.</string>
+    <string name="plan_locating">Je locatie wordt gezocht…</string>
     <string name="plan_from_other">Ergens anders</string>
     <string name="plan_to">Naar</string>
     <string name="plan_search_hint">Plaats of adres</string>
@@ -828,6 +854,7 @@
     <string name="plan_stop_n">Stop %1$d</string>
     <string name="plan_already_stop">Die laadpaal is al een stop.</string>
     <string name="plan_too_many">Een rit kan tot %1$d laadstops hebben. Verwijder er eerst een.</string>
+    <string name="plan_needs_more">Deze rit heeft %1$d laadstops nodig. De auto kan er maximaal %2$d aan, dus hij kan niet worden verstuurd. Plan hem in delen.</string>
     <string name="plan_gone">Die stop is er niet meer.</string>
     <string name="plan_send_title">Naar de auto sturen</string>
     <string name="plan_send">Naar de auto sturen</string>
@@ -853,6 +880,7 @@
     <string name="plan_open">Openen</string>
     <string name="plan_delete">Verwijderen</string>
     <string name="plan_err_offline">Geen verbinding. Controleer je bereik en probeer het opnieuw.</string>
+    <string name="plan_change_undone">Je laatste wijziging is ongedaan gemaakt.</string>
     <string name="plan_err_signin">Log opnieuw in bij Ocean Live.</string>
     <string name="plan_err_not_enabled">Ritplanning staat nog niet aan voor dit account.</string>
     <string name="plan_err_conflict">Deze rit is ergens anders gewijzigd. De nieuwste versie is geladen.</string>

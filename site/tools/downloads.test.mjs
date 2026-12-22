@@ -2,8 +2,13 @@
 // Usage (from site/): node --test tools/downloads.test.mjs   (Node 20+, no dependencies)
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { DownloadsError, OBJECT_KEY, checkApk, checkR2, cleanupKeys, objectKey, parseLatest, previousOf, publish, seed } from "./downloads-lib.mjs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { DownloadsError, OBJECT_KEY, RELEASE_CERT, apkCerts, checkApk, checkR2, checkSigner, cleanupKeys, isOlder, objectKey, parseLatest, previousOf, publish, seed } from "./downloads-lib.mjs";
 
 const hex = (data) => createHash("sha256").update(data).digest("hex");
 const apk = (text) => Buffer.concat([Buffer.from("PK\x03\x04"), Buffer.from(text)]);
@@ -132,6 +137,35 @@ test("publishing the same build again never overwrites the served file", async (
   await assert.rejects(publish({ ...build(2, "preview", "rebuilt"), r2 }), /Not overwriting a served file/);
   assert.deepEqual(r2.calls.filter((c) => c[0] !== "get"), []);
   assert.deepEqual(r2.objects.get("preview/latest.json"), before);
+});
+
+test("a build older than the one offered is refused before anything is written, unless asked for", async () => {
+  const r2 = memoryR2();
+  await publish({ ...build(3510, "stable"), r2 });
+  await publish({ ...build(3511, "stable"), r2 });
+  r2.calls.length = 0;
+  const before = Buffer.from(r2.objects.get("stable/latest.json"));
+  // An old workflow run started again, whatever its version says.
+  await assert.rejects(publish({ ...build(3510, "stable"), r2 }), /1\.5\.0 build 3510 is older than 1\.5\.0 build 3511.*Nothing published/s);
+  await assert.rejects(publish({ ...build(46, "stable"), version: "1.6.0", r2 }), /build 46 is older than/);
+  assert.deepEqual(r2.calls.filter((c) => c[0] !== "get"), []);
+  assert.deepEqual(r2.objects.get("stable/latest.json"), before);
+  // Each channel has its own newest build.
+  await publish({ ...build(3510, "preview"), r2 });
+  // Going back on purpose: the newer build becomes the previous one.
+  await publish({ ...build(3510, "stable"), r2, allowOlder: true });
+  assert.equal(latestOf(r2, "stable").build, 3510);
+  assert.equal(latestOf(r2, "stable").previous.android, "stable/b3511-abcdef01/OceanLive-Android.apk");
+});
+
+test("older: the launcher counts builds per version, the phone app across versions", () => {
+  const old = { version: "0.1.10", build: 510 };
+  assert.equal(isOlder("nova", { version: "0.2.0", build: "1" }, old), false);
+  assert.equal(isOlder("nova", { version: "0.1.9", build: "900" }, old), true);
+  assert.equal(isOlder("nova", { version: "0.1.10", build: "509" }, old), true);
+  assert.equal(isOlder("nova", { version: "0.1.10", build: "510" }, old), false);
+  assert.equal(isOlder("stable", { version: "0.2.0", build: "1" }, old), true);
+  assert.equal(isOlder("stable", { version: "0.1.0", build: "511" }, old), false);
 });
 
 test("an upload that doesn't read back the same leaves latest.json unchanged", async () => {
@@ -394,4 +428,121 @@ test("the nova channel: one launcher file, its own folder, ignored by seed and c
   r2.calls.length = 0;
   await assert.rejects(checkR2({ r2, log: quiet, warn: quiet }), DownloadsError);
   assert.ok(!r2.calls.some((c) => c[1].startsWith("nova/")));
+});
+
+test("an older build never replaces a newer one, unless it's meant", async () => {
+  const r2 = memoryR2();
+  await publish({ ...build(3510), r2 });
+  const before = new Map(r2.objects);
+  await assert.rejects(publish({ ...build(24), r2 }), /build 24 is older than 1\.5\.0 build 3510.*--allow-older/);
+  // Not by a higher version either: the phone app's versionCode is the build number alone.
+  await assert.rejects(publish({ ...build(24), r2, version: "9.0.0" }), DownloadsError);
+  assert.deepEqual(new Map(r2.objects), before, "nothing uploaded");
+  await publish({ ...build(3510), r2 }); // the same build again is fine
+  await publish({ ...build(24), r2, allowOlder: true });
+  assert.equal(latestOf(r2).build, 24);
+  // The launcher counts its builds again for each version.
+  assert.equal(isOlder("nova", { version: "2.1.0", build: 1 }, { version: "2.0.0", build: 72 }), false);
+  assert.equal(isOlder("nova", { version: "2.0.0", build: 71 }, { version: "2.0.0", build: 72 }), true);
+  assert.equal(isOlder("nova", { version: "1.10.0", build: 99 }, { version: "2.0.0", build: 1 }), true);
+  assert.equal(isOlder("nova", { version: "2.0", build: 72 }, { version: "2.0.0", build: 72 }), false);
+});
+
+test("a publish that stops half-way takes back what it uploaded, and nothing that is served", async () => {
+  const keysOf = (r2) => [...r2.objects.keys()].sort();
+  for (const failing of ["wear", "latest"]) {
+    const r2 = memoryR2();
+    await publish({ ...build(1), r2 });
+    const before = keysOf(r2);
+    const put = r2.put;
+    r2.put = async (key, data, type) => {
+      if (failing === "wear" ? key.endsWith("Wear.apk") : key.endsWith("latest.json")) throw new Error("connection lost");
+      return put(key, data, type);
+    };
+    await assert.rejects(publish({ ...build(2), r2 }), /connection lost/);
+    assert.deepEqual(keysOf(r2), before, failing);
+  }
+  // latest.json was written after all and only the answer got lost: its files stay.
+  const r2 = memoryR2();
+  const put = r2.put;
+  r2.put = async (key, data, type) => {
+    await put(key, data, type);
+    if (key.endsWith("latest.json")) throw new Error("connection lost");
+  };
+  await assert.rejects(publish({ ...build(3), r2 }), /connection lost/);
+  assert.equal(keysOf(r2).length, 3);
+  // R2 can't be read any more either: nothing is deleted, and the uploads are named.
+  const warnings = [];
+  const r3 = memoryR2();
+  const put3 = r3.put, get3 = r3.get;
+  r3.put = async (key, data, type) => {
+    if (key.endsWith("Wear.apk")) { r3.get = async () => { throw new Error("down"); }; throw new Error("down"); }
+    return put3(key, data, type);
+  };
+  await assert.rejects(publish({ ...build(4), r2: r3, warn: (m) => warnings.push(m) }), /down/);
+  r3.get = get3;
+  assert.deepEqual(keysOf(r3), ["preview/b4-abcdef01/OceanLive-Android.apk"]);
+  assert.match(warnings.join("\n"), /stay in R2: preview\/b4-abcdef01\/OceanLive-Android\.apk/);
+});
+
+test("seed: a site that can't be reached doesn't stop a channel R2 already has", async () => {
+  const r2 = memoryR2();
+  await publish({ ...build(5, "stable"), r2 });
+  const warnings = [];
+  const done = await seed({ r2, skip: ["preview"], fetchLive: async () => { throw new DownloadsError("could not fetch"); }, log: quiet, warn: (m) => warnings.push(m) });
+  assert.deepEqual(done, { stable: "already in R2", preview: "skipped" });
+  assert.match(warnings.join(), /not compared with the site/);
+  // A channel R2 doesn't have still needs the site.
+  await assert.rejects(seed({ r2: memoryR2(), fetchLive: async () => { throw new DownloadsError("could not fetch"); }, log: quiet, warn: quiet }), /could not fetch/);
+});
+
+// A zip with an APK Signing Block that holds these certificates (no real signature).
+const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
+const u64 = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; };
+const sized = (...parts) => { const b = Buffer.concat(parts); return Buffer.concat([u32(b.length), b]); };
+function signedApk(blocks, comment = "") {
+  const pairs = Buffer.concat(blocks.map(([id, certs]) => {
+    const signers = sized(...certs.map((c) => sized(sized(sized(sized(Buffer.from("digest"))), sized(sized(Buffer.from(c))), sized()), sized(), sized())));
+    return Buffer.concat([u64(4 + signers.length), u32(id), signers]);
+  }));
+  const size = pairs.length + 24;
+  const head = Buffer.from("PK\x03\x04 a file");
+  const block = blocks.length ? Buffer.concat([u64(size), pairs, u64(size), Buffer.from("APK Sig Block 42")]) : Buffer.alloc(0);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt32LE(head.length + block.length, 16);
+  end.writeUInt16LE(comment.length, 20);
+  return Buffer.concat([head, block, end, Buffer.from(comment)]);
+}
+const V2 = 0x7109871a, V3 = 0xf05368c0, PADDING = 0x42726577;
+
+test("only an APK signed with the release key is published", () => {
+  assert.match(RELEASE_CERT, /^[0-9a-f]{64}$/);
+  const ours = hex("our certificate");
+  const good = signedApk([[PADDING, []], [V2, ["our certificate"]], [V3, ["our certificate"]]], "a comment");
+  assert.deepEqual(apkCerts(good), [ours]);
+  checkSigner(good, "x", ours);
+  assert.throws(() => checkSigner(good, "phone.apk"), new RegExp(`phone.apk is signed with another key.*${ours}`));
+  assert.throws(() => checkSigner(signedApk([[V2, ["our certificate"]], [V3, ["another"]]]), "x", ours), /another key/);
+  assert.throws(() => checkSigner(signedApk([[V2, ["our certificate", "another"]]]), "x", ours), /another key/);
+  assert.throws(() => checkSigner(signedApk([]), "x", ours), /not signed/);
+  assert.throws(() => checkSigner(apk("no zip end"), "x", ours), /can't be read/);
+  // Damaged in any one place of the block: an error of ours, or still the same certificate, never a crash.
+  for (let i = 12; i < good.length - 31; i++) {
+    const b = Buffer.from(good);
+    b[i] ^= 0xff;
+    try { apkCerts(b); } catch (e) { assert.ok(e instanceof DownloadsError, `byte ${i}: ${e}`); }
+  }
+});
+
+test("downloads.mjs publish refuses an APK that isn't signed with the release key", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ol-test-"));
+  try {
+    writeFileSync(join(dir, "a.apk"), signedApk([[V2, ["another"]]]));
+    const r = spawnSync(process.execPath, [fileURLToPath(new URL("downloads.mjs", import.meta.url)), "publish", "--channel", "nova", "--nova", join(dir, "a.apk"), "--version", "2.0.0", "--build", "1", "--commit", SHA, "--dry-run"], { encoding: "utf8" });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /signed with another key/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

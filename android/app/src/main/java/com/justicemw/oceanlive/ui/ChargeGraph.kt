@@ -115,7 +115,7 @@ fun ChargeCurveGraph(samples: List<ChargeSample>) {
                     drawCircle(Aqua.copy(alpha = 0.3f * reach), 9.dp.toPx(), p)
                     drawCircle(Ink.copy(alpha = reach), 3.5.dp.toPx(), p)
                     val text = measurer.measure(peakLabel, labelStyle)
-                    val tx = (p.x - text.size.width / 2f).coerceIn(0f, w - text.size.width)
+                    val tx = (p.x - text.size.width / 2f).coerceIn(0f, (w - text.size.width).coerceAtLeast(0f)) // a large font can make it wider than the graph
                     val above = p.y - text.size.height - 8.dp.toPx()
                     val ty = if (above >= 0f) above else p.y + 10.dp.toPx()
                     drawText(text, topLeft = Offset(tx, ty), alpha = reach)

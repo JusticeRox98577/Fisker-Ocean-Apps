@@ -108,6 +108,8 @@ enum V12Log {
     static let joinMs: Int64 = 5 * 60_000
     /// Shortest sleep that counts as a night.
     static let nightMs: Int64 = 4 * 3_600_000
+    /// A saved reading further ahead of now than this came from a wrong clock.
+    static let clockSlackMs: Int64 = 5 * 60_000
 
     static func status(_ volts: Double) -> String {
         volts >= low ? String(localized: "Good") : volts >= veryLow ? String(localized: "Low") : String(localized: "Very low")
@@ -117,7 +119,8 @@ enum V12Log {
     /// 0.05 V or more, when the car's mode changes, and always for a resting reading.
     static func shouldKeep(_ s: V12Sample, after last: V12Sample?) -> Bool {
         guard let last else { return true }
-        if s.time <= last.time { return false }
+        // A last reading well ahead of now was saved with a wrong clock and must not block every later one.
+        if s.time <= last.time { return last.time - s.time > clockSlackMs }
         if s.resting || s.mode != last.mode { return true }
         return s.time - last.time >= everyMs || abs(s.volts - last.volts) >= minChange - 0.0001
     }
@@ -129,10 +132,16 @@ enum V12Log {
         return out
     }
 
-    /// The last 90 days.
+    /// Readings from after now: their clock was ahead, or today's is behind. Which one can't be told, so they are left
+    /// out but never deleted.
+    static func ahead(_ samples: [V12Sample], now: Int64) -> [V12Sample] {
+        samples.filter { $0.time > now + clockSlackMs }
+    }
+
+    /// The last 90 days, without the readings from after now.
     static func capped(_ samples: [V12Sample], now: Int64) -> [V12Sample] {
-        let from = now - keepMs
-        return samples.filter { $0.time >= from }
+        let from = now - keepMs, to = now + clockSlackMs
+        return samples.filter { $0.time >= from && $0.time <= to }
     }
 
     /// Whether a new reading counts as resting, given the saved ones before it.

@@ -39,6 +39,33 @@ class WatchReadingTest {
         assertNull(WatchFormat.toTarget(EnStrings, charging, t0 + 10 * min))
     }
 
+    @Test fun aReadingFromTheFutureIsNotLive() {
+        // The phone's clock was a day ahead when it sent this, then put right.
+        val wrong = charging.copy(updatedAt = t0 + 24 * 60 * min)
+        assertFalse(wrong.liveAt(t0))
+        assertEquals("Not connected", WatchFormat.status(wrong, t0))
+        // Clocks a little apart are fine.
+        assertTrue(charging.copy(updatedAt = t0 + min).liveAt(t0))
+    }
+
+    @Test fun newerReadingsReplaceOlderOnes() {
+        val next = charging.copy(soc = 65.0, updatedAt = t0 + min)
+        assertTrue(charging.replacedBy(next, t0 + min))
+        assertFalse(next.replacedBy(charging, t0 + min))
+        // The last update of a session has the time of its last reading: it still counts.
+        assertTrue(charging.replacedBy(charging.copy(live = false), t0 + min))
+        // One from the future doesn't block the right ones.
+        assertTrue(charging.copy(updatedAt = t0 + 24 * 60 * min).replacedBy(next, t0 + min))
+    }
+
+    @Test fun chargingIsOnlyShownWhileTheReadingIsLive() {
+        assertEquals(t0 + 3 * min, charging.chargingUntil(t0 + min))
+        assertNull(charging.chargingUntil(t0 + 3 * min))
+        assertNull(charging.chargingUntil(t0 + 5 * 60 * min))
+        assertNull(charging.copy(charging = false).chargingUntil(t0))
+        assertNull(charging.copy(live = false).chargingUntil(t0))
+    }
+
     @Test fun formatsValues() {
         assertEquals("64%", WatchFormat.soc(charging))
         assertEquals("—", WatchFormat.soc(null))

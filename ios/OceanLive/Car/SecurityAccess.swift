@@ -44,6 +44,14 @@ enum SeedKeySigner {
         case network
     }
 
+    /// The key in capitals when it is exactly 64 bytes of hex, or nil. It goes into a command for the adapter, so
+    /// nothing else from the service may get there.
+    static func validKey(_ key: String) -> String? {
+        let upper = key.uppercased()
+        guard upper.utf8.count == 128, upper.utf8.allSatisfy({ (0x30...0x39).contains($0) || (0x41...0x46).contains($0) }) else { return nil }
+        return upper
+    }
+
     static func sign(ecu: String, level: Int, seedHex: String, vin: String, token: String) async -> Result {
         guard let url = URL(string: base + "/sign") else { return .network }
         var req = URLRequest(url: url, timeoutInterval: 20)
@@ -57,7 +65,10 @@ enum SeedKeySigner {
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
             if (200...299).contains(code), let key = json?["key"] as? String {
-                return .ok(keyHex: key)
+                guard let valid = validKey(key) else {
+                    return .error(code: code, message: String(localized: "The service sent a key that isn't valid. Nothing was sent to the car."))
+                }
+                return .ok(keyHex: valid)
             }
             let message = (json?["error"] as? String) ?? "HTTP \(code)"
             return .error(code: code, message: message)

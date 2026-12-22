@@ -101,8 +101,12 @@ struct ChangeGuard: Equatable {
 }
 
 extension Ecus {
-    /// Modules Ocean Live never offers to restart, whatever they support: brakes and stability, steering,
-    /// airbags, drive (vehicle control and the motors), the gateway and the HV battery. Clearing their codes
-    /// stays allowed, behind the same parked and not-charging check.
-    static let safetyCritical: Set<String> = ["ESP", "IBOOSTER", "EPS", "EPS2", "ACU", "VCU", "MCU_F", "MCU_R", "GW", "BMS"]
+    /// Modules Ocean Live never offers to restart or to unlock with Security Access, whatever they support:
+    /// brakes and stability, steering, airbags, drive (vehicle control and the motors), the gateway, the HV
+    /// battery, driver assistance (its computer, camera and radars) and the keys. Clearing their codes stays
+    /// allowed, behind the same parked and not-charging check.
+    static let safetyCritical: Set<String> = [
+        "ESP", "IBOOSTER", "EPS", "EPS2", "CIM", "ACU", "VCU", "MCU_F", "MCU_R", "GW", "BMS",
+        "HYDRA", "FCM", "MRR", "CMRR_FL", "CMRR_FR", "CMRR_RL", "CMRR_RR", "PKC",
+    ]
 }

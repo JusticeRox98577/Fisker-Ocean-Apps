@@ -39,10 +39,12 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.justicemw.oceanlive.Format
 import com.justicemw.oceanlive.R
 import com.justicemw.oceanlive.Strings
@@ -83,7 +86,11 @@ import com.justicemw.oceanlive.car.TripPlan
 import com.justicemw.oceanlive.car.TripStatus
 import com.justicemw.oceanlive.car.TripStop
 import com.justicemw.oceanlive.rememberStrings
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -94,7 +101,10 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /** What the planner holds. Kept while the app runs, so closing and opening the page keeps the plan. */
-private class PlanState {
+internal class PlanState(
+    /** Runs the planning and sending. Not the page's scope: closing the page must not lose the answer. */
+    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+) {
     var owner: String? = null
     var fromMine by mutableStateOf(true)
     var origin by mutableStateOf<Place?>(null)
@@ -117,19 +127,75 @@ private class PlanState {
     var sentAt by mutableStateOf(0L)
     var recent by mutableStateOf(listOf<SavedTrip>())
     var mapFailed by mutableStateOf(false)
-    var seq = 0
+    /** The server's copy after a "changed somewhere else" answer; the page opens it. */
+    var conflict by mutableStateOf<SavedTrip?>(null)
+
+    private var planJob: Job? = null
+    private var planStop: TripApi.Stop? = null
+    /** Whether the plan being worked out goes through the owner's stops. */
+    var planningStops = false
+        private set
+    /** What [result] was planned with. */
+    private var planned: Planned? = null
+
+    private class Planned(val stops: List<TripStop>, val custom: Boolean, val startSoc: Int, val reserve: Int)
+
+    /** Runs one plan, after a short [wait] so a few quick changes ask the server once. It replaces a plan still on its way. */
+    fun startPlan(withStops: Boolean, wait: Long, stop: TripApi.Stop, run: suspend () -> Unit) {
+        stopPlan()
+        planStop = stop
+        planningStops = withStops
+        planning = true
+        planJob = scope.launch {
+            delay(wait)
+            run()
+        }
+    }
+
+    /** Drops a plan still on its way. */
+    fun stopPlan() {
+        planJob?.cancel()
+        planJob = null
+        // Closing a connection can touch the network, so not on the main thread.
+        planStop?.let { s -> scope.launch(Dispatchers.IO) { s.stop() } }
+        planStop = null
+        planning = false
+    }
+
+    /** A plan came back (or failed): [ok] with the battery settings it was made for. */
+    fun planDone(ok: Boolean, startSoc: Int, reserve: Int) {
+        planStop = null
+        planning = false
+        if (ok) planned = Planned(stops, custom, startSoc, reserve)
+    }
+
+    /**
+     * A change couldn't be planned: back to what [result] was planned with, so the page (and the trip sent) never mixes
+     * new stops or battery settings with an old route. False when there was nothing to undo.
+     */
+    fun undoChange(): Boolean {
+        val g = planned ?: return false
+        if (stops == g.stops && custom == g.custom && startSoc == g.startSoc && reserve == g.reserve) return false
+        stops = g.stops; custom = g.custom; startSoc = g.startSoc; reserve = g.reserve; swapIndex = -1
+        return true
+    }
 
     fun reset() {
+        scope.coroutineContext.cancelChildren(); sending = false; conflict = null
         fromMine = true; origin = null; destination = null; profile = RouteProfile.Fastest
         startSoc = TripPlan.DEFAULT_START_SOC; reserve = TripPlan.DEFAULT_RESERVE
         clearResult(); sent = null; recent = emptyList(); message = null
     }
 
     fun clearResult() {
-        stops = emptyList(); chargers = emptyList(); result = null; custom = false; swapIndex = -1; seq++
-        planning = false
+        stopPlan()
+        stops = emptyList(); chargers = emptyList(); result = null; custom = false; swapIndex = -1; planned = null
+        mapFailed = false
     }
 }
+
+/** How long to wait for more changes (stops, battery) before asking the server again. */
+private const val SETTLE_MS = 700L
 
 private val kept = PlanState()
 
@@ -226,25 +292,38 @@ fun TripPlanScreen(onBack: () -> Unit) {
 
     suspend fun loadRecent() {
         when (val r = withContext(Dispatchers.IO) { api.recent() }) {
-            is TripApi.Result.Ok -> p.recent = r.value
+            is TripApi.Result.Ok -> {
+                p.recent = r.value
+                p.sent = TripPlan.newest(p.sent, r.value)
+            }
             is TripApi.Result.Failed -> if (p.recent.isEmpty() && r.error.kind != TripError.Kind.Offline) failed(r.error)
             TripApi.Result.NotModified -> {}
         }
     }
 
+    /** The planner can suggest more stops than the car takes. None is left out: the page says so and doesn't send. */
+    fun tooManyStops(): Boolean {
+        if (p.stops.size <= TripPlan.MAX_STOPS) return false
+        p.message = strings.get(R.string.plan_needs_more, p.stops.size, TripPlan.MAX_STOPS)
+        return true
+    }
+
     /** Asks the server's planner. withStops: route through the owner's stops instead of suggesting. */
-    fun plan(withStops: Boolean, includeChargers: Boolean = !withStops) {
+    fun plan(withStops: Boolean, wait: Long = 0) {
         val from = p.origin ?: return
         val to = p.destination ?: return
-        val my = ++p.seq
-        p.planning = true
+        if (withStops && tooManyStops()) {
+            p.stopPlan() // it was for the stops before this change
+            return
+        }
         p.message = null
-        val body = TripPlan.suggestBody(from, to, p.profile, p.startSoc, p.reserve, if (withStops) p.stops else null, includeChargers)
-        scope.launch {
-            val r = withContext(Dispatchers.IO) { api.suggest(body) }
-            if (my != p.seq) return@launch
-            p.planning = false
-            when (r) {
+        val soc = p.startSoc
+        val reserve = p.reserve
+        val includeChargers = !withStops || p.chargers.isEmpty()
+        val body = TripPlan.suggestBody(from, to, p.profile, soc, reserve, if (withStops) p.stops else null, includeChargers)
+        val stop = TripApi.Stop()
+        p.startPlan(withStops, wait, stop) {
+            when (val r = withContext(Dispatchers.IO) { api.suggest(body, stop) }) {
                 is TripApi.Result.Ok -> {
                     val s = r.value
                     p.result = s
@@ -252,11 +331,23 @@ fun TripPlanScreen(onBack: () -> Unit) {
                     p.stops = s.stops
                     if (s.chargers.isNotEmpty() || !withStops) p.chargers = s.chargers
                     p.swapIndex = -1
+                    p.planDone(ok = true, soc, reserve)
+                    tooManyStops()
                 }
-                is TripApi.Result.Failed -> failed(r.error)
-                TripApi.Result.NotModified -> {}
+                is TripApi.Result.Failed -> {
+                    p.planDone(ok = false, soc, reserve)
+                    val undone = p.undoChange()
+                    failed(r.error)
+                    if (undone) p.message = p.message + " " + strings.get(R.string.plan_change_undone)
+                }
+                TripApi.Result.NotModified -> p.planDone(ok = false, soc, reserve)
             }
         }
+    }
+
+    /** Battery at the start or the reserve changed. A plan still on its way was for the old value, so that one starts again too. */
+    fun batteryChanged() {
+        if (p.result != null || p.planning) plan(withStops = if (p.planning) p.planningStops else p.custom, wait = SETTLE_MS)
     }
 
     fun stopsChanged(c: TripPlan.Change) {
@@ -267,7 +358,7 @@ fun TripPlanScreen(onBack: () -> Unit) {
                 p.stops = c.stops
                 p.custom = true
                 p.swapIndex = -1
-                plan(withStops = true)
+                plan(withStops = true, wait = SETTLE_MS)
             }
         }
     }
@@ -278,10 +369,19 @@ fun TripPlanScreen(onBack: () -> Unit) {
         if (p.origin != null && p.destination != null) plan(withStops = false)
     }
 
+    // The phone's position is being looked up. Only the page's: it stops when the page is closed or another start is chosen.
+    var locating by remember { mutableStateOf<Job?>(null) }
+    fun stopLocating() {
+        locating?.cancel()
+        locating = null
+    }
+
     fun useMyLocation(then: () -> Unit = ::routeChanged) {
+        stopLocating()
         p.fromMine = true
-        scope.launch {
+        locating = scope.launch {
             val loc = currentLocation(context)
+            locating = null
             if (loc == null) {
                 p.fromMine = false
                 p.message = strings.get(R.string.plan_location_failed)
@@ -309,7 +409,16 @@ fun TripPlanScreen(onBack: () -> Unit) {
         }
     }
 
+    /** "My location" is chosen, but the phone's position isn't known yet. */
+    fun needsLocation() = p.fromMine && p.origin?.mine != true
+
+    /** A new destination or route type: plan it, first finding the phone when the trip starts there. */
+    fun newRoute() {
+        if (p.destination != null && needsLocation()) { p.clearResult(); chooseMine() } else routeChanged()
+    }
+
     fun openSaved(t: SavedTrip) {
+        stopLocating()
         p.clearResult()
         p.sent = t
         p.sentAt = System.currentTimeMillis()
@@ -321,27 +430,26 @@ fun TripPlanScreen(onBack: () -> Unit) {
         p.reserve = t.reservePct ?: TripPlan.DEFAULT_RESERVE
         p.stops = t.stops
         p.custom = true
-        val replan = { plan(withStops = true, includeChargers = true) }
+        val replan = { plan(withStops = true) }
         if (t.origin == null) chooseMine(replan) else replan()
     }
 
     fun send() {
         val to = p.destination ?: return
         val r = p.result ?: return
+        if (tooManyStops()) return
         val trip = TripPlan.buildTrip(p.origin, to, r.profileUsed, p.stops, p.startSoc, p.reserve, r.routeKm, r.routeMin)
         val editing = p.sent
         p.sending = true
         p.message = null
-        scope.launch {
-            val res = withContext(Dispatchers.IO) {
-                if (editing != null) api.update(editing.id, editing.etag, trip) else api.send(trip)
-            }
+        p.scope.launch {
+            val res = withContext(Dispatchers.IO) { api.sendOrUpdate(editing, trip) }
             p.sending = false
             when (res) {
                 is TripApi.Result.Ok -> { p.sent = res.value; p.sentAt = System.currentTimeMillis(); loadRecent() }
                 is TripApi.Result.Failed -> {
                     failed(res.error)
-                    TripApi.conflictCopy(res.body)?.let { copy -> openSaved(copy); p.message = errorText(strings, res.error) }
+                    p.conflict = TripApi.conflictCopy(res.body)
                 }
                 TripApi.Result.NotModified -> {}
             }
@@ -350,11 +458,12 @@ fun TripPlanScreen(onBack: () -> Unit) {
 
     fun dismiss() {
         val t = p.sent ?: return
-        scope.launch {
+        p.scope.launch {
             when (val r = withContext(Dispatchers.IO) { api.dismiss(t.id, t.etag) }) {
                 is TripApi.Result.Ok -> { p.sent = r.value; loadRecent() }
                 is TripApi.Result.Failed -> {
                     failed(r.error)
+                    if (r.error.kind == TripError.Kind.Gone) { p.sent = null; loadRecent() }
                     TripApi.conflictCopy(r.body)?.let { p.sent = it }
                 }
                 TripApi.Result.NotModified -> {}
@@ -363,7 +472,7 @@ fun TripPlanScreen(onBack: () -> Unit) {
     }
 
     fun delete(t: SavedTrip) {
-        scope.launch {
+        p.scope.launch {
             when (val r = withContext(Dispatchers.IO) { api.delete(t.id, t.etag) }) {
                 is TripApi.Result.Ok -> {
                     if (p.sent?.id == t.id) p.sent = null
@@ -375,7 +484,18 @@ fun TripPlanScreen(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(owner) { if (owner != null) loadRecent() }
+    // Each time the page opens or comes back on screen: the car may have taken the trip since.
+    LaunchedEffect(owner) { if (owner != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { loadRecent() } }
+    // A map that couldn't load (a short drop in signal) gets another try.
+    LaunchedEffect(Unit) { p.mapFailed = false }
+
+    // Changed somewhere else meanwhile: open the server's copy.
+    LaunchedEffect(p.conflict) {
+        val copy = p.conflict ?: return@LaunchedEffect
+        p.conflict = null
+        openSaved(copy)
+        p.message = strings.get(R.string.plan_err_conflict)
+    }
 
     // Live status of the sent trip: every 5 s while the page is open, until it settles (or 20 minutes).
     val watching = p.sent?.takeIf { !it.status.settled }?.id
@@ -421,12 +541,14 @@ fun TripPlanScreen(onBack: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(stringResource(R.string.plan_from_mine), p.fromMine) { p.sent = null; chooseMine() }
                     FilterChip(stringResource(R.string.plan_from_other), !p.fromMine) {
+                        stopLocating()
                         p.fromMine = false
                         if (p.origin?.mine == true) { p.origin = null; p.clearResult() }
                     }
                 }
                 if (p.fromMine) {
-                    p.origin?.takeIf { it.mine }?.let { Text(stringResource(R.string.plan_from_mine_found), color = Dim, fontSize = 13.sp) }
+                    if (locating != null) Text(stringResource(R.string.plan_locating), color = Dim, fontSize = 13.sp)
+                    else p.origin?.takeIf { it.mine }?.let { Text(stringResource(R.string.plan_from_mine_found), color = Dim, fontSize = 13.sp) }
                 } else {
                     PlaceSearch(api, strings, near = p.destination, picked = p.origin?.takeIf { !it.mine }, onError = ::failed) {
                         p.origin = it; p.sent = null; focus.clearFocus(); routeChanged()
@@ -435,26 +557,23 @@ fun TripPlanScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 Text(stringResource(R.string.plan_to), color = Dim, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 PlaceSearch(api, strings, near = p.origin, picked = p.destination, onError = ::failed) {
-                    p.destination = it; p.sent = null; focus.clearFocus(); routeChanged()
+                    p.destination = it; p.sent = null; focus.clearFocus(); newRoute()
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(stringResource(R.string.plan_fastest), p.profile == RouteProfile.Fastest) {
-                        if (p.profile != RouteProfile.Fastest) { p.profile = RouteProfile.Fastest; routeChanged() }
+                        if (p.profile != RouteProfile.Fastest) { p.profile = RouteProfile.Fastest; newRoute() }
                     }
                     FilterChip(stringResource(R.string.plan_eco), p.profile == RouteProfile.Eco) {
-                        if (p.profile != RouteProfile.Eco) { p.profile = RouteProfile.Eco; routeChanged() }
+                        if (p.profile != RouteProfile.Eco) { p.profile = RouteProfile.Eco; newRoute() }
                     }
                 }
-                PercentSlider(stringResource(R.string.plan_start_soc, p.startSoc), p.startSoc, 5..100, { p.startSoc = it }) {
-                    if (p.result != null) plan(withStops = p.custom, includeChargers = false)
-                }
-                PercentSlider(stringResource(R.string.plan_reserve, p.reserve), p.reserve, 5..40, { p.reserve = it }) {
-                    if (p.result != null) plan(withStops = p.custom, includeChargers = false)
-                }
+                PercentSlider(stringResource(R.string.plan_start_soc, p.startSoc), p.startSoc, 5..100, { p.startSoc = it }, ::batteryChanged)
+                PercentSlider(stringResource(R.string.plan_reserve, p.reserve), p.reserve, 5..40, { p.reserve = it }, ::batteryChanged)
                 GradientButton(
-                    stringResource(R.string.plan_go), enabled = p.origin != null && p.destination != null && !p.planning,
-                    onClick = { plan(withStops = false) }, modifier = Modifier.padding(top = 8.dp),
+                    stringResource(R.string.plan_go),
+                    enabled = (p.origin != null || p.fromMine) && p.destination != null && !p.planning && locating == null,
+                    onClick = { if (needsLocation()) chooseMine() else plan(withStops = false) }, modifier = Modifier.padding(top = 8.dp),
                 )
             }
 
@@ -506,11 +625,13 @@ private fun PlaceSearch(api: TripApi, strings: Strings, near: Place?, picked: Pl
     var results by remember { mutableStateOf<List<Pair<Place, String?>>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
+    var job by remember { mutableStateOf<Job?>(null) }
     fun search() {
         // Only when asked, never while typing (the geocoder's fair-use rule).
         if (text.trim().length < 2) { note = strings.get(R.string.plan_type_more); return }
+        job?.cancel() // only the latest search counts
         busy = true; note = null
-        scope.launch {
+        job = scope.launch {
             val r = withContext(Dispatchers.IO) { api.search(text, near) }
             busy = false
             when (r) {
@@ -542,7 +663,7 @@ private fun PlaceSearch(api: TripApi, strings: Strings, near: Place?, picked: Pl
     results?.forEach { (place, detail) ->
         Column(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
-                .clickable(role = Role.Button) { results = null; text = place.name; onPick(place) }
+                .clickable(role = Role.Button) { job?.cancel(); busy = false; results = null; text = place.name; onPick(place) }
                 .padding(vertical = 8.dp, horizontal = 4.dp),
         ) {
             Text(place.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -645,37 +766,48 @@ private fun ChargersList(p: PlanState, settings: com.justicemw.oceanlive.car.Set
                 colors = SwitchDefaults.colors(checkedTrackColor = Aqua, checkedThumbColor = OnPrimary, uncheckedTrackColor = Bg, uncheckedBorderColor = CardEdge),
             )
         }
-        val rows = TripPlan.chargerRows(p.chargers, p.stops, p.fastOnly)
+        val rows = remember(p.chargers, p.stops, p.fastOnly) { TripPlan.chargerRows(p.chargers, p.stops, p.fastOnly) }
+        // A long route has hundreds, and they aren't lazy (the whole page scrolls), so it starts with the first ones.
+        var showAll by remember(p.chargers) { mutableStateOf(false) }
         if (rows.isEmpty()) {
             Text(stringResource(if (p.chargers.isEmpty()) R.string.plan_no_chargers else R.string.plan_no_fast), color = Dim, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         }
-        rows.forEach { (c, stop) ->
-            HorizontalDivider(Modifier.padding(vertical = 8.dp), color = CardEdge)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(c.name, color = if (c.usable) Ink else Dim, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    c.operator?.takeIf { it != c.name }?.let { Text(it, color = Dim, fontSize = 13.sp) }
-                    val detail = listOfNotNull(
-                        c.kmFromStart?.let { stringResource(R.string.plan_from_start, Format.distance(it, settings) ?: "") },
-                        c.offRouteKm?.takeIf { it >= 0.1 }?.let { stringResource(R.string.plan_off_route, Format.distance(it, settings, 1) ?: "") },
-                        c.kw?.let { "${it.roundToInt()} kW" },
-                    ).joinToString(" · ")
-                    if (detail.isNotEmpty()) Text(detail, color = Dim, fontSize = 13.sp)
-                    if (!c.usable) Text(stringResource(R.string.plan_slow), color = Dim, fontSize = 13.sp)
-                }
-                Spacer(Modifier.width(8.dp))
-                when {
-                    stop > 0 -> Column(horizontalAlignment = Alignment.End) {
-                        Text(stringResource(R.string.plan_stop_n, stop), color = Driftwood.Coral, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        SmallAction(stringResource(R.string.plan_remove), Dim) { change(TripPlan.removeStop(p.stops, stop - 1)) }
+        (if (showAll) rows else rows.take(CHARGERS_SHOWN)).forEach { (c, stop) ->
+            key(TripPlan.keyOf(c)) {
+                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = CardEdge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(c.name, color = if (c.usable) Ink else Dim, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        c.operator?.takeIf { it != c.name }?.let { Text(it, color = Dim, fontSize = 13.sp) }
+                        val detail = listOfNotNull(
+                            c.kmFromStart?.let { stringResource(R.string.plan_from_start, Format.distance(it, settings) ?: "") },
+                            c.offRouteKm?.takeIf { it >= 0.1 }?.let { stringResource(R.string.plan_off_route, Format.distance(it, settings, 1) ?: "") },
+                            c.kw?.let { "${it.roundToInt()} kW" },
+                        ).joinToString(" · ")
+                        if (detail.isNotEmpty()) Text(detail, color = Dim, fontSize = 13.sp)
+                        if (!c.usable) Text(stringResource(R.string.plan_slow), color = Dim, fontSize = 13.sp)
                     }
-                    p.swapIndex >= 0 -> SmallAction(stringResource(R.string.plan_use_instead), Aqua) { change(TripPlan.swapStop(p.stops, p.swapIndex, c)) }
-                    else -> SmallAction(stringResource(R.string.plan_add), if (p.stops.size >= TripPlan.MAX_STOPS) Dim else Aqua) { change(TripPlan.addStop(p.stops, c)) }
+                    Spacer(Modifier.width(8.dp))
+                    when {
+                        stop > 0 -> Column(horizontalAlignment = Alignment.End) {
+                            Text(stringResource(R.string.plan_stop_n, stop), color = Driftwood.Coral, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            SmallAction(stringResource(R.string.plan_remove), Dim) { change(TripPlan.removeStop(p.stops, stop - 1)) }
+                        }
+                        p.swapIndex >= 0 -> SmallAction(stringResource(R.string.plan_use_instead), Aqua) { change(TripPlan.swapStop(p.stops, p.swapIndex, c)) }
+                        else -> SmallAction(stringResource(R.string.plan_add), if (p.stops.size >= TripPlan.MAX_STOPS) Dim else Aqua) { change(TripPlan.addStop(p.stops, c)) }
+                    }
                 }
+            }
+        }
+        if (rows.size > CHARGERS_SHOWN) {
+            TextButton(onClick = { showAll = !showAll }) {
+                Text(if (showAll) stringResource(R.string.show_fewer) else stringResource(R.string.show_all, rows.size), color = Aqua, fontSize = 13.sp)
             }
         }
     }
 }
+
+private const val CHARGERS_SHOWN = 30
 
 @Composable
 private fun SmallAction(text: String, color: Color, onClick: () -> Unit) {

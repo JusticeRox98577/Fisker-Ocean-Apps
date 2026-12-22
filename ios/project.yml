@@ -11,7 +11,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "3.5.0"
-    CURRENT_PROJECT_VERSION: "3500"
+    CURRENT_PROJECT_VERSION: "4000"
     DEVELOPMENT_TEAM: L2TJW2J666
     CODE_SIGN_STYLE: Automatic
 targets:
@@ -75,6 +75,7 @@ targets:
           - com.justice.OceanABRP.v12refresh
         NSBluetoothAlwaysUsageDescription: Ocean Live reads your car's battery and fault codes through your Bluetooth OBD adapter.
         NSLocationWhenInUseUsageDescription: Used when you plan a trip from your location, and when you turn on location sharing for A Better Route Planner.
+        NSFaceIDUsageDescription: Used to check that it's you before this phone unlocks your car.
         ITSAppUsesNonExemptEncryption: false
         # Driftwood fonts, bundled from Shared/Fonts (no network fonts).
         UIAppFonts: [Sora-Bold.ttf, Sora-SemiBold.ttf, NunitoSans-Regular.ttf, NunitoSans-SemiBold.ttf, NunitoSans-Bold.ttf]

@@ -38,6 +38,13 @@
     <string name="share_failed">Couldn\'t make the file to share.</string>
     <string name="report_failed">Couldn\'t make the report</string>
     <string name="import_none">No fault codes found in that file. Use CSV (code,description) or JSON.</string>
+    <string name="import_failed">Couldn\'t read or save that file. Lists can be up to 8 MB.</string>
+    <string name="export_done">File saved.</string>
+    <string name="export_failed">Couldn\'t save the file. Try another place.</string>
+    <string name="bt_denied_title">Bluetooth isn\'t allowed</string>
+    <string name="bt_denied_nearby">To find and use your adapter, allow Nearby devices for Ocean Live in the phone\'s settings.</string>
+    <string name="bt_denied_location">To find your adapter, this Android version needs Location. Allow it for Ocean Live in the phone\'s settings.</string>
+    <string name="bt_denied_open">Open settings</string>
     <string name="power_label">power</string>
     <string name="power_into_battery">into the battery</string>
     <string name="power_regenerating">regenerating</string>
@@ -98,6 +105,7 @@
     <string name="scan_hint">Make sure the adapter is plugged in and the car is on.</string>
     <string name="scan_hint_asleep">If it\'s asleep, press its button or replug it, and close other apps that use it.</string>
     <string name="scan_failed">Couldn\'t search for adapters (error %1$d). Turn Bluetooth off and on, then try again.</string>
+    <string name="scan_ended">The search stopped to save battery. Search again when you\'re ready.</string>
     <string name="scan_location_off">Turn on Location to search for adapters. Android 11 and older need it for Bluetooth searches.</string>
     <string name="battery_health">Battery health</string>
     <string name="battery_measured_capacity">Measured capacity</string>
@@ -159,7 +167,7 @@
     <string name="trips_export">Export CSV</string>
     <string name="trips_clear">Clear history</string>
     <string name="trips_clear_title">Clear all history?</string>
-    <string name="trips_clear_body">This deletes every saved drive and charge, including the data used to measure battery capacity. It can\'t be undone.</string>
+    <string name="trips_clear_body">This deletes every saved drive and charge (also the data used to measure battery capacity), the 12V readings, the parked battery history and all saved fault scans from this phone. It can\'t be undone.</string>
     <string name="trips_dc_charge">DC charge</string>
     <string name="trips_charge">Charge</string>
     <string name="trips_drive">Drive</string>
@@ -182,7 +190,7 @@
     <string name="settings_units">Units and screen</string>
     <string name="settings_miles">Use miles</string>
     <string name="settings_fahrenheit">Use Fahrenheit</string>
-    <string name="settings_screen_on">Keep the screen on while connected</string>
+    <string name="settings_screen_on">Keep the screen on while driving or charging</string>
     <string name="settings_adapter">Adapter</string>
     <string name="settings_auto_connect">Connect automatically when the app opens</string>
     <string name="settings_saved_adapter">Saved adapter: %1$s</string>
@@ -208,7 +216,7 @@
     <string name="settings_abrp_both">Both the token and the API key are needed to send to ABRP.</string>
     <string name="settings_abrp_every">Send every</string>
     <string name="settings_abrp_location">Include phone location</string>
-    <string name="settings_abrp_note">Leave both empty to send nothing to ABRP. In ABRP open your car, choose Live data, then Generic to get the token. The API key is a free telemetry key from abetterrouteplanner.com/resources/api. Apart from ABRP, Ocean Live only uses the internet for your account and balance, Any questions? (questions and reports about answers) and tips, which go through Google Play.</string>
+    <string name="settings_abrp_note">Leave both empty to send nothing to ABRP. In ABRP open your car, choose Live data, then Generic to get the token. The API key is a free telemetry key from abetterrouteplanner.com/resources/api. Apart from ABRP, Ocean Live uses the internet for your account and balance, Any questions?, tips (through Google Play), Plan a trip and its map (with your location, if you allow it), Driftwood Harbor and Buoy, fault descriptions you download, and Security Access, which sends your VIN.</string>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_flip_current">Flip current sign</string>
     <string name="settings_flip_note">Turn on only if charging shows as using power on your car.</string>
@@ -229,6 +237,8 @@
     <string name="alert_12v_low_body">It reads %1$s V while the car sleeps. Something may be drawing power, or the 12V battery is weak.</string>
     <string name="alert_12v_very_low_title">12V battery is very low</string>
     <string name="alert_12v_very_low_body">It reads %1$s V while the car sleeps. The Ocean may not wake up. Drive it or charge the 12V soon.</string>
+    <string name="alert_watch_stopped_title">12V watching stopped</string>
+    <string name="alert_watch_stopped_body">Your phone closed Ocean Live. Open the app to start watching again.</string>
     <string name="alert_stopped_title">Charging stopped</string>
     <string name="alert_stopped_at">Charge is at %1$d%%.</string>
     <string name="alert_stopped_added">Added %1$s kWh.</string>
@@ -240,11 +250,11 @@
     <string name="notif_watching_next">Watching 12V · next check in %1$d min</string>
     <string name="notif_reconnecting_to">Reconnecting to %1$s</string>
     <string name="auto_open_phone">Open Ocean Live on your phone to connect to the adapter.</string>
-    <string name="auto_charge">Charge %1$s</string>
+    <string name="auto_charge">Charge</string>
     <string name="auto_range">Range %1$s</string>
     <string name="auto_kwh_added">%1$s kWh added</string>
-    <string name="auto_power">Power %1$s</string>
-    <string name="auto_battery">Battery %1$s</string>
+    <string name="auto_power">Power</string>
+    <string name="auto_battery">Battery</string>
     <string name="auto_cell_spread">Cell spread %1$d mV</string>
     <string name="auto_live">Live</string>
     <string name="widget_asleep">Car asleep</string>
@@ -263,7 +273,7 @@
     <string name="msg_watch_unreachable">Can\'t reach the adapter. Trying again every %1$d min.</string>
     <string name="msg_scan_stopped">Scan stopped.</string>
     <string name="sleep_asleep">The car is asleep. Ocean Live stopped reading so it can sleep.</string>
-    <string name="sleep_parked">The car was parked with the app closed for 10 minutes. Ocean Live stopped reading so it can sleep.</string>
+    <string name="sleep_parked">The car has been parked for a while. Ocean Live stopped reading so it can sleep.</string>
     <string name="sleep_gave_up">Lost the adapter. Ocean Live stopped trying so the car can sleep.</string>
     <string name="elm_no_bluetooth">Bluetooth is not available.</string>
     <string name="elm_could_not_connect">Could not connect to the adapter.</string>
@@ -328,6 +338,10 @@
     <string name="faults_full_restart">full restart</string>
     <string name="faults_share_report">Share report</string>
     <string name="faults_share_title">Share fault report</string>
+    <string name="share_vin_title">Include your VIN?</string>
+    <string name="share_vin_body">Anyone who gets the report can read it. Leave the VIN out if you post the report in public: then only its last 4 characters are shown.</string>
+    <string name="share_vin_without">Leave it out</string>
+    <string name="share_vin_with">Include VIN</string>
     <string name="faults_past_scans">Past scans</string>
     <string name="faults_none_in_scan">No fault codes in this scan.</string>
     <string name="versions_title">Module versions</string>
@@ -464,6 +478,8 @@
     <string name="report_scanned">Scanned</string>
     <string name="report_active_codes">Active codes</string>
     <string name="report_stored_codes">Stored codes</string>
+    <string name="report_modules_answered">%1$d of %2$d answered</string>
+    <string name="report_vin_unknown">not known</string>
     <string name="ecu_bms">HV battery</string>
     <string name="ecu_bcm">Body control</string>
     <string name="ecu_vcu">Vehicle control</string>
@@ -592,7 +608,7 @@
     <string name="ask_intro">Ask about your Fisker Ocean or Ocean Live. Answers come from Claude, an AI by Anthropic, using an Ocean guide, a fault code table, web search and Ocean Live\'s GitHub.</string>
     <string name="ask_share_car">Include my car\'s readings</string>
     <string name="ask_share_car_on">Your latest readings and fault codes go with each question, never your VIN or location. Asking never wakes the car.</string>
-    <string name="ask_share_car_off">Only your question is sent.</string>
+    <string name="ask_share_car_off">Your question and the earlier messages in this chat are sent. No car readings are added.</string>
     <string name="ask_show_sent">Show what\'s sent</string>
     <string name="ask_hide_sent">Hide</string>
     <string name="ask_example_1">What does my 12V voltage mean?</string>
@@ -628,6 +644,8 @@
     <string name="account_cancelled">Sign-in was cancelled.</string>
     <string name="account_error_network">Can\'t reach the Ocean Live server. Signing in needs internet once.</string>
     <string name="account_error_failed">Couldn\'t sign in. Try again.</string>
+    <string name="account_error_email_code">Google can\'t confirm that this address is yours. Sign in with an email code instead.</string>
+    <string name="account_error_not_deleted">You were already signed out, so nothing was deleted this time. To delete your account, sign in again and use Settings, or go to account.oceanlive.org.</string>
     <string name="account_error_no_google">No Google account on this phone. Add one in Android settings, or sign in with email.</string>
     <string name="account_error_code">That code isn\'t right.</string>
     <string name="account_error_expired">That code has expired. Send a new one.</string>
@@ -705,11 +723,12 @@
     <string name="nova_code">Code from the car screen</string>
     <string name="nova_pair">Pair this phone</string>
     <string name="nova_waiting">Waiting for approval on the car screen…</string>
+    <string name="nova_check">The car screen shows a check code. Approve there only if it\'s the same as this one:</string>
     <string name="nova_refused">Pairing was refused in the car.</string>
     <string name="nova_expired">That code has expired. Start again on the car screen.</string>
     <string name="nova_controls">Controls</string>
     <string name="nova_flash_lights">Flash the lights</string>
-    <string name="nova_acts_note">The car acts on a command at its next check-in, usually within a minute. It only acts while parked, with a healthy 12 V battery.</string>
+    <string name="nova_acts_note">A command lasts 2 minutes. With the car on, your box checks in about every minute. Parked and off, it checks in only about every 15 minutes, so it will probably miss the command. The car only acts while parked, with a healthy 12 V battery.</string>
     <string name="nova_section_car">Car</string>
     <string name="nova_speed">Speed</string>
     <string name="nova_phones">Phones paired</string>
@@ -769,10 +788,16 @@
     <string name="nova_demo_leave">Leave the demo</string>
     <string name="nova_lock">Lock</string>
     <string name="nova_unlock">Unlock</string>
+    <string name="nova_unlock_confirm">Unlock your Ocean?</string>
     <string name="nova_climate_on">Climate on</string>
     <string name="nova_climate_off">Climate off</string>
-    <string name="nova_sent">Sent. The car acts on it at its next check-in.</string>
+    <string name="nova_sent">Sent. The car acts on it if it checks in within 2 minutes.</string>
     <string name="nova_forget">Forget this car</string>
+    <string name="nova_forget_title">Forget this car?</string>
+    <string name="nova_forget_text">This phone can\'t see or control your Ocean any more until you pair it again.</string>
+    <string name="nova_forget_failed">Couldn\'t reach the server, so this phone would keep one of the 4 places on your box. Try again when you\'re online, or forget the car anyway.</string>
+    <string name="nova_forget_yes">Forget</string>
+    <string name="nova_forget_anyway">Forget anyway</string>
     <string name="nova_error">Couldn\'t reach the server: %1$s</string>
 
     <!-- start page: OBD or Nova -->
@@ -790,6 +815,7 @@
     <string name="plan_from">From</string>
     <string name="plan_from_mine">My location</string>
     <string name="plan_from_mine_found">Starting from where your phone is now.</string>
+    <string name="plan_locating">Finding your location…</string>
     <string name="plan_from_other">Somewhere else</string>
     <string name="plan_to">To</string>
     <string name="plan_search_hint">Place or address</string>
@@ -836,6 +862,7 @@
     <string name="plan_stop_n">Stop %1$d</string>
     <string name="plan_already_stop">That charger is already a stop.</string>
     <string name="plan_too_many">A trip can have up to %1$d charging stops. Remove one first.</string>
+    <string name="plan_needs_more">This trip needs %1$d charging stops. The car takes up to %2$d, so it can\'t be sent. Plan it in parts.</string>
     <string name="plan_gone">That stop isn\'t there any more.</string>
     <string name="plan_send_title">Send to car</string>
     <string name="plan_send">Send to car</string>
@@ -861,6 +888,7 @@
     <string name="plan_open">Open</string>
     <string name="plan_delete">Delete</string>
     <string name="plan_err_offline">No connection. Check your signal and try again.</string>
+    <string name="plan_change_undone">Your last change was undone.</string>
     <string name="plan_err_signin">Please sign in to Ocean Live again.</string>
     <string name="plan_err_not_enabled">Trip planning isn\'t turned on for this account yet.</string>
     <string name="plan_err_conflict">This trip was changed somewhere else. The latest copy is loaded.</string>

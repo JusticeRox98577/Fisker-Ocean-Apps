@@ -12,6 +12,8 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -50,9 +52,9 @@ object BatteryReportPdf {
     private const val COLUMN_GAP = 24f
     private const val CODE_LINE = 11.5f
 
-    /** Writes the report to the app's cache and opens the share sheet. */
-    fun share(context: Context, report: BatteryReport, now: Long) {
-        val file = write(context, report, now)
+    /** Writes the report to the app's cache, off the main thread, and opens the share sheet. */
+    suspend fun share(context: Context, report: BatteryReport, now: Long) {
+        val file = withContext(Dispatchers.IO) { write(context, report, now) }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
         val send = Intent(Intent.ACTION_SEND)
             .setType("application/pdf")
@@ -190,14 +192,14 @@ object BatteryReportPdf {
         return y + SECTION_GAP
     }
 
-    /** The latest fault scan, full width: the counts side by side, then active codes as fit above [bottom]. */
+    /** The latest fault scan, full width: the counts three to a line, then active codes as fit above [bottom]. */
     private fun drawFaults(strings: Strings, c: Canvas, s: ReportSection, x: Float, top: Float, width: Float, bottom: Float) {
         drawSectionTitle(c, s.title, x, top)
         var y = top + SECTION_TITLE
         val gap = 18f
         val cellW = (width - gap * 2) / 3
-        s.rows.forEachIndexed { i, row -> drawRow(c, row, x + i * (cellW + gap), y, cellW, divider = false) }
-        y += ROW + 6f
+        s.rows.forEachIndexed { i, row -> drawRow(c, row, x + i % 3 * (cellW + gap), y + i / 3 * ROW, cellW, divider = false) }
+        y += (s.rows.size + 2) / 3 * ROW + 6f
         if (s.codes.isEmpty()) return
 
         val codeW = 92f

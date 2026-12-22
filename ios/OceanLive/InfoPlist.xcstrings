@@ -68,6 +68,40 @@
           }
         }
       }
+    },
+    "NSFaceIDUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüft, dass du es bist, bevor dieses Handy dein Auto entriegelt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used to check that it's you before this phone unlocks your car."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se usa para comprobar que eres tú antes de que este teléfono desbloquee tu coche."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sert à vérifier que c’est bien vous avant que ce téléphone ne déverrouille votre voiture."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controleert of jij het bent voordat deze telefoon je auto ontgrendelt."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

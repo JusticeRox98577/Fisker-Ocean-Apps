@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct OceanLiveApp: App {
@@ -7,6 +8,8 @@ struct OceanLiveApp: App {
     init() {
         // Must be registered before launch finishes. Only ever asks the adapter for the 12V.
         V12Background.register()
+        // Without this, iPhone shows no notification while the app is open. Also must be set before launch finishes.
+        UNUserNotificationCenter.current().delegate = ForegroundNotifications.shared
         // Finishes tips the App Store hands over outside the Support screen (Ask to Buy, interrupted purchases).
         MainActor.assumeIsolated { Tips.shared.start() }
     }
@@ -91,7 +94,10 @@ struct RootView: View {
             // On screen means unlocked: read the saved session if the Keychain was locked at launch.
             if phase == .active { accounts.retryKeychain() }
             // Remember the last reading in case iPhone ends the app while it's in the background.
-            if phase == .background { car.saveParkedAnchor() }
+            if phase == .background {
+                car.saveProgress()
+                car.leaveScan()
+            }
         }
     }
 }

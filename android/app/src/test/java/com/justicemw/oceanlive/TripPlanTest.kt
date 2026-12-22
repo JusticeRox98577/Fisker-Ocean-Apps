@@ -11,6 +11,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -156,6 +157,14 @@ class TripPlanTest {
         assertTrue(TripPlan.buildTrip(null, to, RouteProfile.Eco, emptyList(), null, null, null, null).isNull("origin"))
     }
 
+    @Test fun aTripWithTooManyStopsIsNeverCutShort() {
+        val six = listOf(a, b, c, d, e, f).map { TripStop(it.chargerId, it.name, it.lat, it.lon, it.kw, it.kmFromStart, null, null, null) }
+        val to = Place("Othello", 46.83, -119.17)
+        assertEquals(5, TripPlan.buildTrip(null, to, RouteProfile.Eco, six.take(5), null, null, null, null).getJSONArray("stops").length())
+        assertThrows(IllegalArgumentException::class.java) { TripPlan.buildTrip(null, to, RouteProfile.Eco, six, null, null, null, null) }
+        assertThrows(IllegalArgumentException::class.java) { TripPlan.suggestBody(to, to, RouteProfile.Eco, 80, 15, six) }
+    }
+
     @Test fun namesAreCleanedAndCut() {
         assertEquals("a b", TripPlan.cleanName(" a\u0000\u200B  b ", "x"))
         assertEquals("x", TripPlan.cleanName("\u202E\u2066", "x"))
@@ -207,6 +216,22 @@ class TripPlanTest {
         assertEquals(RouteProfile.Eco, t.profile)
         assertNull(t.stops[0].chargerId)
         assertEquals(152.0, t.plannedMin!!, 0.0)
+    }
+
+    @Test fun theSentTripFollowsTheServersList() {
+        fun trip(id: String, version: Int, status: String, to: String = "Othello") = TripPlan.parseSaved(JSONObject(
+            """{"id":"$id","version":$version,"status":"$status","created":5,"updated":${version * 10},"trip":{"v":1,"destination":{"name":"$to","lat":46.83,"lon":-119.17},
+            "stops":[{"name":"Ritzville","lat":47.12,"lon":-118.38,"charger_id":"node/1"}]}}""",
+        ))!!
+        val sent = trip("A", 2, "ready")
+        val taken = trip("A", 3, "started")
+        assertEquals(taken, TripPlan.newest(sent, listOf(trip("B", 9, "done"), taken)))
+        // An older answer (from before the last send), or a list without it, changes nothing.
+        assertEquals(sent, TripPlan.newest(sent, listOf(trip("A", 1, "picked_up"))))
+        assertEquals(sent, TripPlan.newest(sent, listOf(trip("B", 9, "done"))))
+        // Changed somewhere else: the old version stays, so sending over it is a conflict and not a silent overwrite.
+        assertEquals(sent, TripPlan.newest(sent, listOf(trip("A", 3, "ready", to = "Moses Lake"))))
+        assertNull(TripPlan.newest(null, listOf(taken)))
     }
 
     @Test fun statusRules() {

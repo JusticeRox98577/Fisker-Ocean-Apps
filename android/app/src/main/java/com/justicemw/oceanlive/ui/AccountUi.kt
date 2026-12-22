@@ -53,7 +53,9 @@ import com.justicemw.oceanlive.R
 import com.justicemw.oceanlive.car.Accounts
 import com.justicemw.oceanlive.car.AuthConfig
 import com.justicemw.oceanlive.car.Balance
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** [cents] as US dollars in the app's language. */
 @Composable
@@ -94,6 +96,7 @@ fun SignInScreen() {
     var code by rememberSaveable { mutableStateOf("") }
     var codeSent by rememberSaveable { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
+    val session by Accounts.state.collectAsState()
     val reward by PlayRewards.state.collectAsState()
 
     LaunchedEffect(retry) {
@@ -181,7 +184,7 @@ fun SignInScreen() {
                 Spacer(Modifier.height(16.dp))
                 CircularProgressIndicator(color = Aqua, strokeWidth = 2.dp, modifier = Modifier.size(22.dp).align(Alignment.CenterHorizontally))
             }
-            error?.let {
+            (error ?: session.notice)?.let {
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(it), color = Bad, fontSize = 14.sp)
             }
@@ -244,6 +247,7 @@ fun AccountSection() {
             GhostButton(stringResource(R.string.account_save_name), {
                 if (!busy) {
                     busy = true
+                    error = null
                     scope.launch {
                         (Accounts.rename(context, name) as? Accounts.Result.Failed)?.let { error = it.message }
                         busy = false
@@ -256,10 +260,14 @@ fun AccountSection() {
             SelectionContainer { Text(stringResource(R.string.account_id, it), color = Dim, fontSize = 13.sp) }
         }
         error?.let { Text(stringResource(it), color = Bad, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
+        if (busy) {
+            Spacer(Modifier.height(12.dp))
+            CircularProgressIndicator(color = Aqua, strokeWidth = 2.dp, modifier = Modifier.size(22.dp).align(Alignment.CenterHorizontally))
+        }
         Spacer(Modifier.height(12.dp))
-        GhostButton(stringResource(R.string.account_sign_out), { confirmSignOut = true }, color = Dim)
+        GhostButton(stringResource(R.string.account_sign_out), { if (!busy) confirmSignOut = true }, color = Dim)
         Spacer(Modifier.height(8.dp))
-        GhostButton(stringResource(R.string.account_delete), { confirmDelete = true }, color = Bad)
+        GhostButton(stringResource(R.string.account_delete), { if (!busy) confirmDelete = true }, color = Bad)
     }
 
     if (confirmSignOut) {
@@ -268,7 +276,11 @@ fun AccountSection() {
             title = { Text(stringResource(R.string.account_sign_out_title)) },
             text = { Text(stringResource(R.string.account_sign_out_body)) },
             confirmButton = {
-                TextButton({ confirmSignOut = false; scope.launch { Accounts.signOut(context) } }) { Text(stringResource(R.string.account_sign_out)) }
+                TextButton({
+                    confirmSignOut = false
+                    // Finishes even when the page closes, which it does as soon as this phone is signed out.
+                    scope.launch { withContext(NonCancellable) { Accounts.signOut(context) } }
+                }) { Text(stringResource(R.string.account_sign_out)) }
             },
             dismissButton = { TextButton({ confirmSignOut = false }) { Text(stringResource(R.string.cancel)) } },
             containerColor = CardBg, titleContentColor = Ink, textContentColor = Dim,
@@ -283,7 +295,9 @@ fun AccountSection() {
                 TextButton({
                     confirmDelete = false
                     busy = true
+                    error = null
                     scope.launch {
+                        // Runs to its end even when the page is left (see Accounts.delete).
                         (Accounts.delete(context) as? Accounts.Result.Failed)?.let { error = it.message }
                         busy = false
                     }

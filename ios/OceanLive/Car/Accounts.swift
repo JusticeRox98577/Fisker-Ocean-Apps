@@ -85,7 +85,7 @@ struct AuthConfig: Equatable, Sendable {
 
 /// Why signing in (or an account change) didn't work. `cancelled` is shown as nothing at all.
 enum AuthProblem: Error, Equatable {
-    case cancelled, network, failed, wrongCode, codeExpired, badEmail, rateLimited, unavailable
+    case cancelled, network, failed, wrongCode, codeExpired, badEmail, rateLimited, unavailable, emailCodeRequired
 
     /// What the server's error codes (ask-proxy/src/auth.ts) mean for the owner.
     static func from(status: Int, error: String?) -> AuthProblem {
@@ -97,6 +97,8 @@ enum AuthProblem: Error, Equatable {
         case "method_unavailable", "accounts_unavailable": return .unavailable
         // Apple's or Google's key server couldn't be reached; trying again later may work.
         case "provider_unavailable": return .network
+        // A Google account that isn't Gmail or Google Workspace.
+        case "email_code_required": return .emailCodeRequired
         default: return status == 429 ? .rateLimited : .failed
         }
     }
@@ -111,6 +113,7 @@ enum AuthProblem: Error, Equatable {
         case .badEmail: return String(localized: "Enter a valid email address.")
         case .rateLimited: return String(localized: "Too many codes. Wait an hour and try again.")
         case .unavailable: return String(localized: "This sign-in method isn't available right now. Try another one.")
+        case .emailCodeRequired: return String(localized: "Google can't confirm that this address is yours. Sign in with an email code instead.")
         }
     }
 }
@@ -304,6 +307,11 @@ final class Accounts: ObservableObject {
     /// The Keychain couldn't be read yet (before the first unlock since the iPhone started).
     @Published private(set) var keychainLocked = false
 
+    /// Something the sign-in screen has to say, such as why an account wasn't deleted. Cleared by signing in.
+    @Published private(set) var notice: String?
+    /// The Keychain refused the last change to the session: tried again when the app is next on screen.
+    private var sessionUnsaved = false
+
     /// Unknown while the Keychain is locked counts as signed in, so the sign-in screen never flashes up.
     var signedIn: Bool { token != nil || keychainLocked }
 
@@ -341,15 +349,22 @@ final class Accounts: ObservableObject {
             .flatMap { try? JSONDecoder().decode(AccountInfo.self, from: $0) }
     }
 
-    /// On screen means unlocked: reads the session again if the Keychain was locked at launch.
+    /// On screen means unlocked: reads the session again if the Keychain was locked at launch, or saves one that
+    /// couldn't be saved.
     func retryKeychain() {
-        if keychainLocked { load() }
+        if keychainLocked { load() } else if sessionUnsaved { storeSession(token) }
+    }
+
+    private func storeSession(_ token: String?) {
+        sessionUnsaved = !SecretStore.set(token ?? "", for: SecretStore.sessionAccount)
     }
 
     private func save(token: String, account newAccount: AccountInfo) {
         // Replies that leave out the balance or badges keep the ones already known for this account.
         let account = newAccount.keeping(self.account)
-        SecretStore.set(token, for: SecretStore.sessionAccount)
+        if let before = self.account?.id, before != account.id { Ask.shared.reset() }
+        storeSession(token)
+        notice = nil
         UserDefaults.standard.set(try? JSONEncoder().encode(account), forKey: Self.accountKey)
         UserDefaults.standard.set(true, forKey: Self.installMarkerKey)
         keychainLocked = false
@@ -358,8 +373,11 @@ final class Accounts: ObservableObject {
     }
 
     /// The server no longer knows this session (signed out, signed out elsewhere, or the account was deleted).
+    /// The chat and the Security Access token belong to the account, so the next one doesn't get them.
     func sessionEnded() {
-        SecretStore.set("", for: SecretStore.sessionAccount)
+        storeSession(nil)
+        SecretStore.set("", for: SecretStore.securityTokenAccount)
+        Ask.shared.reset()
         UserDefaults.standard.removeObject(forKey: Self.accountKey)
         keychainLocked = false
         token = nil
@@ -486,12 +504,39 @@ final class Accounts: ObservableObject {
         Task.detached { _ = await Accounts.call("POST", "/auth/signout", body: [:], token: token) }
     }
 
-    /// Deletes the account on the server; signs out here only once the server confirms.
+    /// Deletes the account on the server, and the trips sent to the car, which are on another server and can't be
+    /// reached without the account. Signs out here once the server confirms, or when it no longer knows the session:
+    /// the sign-in had ended, or an earlier try got through and only its answer was lost. The sign-in screen says so.
     func delete() async -> AuthProblem? {
         guard let token else { return .failed }
+        if let problem = await Self.deleteTrips(TripAPI(token: token)) { return problem }
         guard let r = await Self.call("DELETE", "/account", token: token) else { return .network }
         guard r.status == 200 || r.status == 401 else { return .failed }
         ended(token)
+        if r.status == 401 {
+            notice = String(localized: "You were already signed out, so your account wasn't deleted just now. If an earlier try got no answer, it may already be gone. Sign in again to check, and delete it in Settings if it's still there.")
+        }
+        return nil
+    }
+
+    /// Nil once no sent trip is left on the trip server. An account it doesn't know or allow has none to delete.
+    nonisolated static func deleteTrips(_ api: TripAPI) async -> AuthProblem? {
+        let trips: [SavedTrip]
+        switch await api.recent() {
+        case .ok(let saved, _): trips = saved
+        case .notModified: return nil
+        case .failed(let e, _):
+            switch e.kind {
+            case .signIn, .notEnabled, .gone: return nil
+            case .offline: return .network
+            default: return .failed
+            }
+        }
+        for trip in trips {
+            if case .failed(let e, _) = await api.delete(trip.id, ifMatch: nil), e.kind != .gone {
+                return e.kind == .offline ? .network : .failed
+            }
+        }
         return nil
     }
 

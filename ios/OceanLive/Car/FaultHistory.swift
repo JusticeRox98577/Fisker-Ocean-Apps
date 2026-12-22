@@ -33,6 +33,8 @@ struct SavedScan: Codable, Hashable, Identifiable {
     var dtcs: [Dtc] { codes.map(\.dtc) }
     var active: Int { codes.filter { Dtcs.state($0.status) == .active }.count }
     var stored: Int { codes.count - active }
+    /// Modules that gave their codes. With none, the scan says nothing about the car.
+    var answered: Int { modules.values.filter { FaultHistory.answered($0) }.count }
 }
 
 /// What changed since the last scan of the same car.
@@ -43,28 +45,58 @@ struct ScanChanges: Equatable {
     var cleared: [SavedCode] = []
     /// When the scan it was compared to finished, or nil if there was none.
     var since: Int64? = nil
+    /// Some modules couldn't be compared in full: silent or incomplete now, or never read in full before.
+    var partial = false
 }
 
 enum FaultHistory {
     static let max = 50
 
-    private static func answered(_ status: String?) -> Bool { status == "ok" || status == "incomplete" }
+    static func answered(_ status: String?) -> Bool { status == "ok" || status == "incomplete" }
 
-    /// The latest saved scan of this car. Scans without a VIN match any car.
-    static func previous(for vin: String?, in scans: [SavedScan]) -> SavedScan? {
-        scans.last { vin == nil || $0.vin == nil || $0.vin == vin }
+    /// Every saved scan of this car, oldest first. Scans without a VIN match any car.
+    static func earlier(for vin: String?, in scans: [SavedScan]) -> [SavedScan] {
+        scans.filter { vin == nil || $0.vin == nil || $0.vin == vin }
     }
 
-    /// New codes only count for modules that answered last time, and cleared ones only
-    /// for modules that gave a complete list this time, so a module that was silent
-    /// doesn't make its codes look new or cleared.
+    /// The latest saved scan of this car.
+    static func previous(for vin: String?, in scans: [SavedScan]) -> SavedScan? { earlier(for: vin, in: scans).last }
+
     static func compare(_ scan: SavedScan, to previous: SavedScan?) -> ScanChanges {
-        guard let previous else { return ScanChanges() }
-        let before = Set(previous.codes.map(\.key))
-        let now = Set(scan.codes.map(\.key))
-        let newIds = scan.codes.filter { !before.contains($0.key) && answered(previous.modules[$0.ecu]) }.map(\.key)
-        let cleared = previous.codes.filter { !now.contains($0.key) && scan.modules[$0.ecu] == "ok" }
-        return ScanChanges(newIds: Set(newIds), cleared: cleared, since: previous.time)
+        compare(scan, with: previous.map { [$0] } ?? [])
+    }
+
+    /// Compares each module with the latest earlier scan (oldest first in `earlier`) in which that module answered,
+    /// so one scan that missed a module doesn't lose what was known about it. New codes only count for modules read
+    /// in full before, and cleared ones only for modules that gave a complete list this time, so a module that was
+    /// silent doesn't make its codes look new or cleared.
+    static func compare(_ scan: SavedScan, with earlier: [SavedScan]) -> ScanChanges {
+        guard let last = earlier.last else { return ScanChanges() }
+        var changes = ScanChanges(since: last.time)
+        var since = last.time
+        for ecu in scan.modules.keys.sorted() {
+            let status = scan.modules[ecu]
+            let codes = scan.codes.filter { $0.ecu == ecu }
+            if let before = earlier.last(where: { answered($0.modules[ecu]) }) {
+                if status != "ok" { changes.partial = true }
+                let now = Set(codes.map(\.key))
+                let gone = status == "ok" ? before.codes.filter { $0.ecu == ecu && !now.contains($0.key) } : []
+                changes.cleared += gone
+                if !gone.isEmpty { since = Swift.min(since, before.time) }
+            }
+            guard answered(status) else { continue }
+            guard let full = earlier.lastIndex(where: { $0.modules[ecu] == "ok" }) else {
+                changes.partial = true
+                continue
+            }
+            // An incomplete list read since then may have shown a code already.
+            let known = Set(earlier[full...].flatMap(\.codes).filter { $0.ecu == ecu }.map(\.key))
+            let added = codes.filter { !known.contains($0.key) }.map(\.key)
+            changes.newIds.formUnion(added)
+            if !added.isEmpty { since = Swift.min(since, earlier[full].time) }
+        }
+        changes.since = since
+        return changes
     }
 
     /// Adds a scan, keeping the latest `max`.
@@ -79,19 +111,13 @@ enum FaultHistory {
 
 /// Past fault scans, kept in a JSON file in the app's private storage.
 enum FaultHistoryStore {
-    private static var file: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("fault-scans.json")
-    }
+    private static var file: URL { PrivateFile.url("fault-scans.json") }
 
-    static func load() -> [SavedScan] {
-        guard let data = try? Data(contentsOf: file) else { return [] }
-        return FaultHistory.decode(data)
-    }
+    /// Nil when the file is there but can't be read right now: don't save over it.
+    static func load() -> [SavedScan]? { PrivateFile.list(SavedScan.self, from: file) }
 
     static func save(_ scans: [SavedScan]) {
         guard let data = FaultHistory.encode(Array(scans.suffix(FaultHistory.max))) else { return }
-        try? data.write(to: file, options: .atomic)
+        PrivateFile.write(data, to: file)
     }
 }

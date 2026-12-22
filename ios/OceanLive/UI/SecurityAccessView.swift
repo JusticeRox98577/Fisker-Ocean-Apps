@@ -8,10 +8,13 @@ struct SecurityAccessView: View {
     @StateObject private var accounts = Accounts.shared
     @Environment(\.dismiss) private var dismiss
 
-    @State private var token = SecretStore.get(SecretStore.securityTokenAccount) ?? ""
-    @State private var selected = "PKC"
+    @State private var token = ""
+    /// The token as it is in the Keychain, or nil until that has been read.
+    @State private var storedToken: String?
+    @State private var selected = "ICC"
     @State private var level = 1
     @State private var confirm = false
+    @FocusState private var tokenFocused: Bool
 
     private var isOwner: Bool {
         (accounts.account?.email?.lowercased()) == BusinessLog.ownerEmail.lowercased()
@@ -23,12 +26,24 @@ struct SecurityAccessView: View {
                 .font(.ds(size: 13)).foregroundStyle(Theme.dim)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if !isOwner && !car.settings.eulaAccepted {
+            if !isOwner && !car.settings.eulaAccepted(version: Self.eulaVersion, account: accounts.account?.id) {
                 eula
             } else {
                 tool
             }
         }
+        .onAppear {
+            guard storedToken == nil, let saved = SecretStore.get(SecretStore.securityTokenAccount) else { return }
+            storedToken = saved
+            token = saved
+        }
+        .onDisappear(perform: saveToken)
+    }
+
+    /// Saves the token once it is typed in, not for every character.
+    private func saveToken() {
+        guard token != storedToken ?? "", SecretStore.set(token, for: SecretStore.securityTokenAccount) else { return }
+        storedToken = token
     }
 
     // MARK: EULA gate
@@ -44,7 +59,10 @@ struct SecurityAccessView: View {
                 .frame(maxHeight: 360)
             }
             GradientButton(title: String(localized: "I Agree")) {
-                car.updateSettings { $0.eulaAccepted = true }
+                car.updateSettings {
+                    $0.eulaVersion = Self.eulaVersion
+                    $0.eulaAccount = accounts.account?.id ?? ""
+                }
             }
             GhostButton(title: String(localized: "Decline")) { dismiss() }
         }
@@ -63,7 +81,9 @@ struct SecurityAccessView: View {
                     .padding(12)
                     .background(Theme.bg, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.edge, lineWidth: 1))
-                    .onChange(of: token) { _, v in SecretStore.set(v, for: SecretStore.securityTokenAccount) }
+                    .focused($tokenFocused)
+                    .onSubmit(saveToken)
+                    .onChange(of: tokenFocused) { _, focused in if !focused { saveToken() } }
                 Text("The token your operator issued you. It is tied to your VIN; the service refuses other cars.")
                     .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6)
                     .fixedSize(horizontal: false, vertical: true)
@@ -84,7 +104,7 @@ struct SecurityAccessView: View {
             SectionTitle(String(localized: "Module"))
             CardBox {
                 Picker("Module", selection: $selected) {
-                    ForEach(Ecus.scanList) { ecu in
+                    ForEach(Ecus.scanList.filter(\.canUnlock)) { ecu in
                         Text(verbatim: "\(ecu.code) · \(ecu.name)").tag(ecu.code)
                     }
                 }
@@ -108,6 +128,9 @@ struct SecurityAccessView: View {
                 Text("The car must be in Park, unplugged, with the climate off. SecurityAccess unlocks privileged diagnostics — only you are responsible for what follows.")
                     .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.bottom, 8)
                     .fixedSize(horizontal: false, vertical: true)
+                Text("Unlock sends the car's VIN, the module, the level and the module's seed with your token to the signing service (sign.oceanlive.org), which logs each request.")
+                    .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.bottom, 8)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let reason = car.changeBlockedReason {
                     Text(reason).font(.ds(size: 12)).foregroundStyle(Theme.warn).padding(.bottom, 8)
                         .fixedSize(horizontal: false, vertical: true)
@@ -129,6 +152,7 @@ struct SecurityAccessView: View {
         }
         .alert(String(localized: "Unlock SecurityAccess?"), isPresented: $confirm) {
             Button(String(localized: "Unlock"), role: .destructive) {
+                saveToken()
                 car.unlockSecurity(ecu: Ecus.byCode(selected), level: level)
             }
             Button(String(localized: "Cancel"), role: .cancel) {}
@@ -167,6 +191,9 @@ struct SecurityAccessView: View {
         default: return String(localized: "rejected")
         }
     }
+
+    /// The date of the agreement below (legal/security-access-eula.md). Change it with the text, so everyone is asked again.
+    private static let eulaVersion = "2026-12-17"
 
     private static let eulaText = """
     Ocean Live — Security Access Add-On. End User License Agreement and Assumption of Risk.

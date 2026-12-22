@@ -11,7 +11,8 @@
 // (OceanLive-Nova.apk), published from the Oceanlive-nova repository with the same tool and the same key.
 //
 // A publish uploads the build's two files and reads them back, writes latest.json last (the one write
-// that switches oceanlive.org to the new build), then deletes the build before the previous one.
+// that switches oceanlive.org to the new build), then deletes the build before the previous one. A publish that
+// fails before that write takes back the files it uploaded.
 import { createHash } from "node:crypto";
 
 export const CHANNELS = { stable: "/downloads/", preview: "/downloads/preview/", nova: "/downloads/nova/" };
@@ -30,6 +31,12 @@ export function objectInChannel(k, channel) {
   const m = typeof k === "string" ? OBJECT_KEY.exec(k) : null;
   return !!m && m[1] === channel && Object.values(filesOf(channel)).includes(m[2]);
 }
+
+// The certificate of the upload key that signs every APK on these channels, the launcher for AI boxes included
+// (SHA-256; public: it is in each APK). Android only updates an app with the key it was installed with, so an APK
+// signed with another one would strand every user. Not the key of the car screen's own build (app-icc-public,
+// published on hardware.oceanlive.org). The release workflows read this line too.
+export const RELEASE_CERT = "25d322bb4a148216b3897ba9b84701ba41d23d7160b174d1c7d30c6674daf54d";
 
 export class DownloadsError extends Error {}
 export const die = (msg) => {
@@ -57,6 +64,56 @@ export function checkApk(buf, what) {
   if (!buf || !buf.length) die(`${what} is empty`);
   if (buf.length > MAX_BYTES) die(`${what} is ${mib(buf.length)}; wrangler uploads files up to 300 MiB`);
   if (Buffer.from(buf.subarray(0, 4)).toString("binary") !== "PK\x03\x04") die(`${what} is not an APK (zip) file`);
+}
+
+// The SHA-256 of each signer's certificate in an APK's signing block (APK Signature Scheme v2 and v3). It only
+// reads which certificate the APK says it has: Android, and apksigner in the workflows, check the signature itself.
+export function apkCerts(buf) {
+  const bad = () => die("the APK's signing block can't be read");
+  let end = buf.length - 22; // the zip's end record, before a comment of up to 64 KiB
+  while (end >= 0 && end >= buf.length - 22 - 0xffff && buf.readUInt32LE(end) !== 0x06054b50) end--;
+  if (end < 0 || buf.readUInt32LE(end) !== 0x06054b50) bad();
+  const dir = buf.readUInt32LE(end + 16);
+  if (dir < 32 || dir > end || buf.toString("latin1", dir - 16, dir) !== "APK Sig Block 42") return [];
+  const start = dir - Number(buf.readBigUInt64LE(dir - 24));
+  if (!(start >= 0 && start <= dir - 24)) bad();
+  // u32 length, then that many bytes, one after another
+  const parts = (b) => {
+    const out = [];
+    for (let at = 0; at < b.length; ) {
+      if (at + 4 > b.length) bad();
+      const n = b.readUInt32LE(at);
+      if (at + 4 + n > b.length) bad();
+      out.push(b.subarray(at + 4, at + 4 + n));
+      at += 4 + n;
+    }
+    return out;
+  };
+  const first = (b) => {
+    if (b.length < 4 || 4 + b.readUInt32LE(0) > b.length) bad();
+    return b.subarray(4, 4 + b.readUInt32LE(0));
+  };
+  const certs = new Set();
+  for (let at = start; at < dir - 24; ) {
+    const n = Number(buf.readBigUInt64LE(at));
+    if (n < 4 || at + 8 + n > dir - 24) bad();
+    if ([0x7109871a, 0xf05368c0, 0x1b93ad61].includes(buf.readUInt32LE(at + 8))) {
+      for (const signer of parts(first(buf.subarray(at + 12, at + 8 + n)))) {
+        const signed = first(signer); // digests, certificates, ...
+        const cert = parts(first(signed.subarray(4 + first(signed).length)))[0];
+        if (!cert || !cert.length) bad();
+        certs.add(sha256(cert));
+      }
+    }
+    at += 8 + n;
+  }
+  return [...certs];
+}
+export function checkSigner(buf, what, cert = RELEASE_CERT) {
+  const certs = apkCerts(buf);
+  if (!certs.length) die(`${what} is not signed (no APK Signature Scheme v2 or v3 signature)`);
+  const other = certs.find((c) => c !== cert);
+  if (other) die(`${what} is signed with another key (certificate SHA-256 ${other}, not Ocean Live's ${cert}). Phones that have the app could not update to it.`);
 }
 
 // The R2 key of one build's file, for example preview/b123-0123abcd/OceanLive-Android.apk.
@@ -120,12 +177,28 @@ export function cleanupKeys(old, next, channel) {
   return [...new Set(used(old))].filter((k) => !keep.has(k) && objectInChannel(k, channel));
 }
 
+// Whether a build is older than the one a channel offers. Phones only install a higher versionCode: for the phone and
+// watch apps that is the build number, for the launcher (nova), which counts builds again for each
+// version (driftwood/android/app/build.gradle.kts), the version first.
+export function isOlder(channel, next, old) {
+  if (channel === "nova") {
+    const a = next.version.split(".").map(Number);
+    const b = old.version.split(".").map(Number);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0);
+    }
+  }
+  return Number(next.build) < old.build;
+}
+
 /**
  * Publishes one build to a channel and returns its new latest.json (null when nothing was written).
  * r2: { get(key) -> Buffer | null, put(key, buffer, contentType), delete(key) }; apks: { android, wear } Buffers.
- * onlyIfNew leaves a channel that R2 already has as it is. dryRun checks everything and touches no R2.
+ * A build older than the one the channel offers is refused (a re-run of an old workflow run would put everyone back on
+ * it) unless allowOlder is set. onlyIfNew leaves a channel that R2 already has as it is. dryRun checks everything and
+ * touches no R2.
  */
-export async function publish({ r2, channel, apks, version, build, commit, date, names = {}, onlyIfNew = false, dryRun = false, log = console.log, warn = console.log }) {
+export async function publish({ r2, channel, apks, version, build, commit, date, names = {}, onlyIfNew = false, allowOlder = false, dryRun = false, log = console.log, warn = console.log }) {
   checkChannel(channel);
   checkVersion(version);
   checkBuild(build);
@@ -162,6 +235,9 @@ export async function publish({ r2, channel, apks, version, build, commit, date,
         warn(`${channel}: the latest.json in R2 is not valid (${e.message}); replacing it, without cleaning up its files`);
       }
     }
+    if (old && !allowOlder && isOlder(channel, { version, build }, old)) {
+      die(`${channel}: ${version} build ${Number(build)} is older than ${old.version} build ${old.build}, the one oceanlive.org offers now: whoever has that one could not install it. Nothing published. To really go back to it, publish it by hand with --allow-older.`);
+    }
   }
 
   const info = {
@@ -174,52 +250,85 @@ export async function publish({ r2, channel, apks, version, build, commit, date,
     previous: previousOf(old, objects),
   };
 
-  for (const key of Object.keys(filesOf(channel))) {
-    const k = objects[key];
-    const f = files[key];
-    const served = old && old.files[key].object === k ? old.files[key] : null;
-    if (served) {
-      // The same build again: its file is the one oceanlive.org serves now, so it is never overwritten.
-      if (served.sha256 !== f.sha256 || served.size !== f.size) {
-        die(`${k} is the file oceanlive.org serves now (sha256 ${served.sha256}) and this ${key} APK is different (sha256 ${f.sha256}). Not overwriting a served file: publish it with a new build number.`);
+  // Takes back what this run uploaded when it stops before latest.json names it, or nothing would ever delete it.
+  // Never a file that the latest.json in R2 names (this run may have written it without getting the answer).
+  const uploaded = [];
+  const takeBack = async () => {
+    if (!uploaded.length) return;
+    let named;
+    try {
+      named = String((await r2.get(latestKey(channel))) || "");
+    } catch (e) {
+      warn(`${channel}: could not read ${latestKey(channel)} (${e.message}), so these uploads stay in R2: ${uploaded.join(", ")}`);
+      return;
+    }
+    for (const k of uploaded.filter((k) => !named.includes(k))) {
+      try {
+        await r2.delete(k);
+        log(`${channel}: deleted ${k} again`);
+      } catch (e) {
+        warn(`${channel}: could not delete ${k} (${e.message}); nothing uses it`);
       }
-      log(`${channel}: ${k} is already in R2 with the same SHA-256, not uploaded again`);
-      continue;
     }
-    if (dryRun) {
-      log(`${channel}: would upload ${k} (${mib(f.size)}, sha256 ${f.sha256})`);
-      continue;
-    }
-    await r2.put(k, apks[key], APK_TYPE);
-    // Read it back: latest.json only ever names a file that matches its SHA-256 and size.
-    const back = await r2.get(k);
-    if (!back || back.length !== f.size || sha256(back) !== f.sha256) {
-      die(`${k} in R2 does not match the file uploaded. latest.json is unchanged, so oceanlive.org still offers the build it had.`);
-    }
-    log(`${channel}: uploaded ${k} (${mib(f.size)}, sha256 ${f.sha256})`);
+  };
+
+  try {
+    return await upload();
+  } catch (e) {
+    if (!dryRun) await takeBack();
+    throw e;
   }
 
-  const json = JSON.stringify(info, null, 2) + "\n";
-  if (dryRun) {
-    log(`${channel}: would write ${latestKey(channel)} last:\n${json.trimEnd()}`);
+  async function upload() {
+    for (const key of Object.keys(filesOf(channel))) {
+      const k = objects[key];
+      const f = files[key];
+      const served = old && old.files[key].object === k ? old.files[key] : null;
+      if (served) {
+        // The same build again: its file is the one oceanlive.org serves now, so it is never overwritten.
+        if (served.sha256 !== f.sha256 || served.size !== f.size) {
+          die(`${k} is the file oceanlive.org serves now (sha256 ${served.sha256}) and this ${key} APK is different (sha256 ${f.sha256}). Not overwriting a served file: publish it with a new build number.`);
+        }
+        log(`${channel}: ${k} is already in R2 with the same SHA-256, not uploaded again`);
+        continue;
+      }
+      if (dryRun) {
+        log(`${channel}: would upload ${k} (${mib(f.size)}, sha256 ${f.sha256})`);
+        continue;
+      }
+      uploaded.push(k);
+      await r2.put(k, apks[key], APK_TYPE);
+      // Read it back: latest.json only ever names a file that matches its SHA-256 and size.
+      const back = await r2.get(k);
+      if (!back || back.length !== f.size || sha256(back) !== f.sha256) {
+        die(`${k} in R2 does not match the file uploaded. latest.json is unchanged, so oceanlive.org still offers the build it had.`);
+      }
+      log(`${channel}: uploaded ${k} (${mib(f.size)}, sha256 ${f.sha256})`);
+    }
+
+    const json = JSON.stringify(info, null, 2) + "\n";
+    if (dryRun) {
+      log(`${channel}: would write ${latestKey(channel)} last:\n${json.trimEnd()}`);
+      return info;
+    }
+    if (onlyIfNew && (await r2.get(latestKey(channel)))) {
+      warn(`${channel}: a latest.json appeared in R2 meanwhile; left as it is`);
+      await takeBack();
+      return null;
+    }
+    await r2.put(latestKey(channel), Buffer.from(json), JSON_TYPE);
+    log(`${channel}: ${latestKey(channel)} now names ${version} build ${info.build}`);
+
+    for (const k of cleanupKeys(old, info, channel)) {
+      try {
+        await r2.delete(k);
+        log(`${channel}: deleted ${k}`);
+      } catch (e) {
+        warn(`${channel}: could not delete ${k} (${e.message}); the downloads are not affected`);
+      }
+    }
     return info;
   }
-  if (onlyIfNew && (await r2.get(latestKey(channel)))) {
-    warn(`${channel}: a latest.json appeared in R2 meanwhile; left as it is (the files uploaded above are not used)`);
-    return null;
-  }
-  await r2.put(latestKey(channel), Buffer.from(json), JSON_TYPE);
-  log(`${channel}: ${latestKey(channel)} now names ${version} build ${info.build}`);
-
-  for (const k of cleanupKeys(old, info, channel)) {
-    try {
-      await r2.delete(k);
-      log(`${channel}: deleted ${k}`);
-    } catch (e) {
-      warn(`${channel}: could not delete ${k} (${e.message}); the downloads are not affected`);
-    }
-  }
-  return info;
 }
 
 /**
@@ -275,7 +384,7 @@ export async function seed({ r2, fetchLive, skip = [], dryRun = false, log = con
     else {
       const stored = await r2.get(latestKey(channel));
       if (stored) {
-        const problem = await compareWithSite(channel, stored, fetchLive, log);
+        const problem = await compareWithSite(channel, stored, fetchLive, log, warn);
         if (problem && channel === "stable") problems.push(problem);
         else if (problem) warn(problem);
         done[channel] = "already in R2";
@@ -324,7 +433,7 @@ export async function seed({ r2, fetchLive, skip = [], dryRun = false, log = con
 
 // A channel R2 already has, against the site's: a message when R2's latest.json is broken or the site
 // offers a newer build, else null. Once the site serves R2 the two are the same.
-async function compareWithSite(channel, stored, fetchLive, log) {
+async function compareWithSite(channel, stored, fetchLive, log, warn) {
   let inR2;
   try {
     inR2 = parseLatest(stored, channel, true);
@@ -332,7 +441,15 @@ async function compareWithSite(channel, stored, fetchLive, log) {
     if (!(e instanceof DownloadsError)) throw e;
     return `${channel}: the latest.json in R2 is not valid (${e.message}). Publish the channel again by hand (downloads.mjs publish --channel ${channel} ...).`;
   }
-  const raw = await fetchLive(CHANNELS[channel] + "latest.json");
+  // R2 has the channel, so nothing needs copying: a site that can't be reached now must not stop the publish of
+  // the other channel.
+  let raw;
+  try {
+    raw = await fetchLive(CHANNELS[channel] + "latest.json");
+  } catch (e) {
+    warn(`${channel}: already in R2 (build ${inR2.build}), left as it is; not compared with the site (${e.message})`);
+    return null;
+  }
   let live = null;
   try {
     live = raw ? parseLatest(raw, channel, false) : null;

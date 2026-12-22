@@ -67,6 +67,8 @@ data class HistoryEntry(
     val regenKwh: Double? = null,
     /** Charge: readings taken about every 10 s, for the charging curve. Only the latest charges keep them. */
     val samples: List<ChargeSample>? = null,
+    /** Charge: readings were missing for so long that [kwh] is too low to measure the battery with. */
+    val incomplete: Boolean = false,
 ) {
     val minutes: Long get() = (end - start) / 60_000
     val whPerKm: Double? get() = distanceKm?.takeIf { it >= 0.5 }?.let { kwh * 1000 / it }
@@ -74,7 +76,7 @@ data class HistoryEntry(
     /** Usable capacity implied by this charge: kWh in / fraction of the battery added. */
     val impliedCapacityKwh: Double?
         get() {
-            if (kind != EntryKind.Charge || socStart == null || socEnd == null) return null
+            if (kind != EntryKind.Charge || incomplete || socStart == null || socEnd == null) return null
             val delta = socEnd - socStart
             return if (delta >= 20) kwh / (delta / 100) else null
         }
@@ -98,8 +100,15 @@ class Tracker {
 
     private var lastTime: Long? = null
     private var lastOdo: Double? = null
+    private var lastOdoAt = 0L
+    /** Whether the odometer has been read since the last [flush]: right after waking up the car may not give it yet. */
+    private var odoRead = false
     private var lastMoveAt: Long? = null
     private var driveStartOdo: Double? = null
+    /** [currentDrive] as it was when the odometer last moved: the drive ends there, not after the idle wait. */
+    private var driveAtLastMove: HistoryEntry? = null
+    private var lastPower: Double? = null
+    private var lastPowerAt = 0L
     private var chargeEvidence = 0
     private var stopEvidence = 0
     private val samples = ChargeSamples()
@@ -111,10 +120,15 @@ class Tracker {
         lastTime = now
 
         val odo = s.odometerKm
+        val prevOdo = lastOdo
+        val prevOdoAt = lastOdoAt
         if (odo != null) {
-            val prev = lastOdo
-            if (prev != null && odo > prev + 0.005 && odo - prev < 50) lastMoveAt = now
+            // The first reading after a long time disconnected is only a baseline: the car moved, but not just now.
+            val baseline = !odoRead && now - prevOdoAt >= DRIVE_IDLE_MS
+            odoRead = true
+            if (prevOdo != null && !baseline && odo > prevOdo + 0.005 && odo - prevOdo < 50) lastMoveAt = now
             lastOdo = odo
+            lastOdoAt = now
         }
         val movingRecently = lastMoveAt?.let { now - it < DRIVE_IDLE_MS } ?: false
         val movedLastMinute = lastMoveAt?.let { now - it < 60_000 } ?: false
@@ -124,7 +138,7 @@ class Tracker {
         if (mode != Mode.Charging) {
             chargeEvidence = if (power != null && power > CHARGE_START_KW && !movedLastMinute) chargeEvidence + 1 else 0
             if (chargeEvidence >= 3) {
-                currentDrive?.let { finished.add(finishDrive(it, now, s)) }
+                currentDrive?.let { finished.add(driveAtLastMove ?: it) }
                 currentDrive = null
                 mode = Mode.Charging
                 stopEvidence = 0
@@ -134,7 +148,11 @@ class Tracker {
         } else {
             stopEvidence = if (power == null || power < CHARGE_STOP_KW) stopEvidence + 1 else 0
             if (stopEvidence >= 3 || movedLastMinute) {
-                currentCharge?.let { finished.add(finishCharge(it).copy(end = now, socEnd = s.soc ?: it.socEnd)) }
+                currentCharge?.let {
+                    // Readings missing right before the end: the charge % includes them, the kWh don't.
+                    val missed = now - lastPowerAt > 60_000
+                    finished.add(finishCharge(it).copy(end = now, socEnd = s.soc ?: it.socEnd, incomplete = it.incomplete || missed))
+                }
                 currentCharge = null
                 mode = Mode.Parked
                 chargeEvidence = 0
@@ -145,10 +163,12 @@ class Tracker {
         if (mode != Mode.Charging) {
             if (movingRecently && currentDrive == null) {
                 currentDrive = HistoryEntry(EntryKind.Drive, now, now, s.soc, s.soc, 0.0, distanceKm = 0.0, regenKwh = 0.0)
-                driveStartOdo = odo
+                // The odometer as it was before this first movement, unless that reading is old.
+                driveStartOdo = prevOdo?.takeIf { lastMoveAt == now && now - prevOdoAt <= 60_000 } ?: lastOdo
+                driveAtLastMove = null
                 mode = Mode.Driving
             } else if (!movingRecently && currentDrive != null) {
-                finished.add(finishDrive(currentDrive!!, now, s))
+                finished.add(driveAtLastMove ?: currentDrive!!)
                 currentDrive = null
                 mode = Mode.Parked
             }
@@ -156,17 +176,28 @@ class Tracker {
 
         // Energy.
         val hours = dtMs / 3_600_000.0
+        if (power != null) currentCharge?.let { c ->
+            // Since the last power reading: usually 2 s, but a fault scan or a sleeping phone leaves gaps.
+            val gapMs = if (c.start == now) dtMs else now - lastPowerAt
+            // Up to 10 minutes are filled with the average power. After a longer gap, or if charging stopped
+            // somewhere in it, nobody knows how much went in.
+            val unknown = gapMs > CHARGE_GAP_MS || (gapMs > 60_000 && power < CHARGE_STOP_KW)
+            val kw = if (gapMs > 60_000) (power + (lastPower ?: power)) / 2 else power
+            currentCharge = c.copy(
+                end = now,
+                socEnd = s.soc ?: c.socEnd,
+                kwh = c.kwh + if (unknown) 0.0 else maxOf(kw, 0.0) * maxOf(gapMs, 0L) / 3_600_000.0,
+                peakKw = maxOf(c.peakKw ?: 0.0, power),
+                fast = c.fast || power > DC_FAST_KW,
+                incomplete = c.incomplete || unknown,
+            )
+            samples.add(ChargeSample(now, s.soc, power, s.tempAvg))
+        }
+        if (power != null) {
+            lastPower = power
+            lastPowerAt = now
+        }
         if (power != null && hours > 0) {
-            currentCharge?.let { c ->
-                currentCharge = c.copy(
-                    end = now,
-                    socEnd = s.soc ?: c.socEnd,
-                    kwh = c.kwh + maxOf(power, 0.0) * hours,
-                    peakKw = maxOf(c.peakKw ?: 0.0, power),
-                    fast = c.fast || power > DC_FAST_KW,
-                )
-            }
-            if (currentCharge != null) samples.add(ChargeSample(now, s.soc, power, s.tempAvg))
             currentDrive?.let { d ->
                 currentDrive = d.copy(
                     end = now,
@@ -177,20 +208,26 @@ class Tracker {
                 )
             }
         }
+        if (lastMoveAt == now) driveAtLastMove = currentDrive?.let { finishDrive(it, now, s) }
         return finished
     }
 
-    /** Ends any open session, e.g. when the adapter disconnects. */
+    /**
+     * Ends any open session, e.g. when the adapter disconnects. The last odometer reading and movement stay
+     * known, so a drive goes on straight after a short drop; [update] checks how old they are.
+     */
     fun flush(now: Long): List<HistoryEntry> {
         val out = mutableListOf<HistoryEntry>()
         currentCharge?.let { out.add(finishCharge(it).copy(end = now)) }
-        currentDrive?.let { out.add(it.copy(end = now)) }
+        currentDrive?.let { out.add(driveAtLastMove ?: it.copy(end = now)) }
         currentCharge = null
         currentDrive = null
+        driveAtLastMove = null
         mode = Mode.Parked
         chargeEvidence = 0
         stopEvidence = 0
         lastTime = null
+        odoRead = false
         return out.filter { it.end - it.start >= 60_000 }
     }
 
@@ -213,6 +250,8 @@ class Tracker {
         const val CHARGE_STOP_KW = 0.3
         const val DC_FAST_KW = 11.5
         const val DRIVE_IDLE_MS = 180_000L
+        /** Missing readings during a charge are filled in up to this long. */
+        const val CHARGE_GAP_MS = 600_000L
     }
 }
 
@@ -234,9 +273,13 @@ fun regenTotals(history: List<HistoryEntry>): Pair<Double, Double>? {
     return drives.sumOf { it.regenKwh!! } to drives.sumOf { it.kwh }
 }
 
+/** The usable capacities [measuredCapacityKwh] is worked out from: charges that added at least 20%, without impossible values. */
+fun capacitySamplesKwh(history: List<HistoryEntry>): List<Double> =
+    history.mapNotNull { it.impliedCapacityKwh }.filter { it in 40.0..140.0 }
+
 /** Median usable capacity implied by charges that added at least 20%. */
 fun measuredCapacityKwh(history: List<HistoryEntry>): Double? {
-    val values = history.mapNotNull { it.impliedCapacityKwh }.filter { it in 40.0..140.0 }.sorted()
+    val values = capacitySamplesKwh(history).sorted()
     if (values.isEmpty()) return null
     return values[values.size / 2]
 }

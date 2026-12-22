@@ -41,8 +41,10 @@ object Abrp {
         return tlm
     }
 
-    /** Returns null on success or a short message for the UI. */
-    suspend fun send(tlm: JSONObject, settings: Settings, s: Strings): String? = withContext(Dispatchers.IO) {
+    /** How one update went: [error] is null on success or a short message for the UI. [rejected]: ABRP refused the token or key. */
+    data class Result(val error: String?, val rejected: Boolean = false)
+
+    suspend fun send(tlm: JSONObject, settings: Settings, s: Strings): Result = withContext(Dispatchers.IO) {
         val query = "token=" + enc(settings.abrpToken.trim()) + "&api_key=" + enc(settings.abrpKey.trim())
         val body = "tlm=" + enc(tlm.toString())
         var conn: HttpURLConnection? = null
@@ -58,15 +60,15 @@ object Abrp {
             val code = conn.responseCode
             val text = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
             when {
-                code == 401 || code == 403 -> s.get(R.string.abrp_rejected)
-                code !in 200..299 -> s.get(R.string.abrp_error, code)
-                text.contains("\"status\": \"ok\"") || text.contains("\"status\":\"ok\"") -> null
-                else -> JSONObject(text).optString("error").ifBlank { s.get(R.string.abrp_not_accepted) }
+                code == 401 || code == 403 -> Result(s.get(R.string.abrp_rejected), rejected = true)
+                code !in 200..299 -> Result(s.get(R.string.abrp_error, code))
+                text.contains("\"status\": \"ok\"") || text.contains("\"status\":\"ok\"") -> Result(null)
+                else -> Result(JSONObject(text).optString("error").ifBlank { s.get(R.string.abrp_not_accepted) })
             }
         } catch (_: UnknownHostException) {
-            s.get(R.string.abrp_no_internet)
+            Result(s.get(R.string.abrp_no_internet))
         } catch (e: Exception) {
-            e.message ?: s.get(R.string.abrp_unreachable)
+            Result(e.message ?: s.get(R.string.abrp_unreachable))
         } finally {
             conn?.disconnect()
         }
@@ -77,5 +79,44 @@ object Abrp {
         var f = 1.0
         repeat(d) { f *= 10 }
         return Math.round(v * f) / f
+    }
+}
+
+/**
+ * When the next ABRP update may go out: one at a time, less often after failures, and not at all
+ * once ABRP refused the token or key, until they change or the user connects again.
+ */
+class AbrpPacer {
+    private var busy = false
+    private var last = 0L
+    private var failures = 0
+    private var refused: String? = null
+
+    /** The user connected again: a fresh try, whatever happened before. */
+    fun reset() {
+        last = 0L
+        failures = 0
+        refused = null
+    }
+
+    /** Whether to send now. [account] is the token and key in use. True counts as sent: [finished] must follow. */
+    fun start(now: Long, everyMs: Long, account: String): Boolean {
+        if (busy || account == refused || now - last < gap(everyMs)) return false
+        busy = true
+        last = now
+        return true
+    }
+
+    fun finished(result: Abrp.Result, account: String) {
+        busy = false
+        failures = if (result.error == null) 0 else failures + 1
+        refused = if (result.rejected) account else null
+    }
+
+    /** Doubles with each failure in a row, up to [MAX_GAP_MS]. */
+    private fun gap(everyMs: Long): Long = (everyMs shl failures.coerceAtMost(6)).coerceAtMost(maxOf(everyMs, MAX_GAP_MS))
+
+    private companion object {
+        const val MAX_GAP_MS = 2 * 60_000L
     }
 }

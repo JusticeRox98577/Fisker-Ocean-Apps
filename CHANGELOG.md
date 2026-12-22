@@ -2,7 +2,7 @@
 
 Each `## x.y.z` section is used as the release notes for that version.
 
-## Unreleased
+## 3.5.0
 
 * The apps now use the Driftwood look: Shell and white by day and deep sea at night (following the
   phone's setting), the Sora and Nunito Sans fonts, a beach header on the Live tab with its text on a

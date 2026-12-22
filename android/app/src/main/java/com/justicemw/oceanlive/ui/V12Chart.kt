@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.justicemw.oceanlive.car.V12Log
 import com.justicemw.oceanlive.car.V12Mode
 import com.justicemw.oceanlive.car.V12Sample
+import com.justicemw.oceanlive.car.graphBucketMs
 
 /**
  * Draws the 12V graph on a plain Android canvas, so the screen and the shared
@@ -20,6 +21,21 @@ object V12Chart {
     private const val ASLEEP_GAP_MS = 70 * 60_000L
     /** How long one driving or charging reading shades the background at most. */
     private const val BAND_MS = 10 * 60_000L
+    private const val MAX_ASLEEP_DOTS = 400
+
+    /**
+     * The longest gap the line still crosses. On a long range the readings are thinned to one or two per bucket
+     * ([graphBucketMs]), so neighbours are up to two buckets apart: that much is always joined (it's a few pixels).
+     */
+    fun joinGapMs(asleep: Boolean, from: Long, to: Long): Long =
+        maxOf(if (asleep) ASLEEP_GAP_MS else AWAKE_GAP_MS, 2 * graphBucketMs(from, to))
+
+    /** The asleep readings to draw as dots: every one, or every second, third... when there are too many. */
+    fun asleepDots(samples: List<V12Sample>): List<V12Sample> {
+        val asleep = samples.filter { it.mode == V12Mode.Asleep }
+        val step = (asleep.size + MAX_ASLEEP_DOTS - 1) / MAX_ASLEEP_DOTS
+        return if (step <= 1) asleep else asleep.filterIndexed { i, _ -> i % step == 0 }
+    }
 
     fun restColor(volts: Double): Color = when {
         volts >= V12Log.LOW_VOLTS -> Good
@@ -80,17 +96,14 @@ object V12Chart {
             val a = samples[i - 1]
             val b = samples[i]
             val asleep = a.mode == V12Mode.Asleep && b.mode == V12Mode.Asleep
-            if (b.time - a.time > if (asleep) ASLEEP_GAP_MS else AWAKE_GAP_MS) continue
+            if (b.time - a.time > joinGapMs(asleep, from, to)) continue
             line.color = (if (asleep) Violet else Aqua).toArgb()
             c.drawLine(x(a.time), y(a.volts), x(b.time), y(b.volts), line)
         }
 
         // Readings while asleep as small violet dots; resting readings as larger dots coloured by health.
-        val asleep = samples.filter { it.mode == V12Mode.Asleep }
-        if (asleep.size <= 400) {
-            fill.color = Violet.toArgb()
-            asleep.forEach { c.drawCircle(x(it.time), y(it.volts), 2 * dp, fill) }
-        }
+        fill.color = Violet.toArgb()
+        asleepDots(samples).forEach { c.drawCircle(x(it.time), y(it.volts), 2 * dp, fill) }
         val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * dp; color = CardBg.toArgb() }
         samples.filter { it.resting }.forEach {
             fill.color = restColor(it.volts).toArgb()

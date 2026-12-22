@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import UIKit
 import WidgetKit
 
 /// Lets something through at most once per interval.
@@ -69,6 +70,14 @@ enum Glance {
             updatedAt: state.lastUpdate.map(Format.date) ?? now)
     }
 
+    /// Whether the widget should be redrawn. iPhone allows an app in the background only a few dozen a day, so then
+    /// it is every quarter of an hour, or a minute after the car starts or stops driving or charging.
+    static func reloadsWidget(sinceLast gap: TimeInterval?, background: Bool, modeChanged: Bool) -> Bool {
+        guard let gap else { return true }
+        if gap < 60 { return false }
+        return !background || modeChanged || gap >= 15 * 60
+    }
+
     /// Whether two activity states show the same values (the time stamp aside).
     static func sameValues(_ a: ChargeActivityAttributes.ContentState, _ b: ChargeActivityAttributes.ContentState) -> Bool {
         var a = a
@@ -86,7 +95,8 @@ final class LiveActivityController {
     private var activityPush = Throttle(5)
     private var startRetry = Throttle(60)
     private var widgetWrite = Throttle(30)
-    private var widgetReload = Throttle(60)
+    private var widgetReloadedAt: Date?
+    private var widgetMode: Mode?
     private var widgetShowsLive = false
 
     init() {
@@ -100,26 +110,36 @@ final class LiveActivityController {
         let now = Date()
         if state.mode == .charging {
             let content = Glance.content(state, settings, history, now: now)
+            // iPhone ends an activity after 8 hours: start a new one (that only works with the app on screen).
+            if activity?.activityState == .ended { activity = nil }
             if activity == nil {
                 start(content, adapter: state.adapterName, now: now)
-            } else {
+            } else if activity?.activityState != .dismissed {
+                // Swiped away: left alone for the rest of this charge.
                 push(content, now: now)
             }
         } else {
-            end()
+            end(finished: true)
         }
         if widgetWrite.ready(now) {
             Glance.widgetData(state, settings, history, connected: true, now: now).save()
             widgetShowsLive = true
-            if widgetReload.ready(now) { reloadWidget(now) }
+            if Glance.reloadsWidget(sinceLast: widgetReloadedAt.map { now.timeIntervalSince($0) },
+                                    background: UIApplication.shared.applicationState == .background,
+                                    modeChanged: widgetMode != state.mode) {
+                reloadWidget(now)
+                widgetMode = state.mode
+            }
         }
     }
 
-    /// The adapter disconnected or the user disconnected: end the activity and show the widget as offline.
+    /// The adapter disconnected or the user disconnected: end the activity and show the widget as offline. The car
+    /// may well be charging still, so the activity goes away without saying the charge finished.
     func onDisconnected(_ state: CarState, settings: Settings, history: [HistoryEntry]) {
-        end()
+        end(finished: false)
         guard widgetShowsLive else { return }
         widgetShowsLive = false
+        widgetMode = nil
         let now = Date()
         Glance.widgetData(state, settings, history, connected: false, now: now).save()
         widgetWrite.mark(now)
@@ -153,21 +173,25 @@ final class LiveActivityController {
         Task { await activity.update(update) }
     }
 
-    private func end() {
+    private func end(finished: Bool) {
         guard let activity else { return }
         self.activity = nil
-        var finished = lastContent
-        finished?.charging = false
-        finished?.powerKw = nil
-        finished?.minutesToTarget = nil
+        var last = lastContent
         lastContent = nil
-        let content = finished.map { ActivityContent(state: $0, staleDate: nil) }
+        guard finished else {
+            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+            return
+        }
+        last?.charging = false
+        last?.powerKw = nil
+        last?.minutesToTarget = nil
+        let content = last.map { ActivityContent(state: $0, staleDate: nil) }
         // Leave the finished charge on the lock screen for a little while.
         Task { await activity.end(content, dismissalPolicy: .after(Date().addingTimeInterval(15 * 60))) }
     }
 
     private func reloadWidget(_ now: Date) {
-        widgetReload.mark(now)
+        widgetReloadedAt = now
         WidgetCenter.shared.reloadTimelines(ofKind: OceanShared.widgetKind)
     }
 }

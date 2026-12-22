@@ -59,8 +59,14 @@ struct Settings: Codable, Equatable {
     var v12WatchKeepConnected = false
     /// "Any questions?": include the car's latest readings and fault codes with each question.
     var askShareCar = true
-    /// Security Access: the user accepted the add-on EULA (owners are exempt).
-    var eulaAccepted = false
+    /// Security Access: the version of the add-on EULA that was accepted, and the account that accepted it
+    /// (owners are exempt). A changed agreement or another account asks again.
+    var eulaVersion = ""
+    var eulaAccount = ""
+
+    func eulaAccepted(version: String, account: String?) -> Bool {
+        eulaVersion == version && eulaAccount == (account ?? "")
+    }
 
     var usableKwh: Double { model == .custom ? customKwh : model.usableKwh }
     var abrpEnabled: Bool {
@@ -77,10 +83,16 @@ struct Settings: Codable, Equatable {
     /// The token and key as they were when the settings were loaded, to tell later edits from values not read yet.
     private static var loadedToken = ""
     private static var loadedKey = ""
+    /// The token and key as they are in the Keychain, so saving another setting doesn't write them again.
+    private static var storedToken = ""
+    private static var storedKey = ""
 
     static func load() -> Settings {
         var s: Settings
-        if let data = UserDefaults.standard.data(forKey: key), let saved = try? JSONDecoder().decode(Settings.self, from: data) {
+        let defaults = UserDefaults.standard
+        // Must come before anything reads the Keychain or saves settings on a new install.
+        _ = SecretStore.clearLeftovers()
+        if let data = defaults.data(forKey: key), let saved = try? JSONDecoder().decode(Settings.self, from: data) {
             s = saved
         } else {
             // Carry over the adapter saved by Ocean Live 3.0.
@@ -99,24 +111,31 @@ struct Settings: Codable, Equatable {
         Self.plainPending = hadPlain
         Self.loadedToken = abrpToken
         Self.loadedKey = abrpKey
-        guard let token = SecretStore.get(SecretStore.tokenAccount), let key = SecretStore.get(SecretStore.keyAccount) else {
+        guard let (token, key) = Self.readSecrets() else {
             // Keychain locked: use what the JSON has for now and try again with retrySecrets().
             Self.secretsLoaded = false
             return
         }
-        Self.secretsLoaded = true
         if !token.isEmpty || !hadPlain { abrpToken = token }
         if !key.isEmpty || !hadPlain { abrpKey = key }
         if hadPlain { save() }
     }
 
+    /// The token and key in the Keychain, or nil when it can't be read yet or still holds an earlier install's.
+    private static func readSecrets() -> (token: String, key: String)? {
+        guard SecretStore.clearLeftovers(),
+              let token = SecretStore.get(SecretStore.tokenAccount),
+              let key = SecretStore.get(SecretStore.keyAccount) else { return nil }
+        secretsLoaded = true
+        storedToken = token
+        storedKey = key
+        return (token, key)
+    }
+
     /// The Keychain couldn't be read at load (before the first unlock): read it now that it may be unlocked.
     /// A token or key typed in since then is kept and saved to it. Returns whether the settings changed.
     mutating func retrySecrets() -> Bool {
-        guard !Self.secretsLoaded,
-              let token = SecretStore.get(SecretStore.tokenAccount),
-              let key = SecretStore.get(SecretStore.keyAccount) else { return false }
-        Self.secretsLoaded = true
+        guard !Self.secretsLoaded, let (token, key) = Self.readSecrets() else { return false }
         let before = self
         if abrpToken == Self.loadedToken && !token.isEmpty { abrpToken = token }
         if abrpKey == Self.loadedKey && !key.isEmpty { abrpKey = key }
@@ -126,9 +145,14 @@ struct Settings: Codable, Equatable {
 
     func save() {
         if Self.secretsLoaded {
-            let stored = SecretStore.set(abrpToken, for: SecretStore.tokenAccount)
-                && SecretStore.set(abrpKey, for: SecretStore.keyAccount)
-            if stored { Self.plainPending = false }
+            // Only when they changed: this also runs for every step of a slider.
+            if abrpToken != Self.storedToken, SecretStore.set(abrpToken, for: SecretStore.tokenAccount) {
+                Self.storedToken = abrpToken
+            }
+            if abrpKey != Self.storedKey, SecretStore.set(abrpKey, for: SecretStore.keyAccount) {
+                Self.storedKey = abrpKey
+            }
+            if abrpToken == Self.storedToken && abrpKey == Self.storedKey { Self.plainPending = false }
         } else if abrpToken != Self.loadedToken || abrpKey != Self.loadedKey {
             // Typed in while the Keychain can't be read: keep them in the JSON until they reach it.
             Self.plainPending = true
@@ -140,7 +164,7 @@ struct Settings: Codable, Equatable {
         case adapterId, adapterName, autoStart, keepScreenOn, useMiles, useFahrenheit, model, customKwh
         case alertsOn, alertHigh, alertLow, alertStop, healthAlerts, abrpToken, abrpKey, abrpEverySec, abrpLocation
         case flipCurrent, currency, homePrice, dcPrice, v12Watch, v12WatchMinutes, v12WatchKeepConnected
-        case askShareCar, eulaAccepted
+        case askShareCar, eulaVersion, eulaAccount
     }
 
     /// Everything but the ABRP token and key, which are in the Keychain (unless they couldn't be moved there yet).
@@ -173,7 +197,8 @@ struct Settings: Codable, Equatable {
         try c.encode(v12WatchMinutes, forKey: .v12WatchMinutes)
         try c.encode(v12WatchKeepConnected, forKey: .v12WatchKeepConnected)
         try c.encode(askShareCar, forKey: .askShareCar)
-        try c.encode(eulaAccepted, forKey: .eulaAccepted)
+        try c.encode(eulaVersion, forKey: .eulaVersion)
+        try c.encode(eulaAccount, forKey: .eulaAccount)
     }
 
     // Decode field by field so settings saved by an older version keep working when fields are added.
@@ -207,6 +232,7 @@ struct Settings: Codable, Equatable {
         v12WatchMinutes = V12Watch.interval(try c.decodeIfPresent(Int.self, forKey: .v12WatchMinutes) ?? d.v12WatchMinutes)
         v12WatchKeepConnected = try c.decodeIfPresent(Bool.self, forKey: .v12WatchKeepConnected) ?? d.v12WatchKeepConnected
         askShareCar = try c.decodeIfPresent(Bool.self, forKey: .askShareCar) ?? d.askShareCar
-        eulaAccepted = try c.decodeIfPresent(Bool.self, forKey: .eulaAccepted) ?? d.eulaAccepted
+        eulaVersion = try c.decodeIfPresent(String.self, forKey: .eulaVersion) ?? d.eulaVersion
+        eulaAccount = try c.decodeIfPresent(String.self, forKey: .eulaAccount) ?? d.eulaAccount
     }
 }

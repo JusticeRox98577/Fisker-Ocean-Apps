@@ -21,8 +21,9 @@ object Format {
         if (s.useMiles) "${n(it / KM_PER_MI, decimals)} mi" else "${n(it, decimals)} km"
     }
 
+    /** A drive that used no energy overall (long downhill) has no mi/kWh: null, not infinity or a negative figure. */
     fun efficiency(whPerKm: Double?, s: Settings): String? = whPerKm?.let {
-        if (s.useMiles) "${n(1000 / (it * KM_PER_MI), 2)} mi/kWh" else "${it.roundToInt()} Wh/km"
+        if (s.useMiles) (if (it > 0) "${n(1000 / (it * KM_PER_MI), 2)} mi/kWh" else null) else "${it.roundToInt()} Wh/km"
     }
 
     fun whPerKm(history: List<HistoryEntry>): Double = learnedWhPerKm(history) ?: DEFAULT_WH_PER_KM
@@ -53,6 +54,9 @@ object Format {
         hours < 48 -> "${hours.roundToInt()} h"
         else -> s.get(R.string.span_days, n(hours / 24, 1))
     }
+
+    /** A VIN with only its last 4 characters showing. */
+    fun maskedVin(vin: String): String = "…" + vin.takeLast(4)
 
     fun money(value: Double?, s: Settings): String? = value?.let { s.currency + n(it, 2) }
 }

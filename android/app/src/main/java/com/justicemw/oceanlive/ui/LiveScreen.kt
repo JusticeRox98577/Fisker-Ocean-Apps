@@ -85,8 +85,12 @@ fun LiveScreen(
 
     when (state.status) {
         Status.Scanning -> { ScanList(found, onConnect, onCancelScan); return }
-        Status.Connecting -> { Connecting(state.adapterName); return }
-        Status.Idle, Status.Error -> if (!showDash || state.status == Status.Error || state.resting) {
+        Status.Connecting -> {
+            Connecting(state.adapterName, onCancel = onDisconnect, top = if (showDash) 24.dp else 90.dp)
+            if (!showDash) return
+        }
+        // Always with a way to connect, also above the last readings kept after Disconnect.
+        Status.Idle, Status.Error -> {
             StartCard(state, settings, bluetoothOn, onScan, onConnectSaved, onUseMovedAdapter, onDismissMovedAdapter)
             if (!showDash) return
         }
@@ -264,7 +268,13 @@ private fun LiveLandscape(
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 8.dp)) {
                     when (state.status) {
                         Status.Scanning -> ScanList(found, onConnect, onCancelScan)
-                        Status.Connecting -> Connecting(state.adapterName, top = 24.dp)
+                        Status.Connecting -> {
+                            Connecting(state.adapterName, onCancel = onDisconnect, top = 24.dp)
+                            if (showDash) {
+                                Spacer(Modifier.height(10.dp))
+                                LandscapeDash(state, settings, history, parked, paneWidth, paneHeight, compact, onDisconnect, onOpen12v)
+                            }
+                        }
                         else -> {
                             val idle = state.status == Status.Idle || state.status == Status.Error
                             if (idle && (!showDash || state.status == Status.Error || state.resting)) {
@@ -439,12 +449,13 @@ private fun StartButtons(settings: Settings, onScan: () -> Unit, onConnectSaved:
 }
 
 @Composable
-private fun Connecting(name: String?, top: Dp = 90.dp) {
+private fun Connecting(name: String?, onCancel: () -> Unit, top: Dp) {
     Column(Modifier.fillMaxWidth().padding(top = top), horizontalAlignment = Alignment.CenterHorizontally) {
         CircularProgressIndicator(color = Aqua, strokeWidth = 3.dp, modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.connecting_to, name ?: stringResource(R.string.adapter_generic)), color = Ink, fontSize = 17.sp)
         Text(stringResource(R.string.connecting_hint), color = Dim, fontSize = 13.sp, textAlign = TextAlign.Center)
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel), color = Aqua) }
     }
 }
 

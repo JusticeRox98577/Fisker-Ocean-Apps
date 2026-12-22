@@ -104,7 +104,11 @@ class ChangeGuardTest {
     }
 
     @Test fun restartNeverOfferedForSafetyCriticalModules() {
-        val critical = setOf("ESP", "IBOOSTER", "EPS", "EPS2", "ACU", "VCU", "MCU_F", "MCU_R", "GW", "BMS")
+        val critical = setOf(
+            "ESP", "IBOOSTER", "EPS", "EPS2", "ACU", "VCU", "MCU_F", "MCU_R", "GW", "BMS",
+            // Driver assistance (its controller, camera and radars) and the steering column.
+            "HYDRA", "FCM", "MRR", "CMRR_FL", "CMRR_FR", "CMRR_RL", "CMRR_RR", "CIM",
+        )
         val byCode = Ecus.scanList.associateBy { it.code }
         for (code in critical) {
             val ecu = byCode.getValue(code)
@@ -115,6 +119,13 @@ class ChangeGuardTest {
         assertTrue(byCode.getValue("ICC").offersRestart)
         assertTrue(byCode.getValue("TBOX_EU").offersRestart)
         assertFalse(byCode.getValue("RAC").offersRestart)
+    }
+
+    @Test fun theTwoHoursStillCountAfterTheAppWasClosed() {
+        assertFalse(V12Watch.mayAutoResume(V12Watch.savedResume(t0, t0 + 60_000), t0 + 60_000))
+        assertTrue(V12Watch.mayAutoResume(V12Watch.savedResume(t0, t0 + V12Watch.AUTO_RESUME_MIN_MS), t0 + V12Watch.AUTO_RESUME_MIN_MS))
+        assertTrue(V12Watch.mayAutoResume(V12Watch.savedResume(0, t0), t0)) // nothing saved yet
+        assertTrue(V12Watch.mayAutoResume(V12Watch.savedResume(t0 + 1, t0), t0)) // saved while the phone's clock was ahead
     }
 
     @Test fun watchAutoResumesAtMostEveryTwoHours() {

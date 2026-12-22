@@ -3,6 +3,7 @@ package com.justicemw.oceanlive.car
 import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.bouncycastle.math.ec.rfc8032.Ed25519
@@ -10,9 +11,10 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.SecureRandom
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -22,9 +24,10 @@ import javax.crypto.spec.GCMParameterSpec
  * SuperNova remote commands from this phone (Oceanlive-nova docs/nrf.md).
  *
  * The phone has its own Ed25519 key. Pairing: the car screen shows a code; this phone sends its public
- * key with that code to hardware.oceanlive.org; the owner approves in the car; the car's nRF9151 keeps
- * the key. A command is signed here, carried by the server, and checked again by the car (this car, a
- * paired phone, never used before, at most 5 minutes old). The private key never leaves the phone.
+ * key with that code to hardware.oceanlive.org; the phone and the car screen show the same check code when
+ * the key arrived unchanged; the owner approves in the car; the car's nRF9151 keeps the key. A command is
+ * signed here, carried by the server, and checked again by the car (this car, a paired phone, never used
+ * before, at most 5 minutes old). The private key never leaves the phone.
  */
 object NovaCommands {
     const val LOCK = 1
@@ -32,10 +35,20 @@ object NovaCommands {
     const val CLIMATE_ON = 3
     const val CLIMATE_OFF = 4
     const val LIGHTS = 5
+    /** A command is good for 2 minutes. A parked box checks in only every 15 minutes or so, so it often misses one. */
     const val LIFE_S = 120L
+    /** How far ahead of the clock the car takes a counter (fw/lib/novacmd, NC_COUNTER_STEP). */
+    private const val COUNTS_AHEAD = 1000L
 
-    /** Counters only go up, across phones too: 4 per second since 2023-11-14 (fits until 2057). */
-    fun counter(nowS: Long, last: Long): Long = maxOf(last + 1, (nowS - 1_700_000_000L) * 4)
+    /**
+     * Counters only go up, across phones too: 4 per second since 2023-11-14 (fits until 2057). A [last] far
+     * ahead of that came from a wrong clock and is ignored: the car and the server refuse the counters after it,
+     * because the car keeps one counter for all its phones and it would shut the others out.
+     */
+    fun counter(nowS: Long, last: Long): Long {
+        val byTime = (nowS - 1_700_000_000L) * 4
+        return if (last - byTime > COUNTS_AHEAD) byTime else maxOf(last + 1, byTime)
+    }
 
     /** The 104-byte command (fw/lib/novacmd layout): body 40 bytes + Ed25519 signature. */
     fun build(seed: ByteArray, uid: ByteArray, slot: Int, action: Int, counter: Long, nowS: Long, arg: Int = 0): ByteArray {
@@ -60,9 +73,32 @@ object NovaCommands {
 
     /** Signature for GET /api/box/status: Ed25519 over "nova-status:<uid>:<t>". */
     fun statusSig(seed: ByteArray, uidHex: String, t: Long): ByteArray {
-        val m = "nova-status:$uidHex:$t".toByteArray()
+        return sign(seed, "nova-status:$uidHex:$t")
+    }
+
+    /** Signature for POST /api/box/unpair: Ed25519 over "nova-unpair:<uid>:<t>". */
+    fun unpairSig(seed: ByteArray, uidHex: String, t: Long): ByteArray = sign(seed, "nova-unpair:$uidHex:$t")
+
+    private fun sign(seed: ByteArray, text: String): ByteArray {
+        val m = text.toByteArray()
         return ByteArray(64).also { Ed25519.sign(seed, 0, m, 0, m.size, it, 0) }
     }
+
+    private const val CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // no 0/O, 1/I
+
+    /**
+     * What the phone and the car screen both show while pairing. Each works it out itself from the pairing
+     * [code] and the phone's public key (the car screen: BoxApi.checkCode), so a key swapped on the way, or
+     * another phone using the code, gives another one. 60 bits: too many to find a key that matches.
+     */
+    fun checkCode(code: String, publicKey: ByteArray): String {
+        val h = MessageDigest.getInstance("SHA-256").digest("nova-pair:$code:${hex(publicKey)}".toByteArray())
+        return h.take(12).map { CODE_CHARS[it.toInt() and 31] }.joinToString("").chunked(4).joinToString("-")
+    }
+
+    /** Whether [e] means the stored key can never be opened again, not that the Keystore is busy or restarting. */
+    fun keyIsLost(e: Exception): Boolean =
+        e is KeyPermanentlyInvalidatedException || e is AEADBadTagException || e is IllegalArgumentException
 
     fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
     fun unhex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
@@ -86,9 +122,12 @@ class NovaPhone(private val context: Context) {
     /** An answer from the server that isn't 2xx. */
     class ServerError(val code: Int, message: String) : Exception(message)
 
+    /** The Keystore key; null when there is none. */
+    private fun storedAes(): SecretKey? =
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(ALIAS, null) as? SecretKey
+
     private fun aes(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        storedAes()?.let { return it }
         val g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         g.init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
@@ -98,21 +137,24 @@ class NovaPhone(private val context: Context) {
     /**
      * The phone's Ed25519 seed, made on first use. If the stored seed can't be opened any more (the
      * Keystore key was lost or invalidated, e.g. by an OS upgrade), a new seed is made and the old
-     * pairing is dropped, since the car only knows the old key: the owner pairs again.
+     * pairing is dropped, since the car only knows the old key: the owner pairs again. When the Keystore
+     * only fails for now, the pairing stays and this throws: the next call tries again.
      */
     @Synchronized
     fun seed(): ByteArray {
         prefs.getString("key", null)?.let { stored ->
             try {
                 val raw = Base64.decode(stored, Base64.NO_WRAP)
-                val c = Cipher.getInstance("AES/GCM/NoPadding")
-                c.init(Cipher.DECRYPT_MODE, aes(), GCMParameterSpec(128, raw, 0, 12))
-                return c.doFinal(raw, 12, raw.size - 12)
-            } catch (e: GeneralSecurityException) {
-                dropKey()
-            } catch (e: IllegalArgumentException) {
-                dropKey()
+                storedAes()?.let { key ->
+                    val c = Cipher.getInstance("AES/GCM/NoPadding")
+                    c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, raw, 0, 12))
+                    return c.doFinal(raw, 12, raw.size - 12)
+                }
+            } catch (e: Exception) {
+                val inUse = uid != null || pendingCode != null
+                if (inUse && !NovaCommands.keyIsLost(e)) throw IllegalStateException("This phone's key store didn't answer. Try again. If it keeps failing, forget this car and pair again.", e)
             }
+            dropKey()
         }
         val seed = ByteArray(32).also { SecureRandom().nextBytes(it) }
         val c = Cipher.getInstance("AES/GCM/NoPadding")
@@ -134,18 +176,22 @@ class NovaPhone(private val context: Context) {
 
     private fun call(path: String, body: JSONObject? = null): JSONObject {
         val c = URL(BASE + path).openConnection() as HttpURLConnection
-        c.connectTimeout = 15_000
-        c.readTimeout = 15_000
-        if (body != null) {
-            c.requestMethod = "POST"
-            c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json")
-            c.outputStream.use { it.write(body.toString().toByteArray()) }
+        try {
+            c.connectTimeout = 15_000
+            c.readTimeout = 15_000
+            if (body != null) {
+                c.requestMethod = "POST"
+                c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json")
+                c.outputStream.use { it.write(body.toString().toByteArray()) }
+            }
+            val ok = c.responseCode in 200..299
+            val j = JSONObject((if (ok) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: "{}")
+            if (!ok) throw ServerError(c.responseCode, j.optString("error", "HTTP ${c.responseCode}"))
+            return j
+        } finally {
+            c.disconnect()
         }
-        val ok = c.responseCode in 200..299
-        val j = JSONObject((if (ok) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: "{}")
-        if (!ok) throw ServerError(c.responseCode, j.optString("error", "HTTP ${c.responseCode}"))
-        return j
     }
 
     /** Stop waiting on the code (the car screen can start a new one). */
@@ -171,6 +217,9 @@ class NovaPhone(private val context: Context) {
         prefs.edit().putString("pendingCode", clean).apply()
     }
 
+    /** The check code for the pairing this phone waits on: the car screen must show the same one. */
+    fun pairingCheck(): String? = pendingCode?.let { NovaCommands.checkCode(it, NovaCommands.publicKey(seed())) }
+
     /** "waiting", "requested", "paired", "refused", "expired" or "none"; on "paired" the car and slot are kept. */
     fun pairingStatus(): String {
         val code = pendingCode ?: return if (paired) "paired" else "none"
@@ -194,9 +243,10 @@ class NovaPhone(private val context: Context) {
         val u = uid ?: throw IllegalStateException("not paired")
         val now = System.currentTimeMillis() / 1000
         val counter = NovaCommands.counter(now, prefs.getLong("counter", 0))
-        prefs.edit().putLong("counter", counter).apply()
         val cmd = NovaCommands.build(seed(), NovaCommands.unhex(u), slot, action, counter, now)
         call("/api/box/command", JSONObject().put("uid", u).put("cmd", NovaCommands.hex(cmd)))
+        // only once the server took it: one made with a wrong clock is refused and doesn't count
+        prefs.edit().putLong("counter", counter).apply()
     }
 
     /** The car's last check-in (GET /api/box/status) and the latest commands from any paired phone. */
@@ -217,10 +267,23 @@ class NovaPhone(private val context: Context) {
         data class Command(val action: Int, val counter: Long, val sent: Long, val result: Int?)
 
         val lastResult get() = commands.firstOrNull()?.result
-        /** Checked in within the last 3 minutes (it checks in every minute or so while it has signal). */
-        fun online(now: Long = System.currentTimeMillis()) = lastSeen > 0 && now - lastSeen < 180_000
+        /** Whether the box still checks in as it should: how long it may be quiet depends on the box and the car. */
+        fun online(now: Long = System.currentTimeMillis()) = lastSeen > 0 && now - lastSeen < when {
+            isLight -> if (lightState == 2) QUIET_1_H else QUIET_6_H
+            ignition -> 3 * MINUTE
+            else -> QUIET_15_MIN
+        }
 
         companion object {
+            private const val MINUTE = 60_000L
+            // The longest time between two check-ins, with some room. A Harbor checks in every minute with the car on and
+            // every 15 minutes parked (it may miss one); a Buoy every 15 minutes with the car awake and every 4 hours
+            // parked (driftwood/docs/nrf.md), or every hour awake and every 6 hours parked when it is saving data
+            // (light/firmware ol_sched.c). The iPhone app has the same limits (Nova.swift, reach).
+            private const val QUIET_15_MIN = 35 * MINUTE
+            private const val QUIET_1_H = 65 * MINUTE
+            private const val QUIET_6_H = (6 * 60 + 30) * MINUTE
+
             /** A made-up Nova Light, parked, checked in a minute ago (the demo). */
             fun demoLight(now: Long = System.currentTimeMillis()) = Status(
                 now - 60_000, 12610, false, 0, 0.0, null, null, -97, 1, 0x00010000, emptyList(),
@@ -258,7 +321,22 @@ class NovaPhone(private val context: Context) {
         return Status.parse(call("/api/box/status?uid=$u&slot=$slot&t=$t&sig=$sig"))
     }
 
-    /** Unpair and start over: the next pairing uses a new key. */
+    /**
+     * Ends this phone's access on the server, which also frees its place on the box (a Buoy has 4). Call it before
+     * [forget], which drops the key this is signed with. Throws when the server can't be reached.
+     */
+    fun unpair() {
+        val u = uid ?: return
+        val t = System.currentTimeMillis() / 1000
+        val body = JSONObject().put("uid", u).put("slot", slot).put("t", t).put("sig", NovaCommands.hex(NovaCommands.unpairSig(seed(), u, t)))
+        try {
+            call("/api/box/unpair", body)
+        } catch (e: ServerError) {
+            if (e.code != 403) throw e // 403: the server no longer knows this phone, so there is nothing to end
+        }
+    }
+
+    /** Start over on this phone: the next pairing uses a new key. */
     fun forget() {
         prefs.edit().remove("demo").apply()
         dropKey()

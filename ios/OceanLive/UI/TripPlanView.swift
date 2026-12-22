@@ -9,7 +9,7 @@ import UIKit
 // ui/TripPlanScreen.kt and ui/TripMap.kt, and the same API as the /plan web page.
 
 /// The phone's position for "From: My location". Asks for permission the first time; a fix from the last
-/// 10 minutes is used as it is, else one fresh fix (up to 15 s).
+/// 5 minutes is used as it is, else one fresh fix (up to 15 s).
 @MainActor
 final class TripLocator: NSObject, CLLocationManagerDelegate {
     enum Outcome { case found(CLLocation), denied, failed }
@@ -37,7 +37,7 @@ final class TripLocator: NSObject, CLLocationManagerDelegate {
         case .notDetermined: return .failed
         default: return .denied
         }
-        if let last = manager.location, Date().timeIntervalSince(last.timestamp) < 600 { return .found(last) }
+        if let last = manager.location, Date().timeIntervalSince(last.timestamp) < 300 { return .found(last) }
         let fix = await withCheckedContinuation { (c: CheckedContinuation<CLLocation?, Never>) in
             fixWaiters.append(c)
             guard fixWaiters.count == 1 else { return }
@@ -96,12 +96,21 @@ final class TripPlanModel: ObservableObject {
     @Published var reserve = TripPlan.defaultReserve
     @Published var stops: [TripStop] = []
     @Published var chargers: [AlongCharger] = []
-    @Published var result: TripSuggestion?
+    @Published var result: TripSuggestion? {
+        didSet {
+            guard result?.polyline != oldValue?.polyline else { return }
+            line = result.map { TripPlan.thin(TripPlan.decodePolyline6($0.polyline)) } ?? []
+        }
+    }
+    /// The route line of `result`, decoded once for the map.
+    private(set) var line: [TripPoint] = []
     /// The owner changed the suggested stops: battery changes keep them.
     @Published var custom = false
     @Published var swapIndex = -1
     @Published var fastOnly = true
     @Published var planning = false
+    /// Waiting for the phone's position ("My location").
+    @Published private(set) var locating = false
     @Published var sending = false
     @Published var message: String?
     /// The trip as last sent (or opened from recent trips); edits go to it with If-Match.
@@ -109,6 +118,14 @@ final class TripPlanModel: ObservableObject {
     @Published var sentAt = Date.distantPast
     @Published var recent: [SavedTrip] = []
     private var seq = 0
+    /// The stops `result` is for, to go back to when planning other ones fails.
+    private var planned: (stops: [TripStop], custom: Bool) = ([], false)
+    /// Goes up when another trip takes this one's place, so a late answer to "send" isn't tied to the new one.
+    private var tripRound = 0
+    private var mineRound = 0
+    private var mineAt = Date.distantPast
+    /// How long a position counts as where the phone is.
+    private static let mineFor: TimeInterval = 5 * 60
     private let locator = TripLocator()
 
     private var api: TripAPI { TripAPI(token: Accounts.shared.token) }
@@ -128,9 +145,21 @@ final class TripPlanModel: ObservableObject {
         startSoc = TripPlan.defaultStartSoc
         reserve = TripPlan.defaultReserve
         clearResult()
-        sent = nil
+        stopLocating()
+        startNew()
         recent = []
         message = nil
+    }
+
+    /// Another start or destination: a trip of its own, not a change to the one sent before.
+    func startNew() {
+        sent = nil
+        tripRound += 1
+    }
+
+    private func stopLocating() {
+        mineRound += 1
+        locating = false
     }
 
     func clearResult() {
@@ -213,7 +242,20 @@ final class TripPlanModel: ObservableObject {
 
     /// Asks the server's planner. withStops: route through the owner's stops instead of suggesting.
     func plan(withStops: Bool, includeChargers: Bool? = nil) {
-        guard let from = origin, let to = destination else { return }
+        guard let to = destination else { return }
+        if withStops && stops.count > TripPlan.maxStops {
+            // A request holds no more: never plan with only the first ones, which would drop the last charging stops.
+            seq += 1 // an answer still on its way is for the stops before this change
+            planning = false
+            message = Self.refusedText(.tooMany)
+            return
+        }
+        if fromMine && (origin?.mine != true || Date().timeIntervalSince(mineAt) > Self.mineFor) {
+            // "My location" isn't known yet, or it is where the phone was a while ago.
+            chooseMine { [weak self] in self?.plan(withStops: withStops, includeChargers: includeChargers) }
+            return
+        }
+        guard let from = origin else { return }
         seq += 1
         let my = seq
         planning = true
@@ -230,11 +272,25 @@ final class TripPlanModel: ObservableObject {
                 self.result = s
                 if !withStops { self.custom = false }
                 self.stops = s.stops
+                self.planned = (s.stops, self.custom)
                 if !s.chargers.isEmpty || !withStops { self.chargers = s.chargers }
                 self.swapIndex = -1
-            case .failed(let e, _): self.failed(e)
+            case .failed(let e, _):
+                // The route still on screen is the one through the stops from before.
+                if self.result != nil { (self.stops, self.custom) = self.planned }
+                self.failed(e)
             case .notModified: break
             }
+        }
+    }
+
+    /// A battery slider was moved: the plan on screen, or the one still being worked out, is for other percentages.
+    func batteryChanged() {
+        if result != nil {
+            plan(withStops: custom, includeChargers: false)
+        } else if planning {
+            // The first answer, chargers included, is dropped for this one.
+            plan(withStops: custom, includeChargers: true)
         }
     }
 
@@ -253,29 +309,41 @@ final class TripPlanModel: ObservableObject {
     /// Start, destination or route type changed: the old stops don't fit, so ask for new suggestions.
     func routeChanged() {
         clearResult()
-        if origin != nil && destination != nil { plan(withStops: false) }
+        plan(withStops: false)
     }
 
     /// "From: My location". `then`: what to do once the location is known (default: plan afresh).
     func chooseMine(then: (() -> Void)? = nil) {
         fromMine = true
+        mineRound += 1
+        let my = mineRound
+        locating = true
+        message = nil
         Task {
-            switch await self.locator.current() {
-            case .found(let loc):
+            let outcome = await self.locator.current()
+            // Another start was chosen meanwhile, or the position was asked for again.
+            guard my == self.mineRound, self.fromMine else { return }
+            self.locating = false
+            if case .found(let loc) = outcome {
                 self.origin = TripPlace(name: String(localized: "My location"), lat: loc.coordinate.latitude,
                                         lon: loc.coordinate.longitude, mine: true)
-                if let then { then() } else { self.routeChanged() }
-            case .denied:
+            } else if self.origin?.mine != true {
                 self.fromMine = false
-                self.message = String(localized: "Location is off for Ocean Live. Search for the start instead.")
-            case .failed:
-                self.fromMine = false
-                self.message = String(localized: "Couldn't get your location. Search for the start instead.")
+                if case .denied = outcome {
+                    self.message = String(localized: "Location is off for Ocean Live. Search for the start instead.")
+                } else {
+                    self.message = String(localized: "Couldn't get your location. Search for the start instead.")
+                }
+                return
             }
+            // Without a newer position the one from before still does.
+            self.mineAt = Date()
+            if let then { then() } else { self.routeChanged() }
         }
     }
 
     func chooseOther() {
+        stopLocating()
         fromMine = false
         if origin?.mine == true {
             origin = nil
@@ -289,8 +357,11 @@ final class TripPlanModel: ObservableObject {
         stopsChanged(swapIndex >= 0 ? TripPlan.swapStop(stops, swapIndex, c) : TripPlan.addStop(stops, c))
     }
 
-    func openSaved(_ t: SavedTrip) {
+    /// `note`: a message to keep on screen while the trip is planned again.
+    func openSaved(_ t: SavedTrip, note: String? = nil) {
         clearResult()
+        stopLocating()
+        tripRound += 1
         sent = t
         sentAt = Date()
         fromMine = t.origin == nil
@@ -301,15 +372,25 @@ final class TripPlanModel: ObservableObject {
         reserve = t.reservePct ?? TripPlan.defaultReserve
         stops = t.stops
         custom = true
-        let replan: () -> Void = { [weak self] in self?.plan(withStops: true, includeChargers: true) }
+        let replan: () -> Void = { [weak self] in
+            self?.plan(withStops: true, includeChargers: true)
+            if let note { self?.message = note }
+        }
         if t.origin == nil { chooseMine(then: replan) } else { replan() }
+        if let note { message = note }
     }
 
     func send() {
         guard let to = destination, let r = result else { return }
+        // a long trip's suggestion can have more stops than a trip holds: never send only the first ones
+        if stops.count > TripPlan.maxStops {
+            message = Self.refusedText(.tooMany)
+            return
+        }
         let trip = TripPlan.buildTrip(origin: origin, destination: to, profileUsed: r.profileUsed, stops: stops,
                                       startSoc: startSoc, reserve: reserve, plannedKm: r.routeKm, plannedMin: r.routeMin)
         let editing = sent
+        let round = tripRound
         sending = true
         message = nil
         let api = self.api
@@ -321,17 +402,18 @@ final class TripPlanModel: ObservableObject {
                 res = await api.send(trip)
             }
             self.sending = false
+            // The owner went on to another trip while this one was sent: it only belongs in the recent list.
+            let current = round == self.tripRound
             switch res {
             case .ok(let t, _):
-                self.sent = t
-                self.sentAt = Date()
+                if current {
+                    self.sent = t
+                    self.sentAt = Date()
+                }
                 await self.loadRecent()
             case .failed(let e, let body):
                 self.failed(e)
-                if let copy = TripAPI.conflictCopy(body) {
-                    self.openSaved(copy)
-                    self.message = Self.errorText(e)
-                }
+                if current, let copy = TripAPI.conflictCopy(body) { self.openSaved(copy, note: Self.errorText(e)) }
             case .notModified: break
             }
         }
@@ -343,11 +425,11 @@ final class TripPlanModel: ObservableObject {
         Task {
             switch await api.dismiss(t.id, ifMatch: t.etag) {
             case .ok(let next, _):
-                self.sent = next
+                if self.sent?.id == t.id { self.sent = next }
                 await self.loadRecent()
             case .failed(let e, let body):
                 self.failed(e)
-                if let copy = TripAPI.conflictCopy(body) { self.sent = copy }
+                if self.sent?.id == t.id, let copy = TripAPI.conflictCopy(body) { self.sent = copy }
             case .notModified: break
             }
         }
@@ -374,25 +456,41 @@ final class TripPlanModel: ObservableObject {
         return "\(s.id)@\(sentAt.timeIntervalSince1970)"
     }
 
-    /// Live status of the sent trip: every 5 s while the page is open, until it settles (or 20 minutes).
+    /// Live status of the sent trip: every 5 s while the page is open, until it settles (or 20 minutes). Less often
+    /// while the server can't be reached or has had enough.
     func watch() async {
         guard let id = sent?.id else { return }
+        var wait = 5.0
         while Date().timeIntervalSince(sentAt) < 20 * 60 {
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(wait))
             if Task.isCancelled { return }
             if UIApplication.shared.applicationState != .active { continue }
             guard let cur = sent, cur.id == id else { return }
-            switch await api.get(id, ifNoneMatch: cur.etag) {
+            let answer = await api.get(id, ifNoneMatch: cur.etag)
+            // Sent again, or another trip, since the question.
+            guard sent == cur else { continue }
+            switch answer {
             case .ok(let t, _):
-                sent = t
+                wait = 5
                 recent = recent.map { $0.id == id ? t : $0 }
-                if t.status.settled { return }
-            case .failed(let e, _):
-                if e.kind == .gone {
-                    sent = nil
+                if !t.sameContent(as: cur) {
+                    // Edited somewhere else: a change sent from here must not undo that unseen.
+                    openSaved(t, note: String(localized: "This trip was changed somewhere else. The latest copy is loaded."))
                     return
                 }
-            case .notModified: break
+                sent = t
+                if t.status.settled { return }
+            case .failed(let e, _):
+                switch e.kind {
+                case .gone:
+                    sent = nil
+                    return
+                case .signIn, .notEnabled:
+                    failed(e)
+                    return
+                default: wait = Swift.min(wait * 2, 60)
+                }
+            case .notModified: wait = 5
             }
         }
     }
@@ -468,10 +566,11 @@ struct TripPlanView: View {
                         .padding(.top, 10).padding(.leading, 4)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if p.planning {
+                if p.planning || p.locating {
                     HStack(spacing: 10) {
                         ProgressView().tint(Theme.aqua)
-                        Text(p.custom ? String(localized: "Working out the route through your stops…")
+                        Text(p.locating ? String(localized: "Getting your location…")
+                             : p.custom ? String(localized: "Working out the route through your stops…")
                                       : String(localized: "Finding the route and chargers. This can take up to a minute…"))
                             .font(.ds(size: 14)).foregroundStyle(Theme.dim)
                     }
@@ -480,7 +579,7 @@ struct TripPlanView: View {
 
                 if let r = p.result {
                     summary(r, settings)
-                    TripMapView(points: TripPlan.thin(TripPlan.decodePolyline6(r.polyline)), origin: p.origin,
+                    TripMapView(points: p.line, origin: p.origin,
                                 destination: p.destination, stops: p.stops, chargers: p.chargers) { p.mapPick($0) }
                         .id(r.polyline)
                         .frame(height: 280)
@@ -521,7 +620,7 @@ struct TripPlanView: View {
             Text(String(localized: "From")).font(.ds(size: 13, weight: .bold)).foregroundStyle(Theme.dim)
             HStack(spacing: 8) {
                 PlanChip(text: String(localized: "My location"), selected: p.fromMine) {
-                    p.sent = nil
+                    p.startNew()
                     p.chooseMine()
                 }
                 PlanChip(text: String(localized: "Somewhere else"), selected: !p.fromMine) { p.chooseOther() }
@@ -535,7 +634,7 @@ struct TripPlanView: View {
             } else {
                 PlaceSearch(model: p, near: p.destination, picked: p.origin?.mine == true ? nil : p.origin) { place in
                     p.origin = place
-                    p.sent = nil
+                    p.startNew()
                     p.routeChanged()
                 }
                 .padding(.top, 6)
@@ -544,7 +643,7 @@ struct TripPlanView: View {
             Text(String(localized: "To")).font(.ds(size: 13, weight: .bold)).foregroundStyle(Theme.dim).padding(.top, 14)
             PlaceSearch(model: p, near: p.origin, picked: p.destination) { place in
                 p.destination = place
-                p.sent = nil
+                p.startNew()
                 p.routeChanged()
             }
             .padding(.top, 6)
@@ -567,17 +666,13 @@ struct TripPlanView: View {
 
             let startPct = "\(p.startSoc)%"
             PercentSlider(label: String(localized: "Battery at start: \(startPct)"), value: p.startSoc, range: 5...100,
-                          onChange: { p.startSoc = $0 }) {
-                if p.result != nil { p.plan(withStops: p.custom, includeChargers: false) }
-            }
+                          onChange: { p.startSoc = $0 }) { p.batteryChanged() }
             let reservePct = "\(p.reserve)%"
             PercentSlider(label: String(localized: "Arrive with at least \(reservePct)"), value: p.reserve, range: 5...40,
-                          onChange: { p.reserve = $0 }) {
-                if p.result != nil { p.plan(withStops: p.custom, includeChargers: false) }
-            }
+                          onChange: { p.reserve = $0 }) { p.batteryChanged() }
 
             GradientButton(title: String(localized: "Find route and chargers"),
-                           enabled: p.origin != nil && p.destination != nil && !p.planning) {
+                           enabled: (p.origin != nil || p.fromMine) && p.destination != nil && !p.planning && !p.locating) {
                 p.plan(withStops: false)
             }
             .padding(.top, 12)
@@ -780,7 +875,7 @@ struct TripPlanView: View {
                 if canSend {
                     GradientButton(title: p.sending ? String(localized: "Sending…")
                                        : p.sent != nil ? String(localized: "Send changes to car") : String(localized: "Send to car"),
-                                   enabled: !p.sending && !p.planning && p.destination != nil) {
+                                   enabled: !p.sending && !p.planning && !p.locating && p.destination != nil) {
                         p.send()
                     }
                 }

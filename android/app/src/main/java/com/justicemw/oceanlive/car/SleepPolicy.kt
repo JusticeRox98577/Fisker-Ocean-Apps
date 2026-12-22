@@ -16,6 +16,12 @@ object SleepPolicy {
     /** Parked with the app in the background and no car screen for this long: stop reading. */
     const val PARKED_IDLE_MS = 10 * 60_000L
 
+    /** Parked with the app open for this long: stop reading too, or a phone left near the car keeps it awake all night. */
+    const val PARKED_OPEN_MS = 30 * 60_000L
+
+    /** "Keep the screen on" lasts this long after parking. */
+    const val PARKED_SCREEN_MS = 5 * 60_000L
+
     /** Waits before each reconnect after the adapter drops while the car is still answering. */
     private val RECONNECT_DELAYS_MS = longArrayOf(2_000L, 5_000L, 15_000L)
 
@@ -38,27 +44,35 @@ object SleepPolicy {
      */
     fun idle(mode: Mode, inForeground: Boolean, carScreen: Boolean): Boolean =
         mode == Mode.Parked && !inForeground && !carScreen
+
+    /** How long reading may go on like this; null for as long as it lasts (driving, charging or a car screen). */
+    fun idleLimit(mode: Mode, inForeground: Boolean, carScreen: Boolean): Long? = when {
+        idle(mode, inForeground, carScreen) -> PARKED_IDLE_MS
+        mode == Mode.Parked && !carScreen -> PARKED_OPEN_MS
+        else -> null
+    }
 }
 
 /**
- * Times how long the app has been continuously idle (see [SleepPolicy.idle]).
+ * Times how long the car has been parked with the app closed, or open (see [SleepPolicy.idleLimit]).
  * Driving, charging, opening the app or a car screen resets the clock, so the
  * 10 minutes start again when charging ends or the app goes to the background.
  */
-class IdleTimer(private val limitMs: Long = SleepPolicy.PARKED_IDLE_MS) {
+class IdleTimer {
     private var since: Long? = null
+    private var limit: Long? = null
 
     /** Called after each reading. Returns true when the app should stop reading. */
     fun shouldStop(mode: Mode, inForeground: Boolean, carScreen: Boolean, now: Long): Boolean {
-        if (!SleepPolicy.idle(mode, inForeground, carScreen)) {
-            since = null
-            return false
-        }
+        val limitMs = SleepPolicy.idleLimit(mode, inForeground, carScreen)
+        if (limitMs != limit) reset()
+        limit = limitMs ?: return false
         val start = since ?: now.also { since = it }
         return now - start >= limitMs
     }
 
     fun reset() {
         since = null
+        limit = null
     }
 }

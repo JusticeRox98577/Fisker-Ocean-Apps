@@ -13,6 +13,12 @@ import java.net.UnknownHostException
  */
 const val OWNER_EMAIL = "justice@oceanlive.org"
 
+/**
+ * The version of the Security Access agreement (EULA_TEXT in ui/SecurityScreen.kt). Raise it whenever that text
+ * or legal/security-access-eula.md changes: everyone is then asked to accept it again.
+ */
+const val EULA_VERSION = 1
+
 /** Live state of a Security Access (UDS 0x27) unlock attempt, shown on the Security screen. */
 data class SecurityState(
     val running: Boolean = false,
@@ -57,6 +63,14 @@ object SeedKeySigner {
         data object Network : Result
     }
 
+    private val HEX_KEY = Regex("^(?:[0-9a-fA-F]{2}){1,64}$")
+
+    /**
+     * The key exactly as it may be sent on: 1 to 64 bytes of hex and nothing else, or null. Anything more
+     * (a line break would end the adapter's command and start another one) is never passed to the car.
+     */
+    fun usableKey(text: String): String? = text.takeIf { HEX_KEY.matches(it) }
+
     suspend fun sign(ecu: String, level: Int, seedHex: String, vin: String, token: String): Result =
         withContext(Dispatchers.IO) {
             var conn: HttpURLConnection? = null
@@ -65,8 +79,9 @@ object SeedKeySigner {
                     .put("ecu", ecu).put("level", level).put("seed", seedHex).put("vin", vin)
                 conn = (URL("$BASE/sign").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    connectTimeout = 10_000
-                    readTimeout = 20_000
+                    // The module drops its session after about 5 s, so a slower answer is of no use.
+                    connectTimeout = 4_000
+                    readTimeout = 4_000
                     setRequestProperty("Authorization", "Bearer $token")
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     doOutput = true
@@ -76,8 +91,10 @@ object SeedKeySigner {
                 val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
                     ?.bufferedReader()?.use { it.readText() } ?: ""
                 val json = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
-                if (code in 200..299 && json.has("key")) Result.Ok(json.getString("key"))
-                else Result.Error(code, json.optString("error").ifEmpty { "HTTP $code" })
+                if (code in 200..299 && json.has("key")) {
+                    usableKey(json.getString("key"))?.let { Result.Ok(it) }
+                        ?: Result.Error(code, "The signing service sent a key the app can't use.")
+                } else Result.Error(code, json.optString("error").ifEmpty { "HTTP $code" })
             } catch (_: UnknownHostException) {
                 Result.Network
             } catch (_: java.io.IOException) {

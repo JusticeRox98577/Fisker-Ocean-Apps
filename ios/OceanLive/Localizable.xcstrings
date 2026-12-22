@@ -7457,30 +7457,30 @@
         }
       }
     },
-    "Leave both empty to send nothing to ABRP. In ABRP open your car, choose Live data, then Generic to get the token. The API key is a free telemetry key from abetterrouteplanner.com/resources/api. Apart from ABRP, Ocean Live only uses the internet for your account and balance, Any questions? (questions and reports about answers) and tips, which go through the App Store.": {
+    "Leave both empty to send nothing to ABRP. In ABRP open your car, choose Live data, then Generic to get the token. The API key is a free telemetry key from abetterrouteplanner.com/resources/api.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lass beides leer, um nichts an ABRP zu senden. Öffne in ABRP dein Auto, wähle Live data und dann Generic, um das Token zu bekommen. Der API-Schlüssel ist ein kostenloser Telemetrie-Schlüssel von abetterrouteplanner.com/resources/api. Abgesehen von ABRP nutzt Ocean Live das Internet nur für dein Konto und Guthaben, Fragen? (Fragen und Meldungen zu Antworten) und Trinkgelder, die über den App Store laufen."
+            "value": "Lass beides leer, um nichts an ABRP zu senden. Öffne in ABRP dein Auto, wähle Live data und dann Generic, um das Token zu bekommen. Der API-Schlüssel ist ein kostenloser Telemetrie-Schlüssel von abetterrouteplanner.com/resources/api."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deja ambos vacíos para no enviar nada a ABRP. En ABRP abre tu coche, elige Live data y luego Generic para obtener el token. La clave API es una clave de telemetría gratuita de abetterrouteplanner.com/resources/api. Aparte de ABRP, Ocean Live solo usa internet para tu cuenta y tu saldo, ¿Preguntas? (preguntas y reportes de respuestas) y las propinas, que pasan por el App Store."
+            "value": "Deja ambos vacíos para no enviar nada a ABRP. En ABRP abre tu coche, elige Live data y luego Generic para obtener el token. La clave API es una clave de telemetría gratuita de abetterrouteplanner.com/resources/api."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Laissez les deux champs vides pour ne rien envoyer à ABRP. Dans ABRP, ouvrez votre voiture, choisissez Live data, puis Generic pour obtenir le jeton. La clé API est une clé de télémétrie gratuite sur abetterrouteplanner.com/resources/api. En dehors d'ABRP, Ocean Live n'utilise Internet que pour votre compte et votre solde, Des questions ? (questions et signalements de réponses) et les pourboires, qui passent par l'App Store."
+            "value": "Laissez les deux champs vides pour ne rien envoyer à ABRP. Dans ABRP, ouvrez votre voiture, choisissez Live data, puis Generic pour obtenir le jeton. La clé API est une clé de télémétrie gratuite sur abetterrouteplanner.com/resources/api."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Laat beide leeg om niets naar ABRP te sturen. Open in ABRP je auto, kies Live data en dan Generic om de token te krijgen. De API-sleutel is een gratis telemetriesleutel van abetterrouteplanner.com/resources/api. Behalve voor ABRP gebruikt Ocean Live internet alleen voor je account en tegoed, Vragen? (vragen en meldingen over antwoorden) en fooien, die via de App Store gaan."
+            "value": "Laat beide leeg om niets naar ABRP te sturen. Open in ABRP je auto, kies Live data en dan Generic om de token te krijgen. De API-sleutel is een gratis telemetriesleutel van abetterrouteplanner.com/resources/api."
           }
         }
       }
@@ -9109,30 +9109,30 @@
         }
       }
     },
-    "Ocean Live 3.3 · unofficial community app. It only reads from the car, except when you clear fault codes or restart a module from the Faults tab.": {
+    "Ocean Live %@ · unofficial community app. It mostly reads from the car, except when you clear fault codes or restart a module from the Faults tab, or use the Security Access add-on.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ocean Live 3.3 · inoffizielle Community-App. Sie liest nur aus dem Auto, außer wenn du im Tab Fehler Fehlercodes löschst oder ein Steuergerät neu startest."
+            "value": "Ocean Live %@ · inoffizielle Community-App. Sie liest fast nur aus dem Auto, außer wenn du im Tab Fehler Fehlercodes löschst oder ein Steuergerät neu startest oder den Zusatz Security Access nutzt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ocean Live 3.3 · app no oficial de la comunidad. Solo lee del coche, salvo cuando borras códigos de avería o reinicias un módulo desde la pestaña Averías."
+            "value": "Ocean Live %@ · app no oficial de la comunidad. Casi solo lee del coche, salvo cuando borras códigos de avería o reinicias un módulo desde la pestaña Averías, o usas el complemento Security Access."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ocean Live 3.3 · app communautaire non officielle. Elle ne fait que lire la voiture, sauf quand vous effacez des codes défaut ou redémarrez un module depuis l’onglet Défauts."
+            "value": "Ocean Live %@ · app communautaire non officielle. Elle ne fait presque que lire la voiture, sauf quand vous effacez des codes défaut ou redémarrez un module depuis l’onglet Défauts, ou utilisez l’option Security Access."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ocean Live 3.3 · onofficiële community-app. Hij leest alleen uit de auto, behalve als je in het tabblad Storingen foutcodes wist of een module herstart."
+            "value": "Ocean Live %@ · onofficiële community-app. Hij leest vooral uit de auto, behalve als je in het tabblad Storingen foutcodes wist of een module herstart, of de uitbreiding Security Access gebruikt."
           }
         }
       }
@@ -13533,30 +13533,30 @@
         }
       }
     },
-    "This deletes your account, your sign-in details, your balance and badges, and your logged AI questions. Any balance left is lost. It can't be undone. Car data on this phone isn't affected.": {
+    "This deletes your account, your sign-in details, your balance and badges, your logged AI questions, the trips you sent to your car, the Driftwood driver profile linked to your account, your voice copilot log, your votes and your feedback. Any balance left is lost. It can't be undone. Car data on this phone stays, and so do a paired Driftwood and your A Better Route Planner token.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dadurch werden dein Konto, deine Anmeldedaten, dein Guthaben und deine Abzeichen sowie deine gespeicherten KI-Fragen gelöscht. Restliches Guthaben verfällt. Das lässt sich nicht rückgängig machen. Fahrzeugdaten auf diesem Handy sind nicht betroffen."
+            "value": "Dadurch werden dein Konto, deine Anmeldedaten, dein Guthaben und deine Abzeichen, deine gespeicherten KI-Fragen, die an dein Auto gesendeten Fahrten, das mit deinem Konto verknüpfte Driftwood-Fahrerprofil, dein Sprachassistenten-Protokoll, deine Stimmen und dein Feedback gelöscht. Restliches Guthaben verfällt. Das lässt sich nicht rückgängig machen. Fahrzeugdaten auf diesem Handy bleiben erhalten, ebenso eine gekoppelte Driftwood und dein Token für A Better Route Planner."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se eliminarán tu cuenta, tus datos de inicio de sesión, tu saldo e insignias y tus preguntas a la IA guardadas. El saldo que quede se pierde. No se puede deshacer. Los datos del coche en este móvil no se tocan."
+            "value": "Se eliminarán tu cuenta, tus datos de inicio de sesión, tu saldo e insignias, tus preguntas a la IA guardadas, los viajes que enviaste a tu coche, el perfil de conductor de Driftwood vinculado a tu cuenta, el registro del copiloto de voz, tus votos y tus comentarios. El saldo que quede se pierde. No se puede deshacer. Los datos del coche en este móvil se conservan, igual que un Driftwood vinculado y tu token de A Better Route Planner."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cela supprime votre compte, vos informations de connexion, votre solde et vos badges, ainsi que vos questions à l'IA enregistrées. Le solde restant est perdu. C'est définitif. Les données de la voiture sur ce téléphone ne sont pas touchées."
+            "value": "Cela supprime votre compte, vos informations de connexion, votre solde et vos badges, vos questions à l'IA enregistrées, les trajets envoyés à votre voiture, le profil conducteur Driftwood lié à votre compte, le journal du copilote vocal, vos votes et vos avis. Le solde restant est perdu. C'est définitif. Les données de la voiture sur ce téléphone sont conservées, tout comme un Driftwood associé et votre jeton A Better Route Planner."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hiermee worden je account, je inloggegevens, je tegoed en badges en je bewaarde AI-vragen verwijderd. Resterend tegoed vervalt. Dit kan niet ongedaan worden gemaakt. Autogegevens op deze telefoon blijven staan."
+            "value": "Hiermee worden je account, je inloggegevens, je tegoed en badges, je bewaarde AI-vragen, de ritten die je naar je auto hebt gestuurd, het Driftwood-bestuurdersprofiel van je account, het logboek van de spraakcopiloot, je stemmen en je feedback verwijderd. Resterend tegoed vervalt. Dit kan niet ongedaan worden gemaakt. Autogegevens op deze telefoon blijven staan, net als een gekoppelde Driftwood en je token voor A Better Route Planner."
           }
         }
       }
@@ -13725,6 +13725,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deze manier van inloggen is nu niet beschikbaar. Probeer een andere."
+          }
+        }
+      }
+    },
+    "Google can't confirm that this address is yours. Sign in with an email code instead.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google kann nicht bestätigen, dass diese Adresse dir gehört. Melde dich stattdessen mit einem E-Mail-Code an."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google no puede confirmar que esta dirección sea tuya. Inicia sesión con un código por correo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google ne peut pas confirmer que cette adresse est la vôtre. Connectez-vous plutôt avec un code reçu par e-mail."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google kan niet bevestigen dat dit adres van jou is. Log in met een e-mailcode."
           }
         }
       }
@@ -14775,6 +14803,34 @@
         }
       }
     },
+    "The car screen shows a check code. Approve there only if it's the same as this one:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Autobildschirm zeigt einen Prüfcode. Bestätige dort nur, wenn er mit diesem übereinstimmt:"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La pantalla del coche muestra un código de comprobación. Aprueba allí solo si es igual que este:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’écran de la voiture affiche un code de contrôle. N’approuvez là-bas que s’il est identique à celui-ci :"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het autoscherm toont een controlecode. Keur daar alleen goed als die gelijk is aan deze:"
+          }
+        }
+      }
+    },
     "Waiting for approval. Once it's approved, the tip goes through on its own.": {
       "localizations": {
         "de": {
@@ -15223,30 +15279,30 @@
         }
       }
     },
-    "You'll need to sign in again to use Ocean Live. Your car data on this phone stays.": {
+    "You'll need to sign in again to use Ocean Live. Your car data on this phone stays, and so do a paired Driftwood and your A Better Route Planner token. If someone else will use this phone, remove those first: Forget this car on the Driftwood page, and the token in Settings.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du musst dich erneut anmelden, um Ocean Live zu nutzen. Deine Fahrzeugdaten auf diesem Handy bleiben erhalten."
+            "value": "Du musst dich erneut anmelden, um Ocean Live zu nutzen. Deine Fahrzeugdaten auf diesem Handy bleiben erhalten, ebenso eine gekoppelte Driftwood und dein Token für A Better Route Planner. Wenn jemand anders dieses Handy nutzen wird, entferne sie vorher: Dieses Auto vergessen auf der Driftwood-Seite und das Token in den Einstellungen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tendrás que volver a iniciar sesión para usar Ocean Live. Los datos de tu coche en este móvil se conservan."
+            "value": "Tendrás que volver a iniciar sesión para usar Ocean Live. Los datos de tu coche en este móvil se conservan, igual que un Driftwood vinculado y tu token de A Better Route Planner. Si otra persona va a usar este móvil, quítalos antes: Olvidar este coche en la página de Driftwood y el token en Ajustes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vous devrez vous reconnecter pour utiliser Ocean Live. Les données de votre voiture sur ce téléphone sont conservées."
+            "value": "Vous devrez vous reconnecter pour utiliser Ocean Live. Les données de votre voiture sur ce téléphone sont conservées, tout comme un Driftwood associé et votre jeton A Better Route Planner. Si quelqu'un d'autre va utiliser ce téléphone, retirez-les d'abord : Oublier cette voiture sur la page Driftwood, et le jeton dans Réglages."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Je moet opnieuw inloggen om Ocean Live te gebruiken. Je autogegevens op deze telefoon blijven bewaard."
+            "value": "Je moet opnieuw inloggen om Ocean Live te gebruiken. Je autogegevens op deze telefoon blijven bewaard, net als een gekoppelde Driftwood en je token voor A Better Route Planner. Gaat iemand anders deze telefoon gebruiken, verwijder die dan eerst: Deze auto vergeten op de Driftwood-pagina, en de token in Instellingen."
           }
         }
       }
@@ -20409,6 +20465,818 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Apart from ABRP, Ocean Live uses the internet for your account and balance, Any questions? (questions and reports about answers), planning and sending trips (the places, and your location for My location), Driftwood (pairing this phone, the car's status and your commands), Security Access (the car's VIN and the module's seed) and tips, which go through the App Store. The privacy policy has the details.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abgesehen von ABRP nutzt Ocean Live das Internet für dein Konto und Guthaben, Fragen? (Fragen und Meldungen zu Antworten), das Planen und Senden von Fahrten (die Orte und bei Mein Standort deinen Standort), Driftwood (Koppeln dieses Handys, Zustand des Autos und deine Befehle), Security Access (die FIN des Autos und den Seed des Steuergeräts) und Trinkgelder, die über den App Store laufen. Einzelheiten stehen in der Datenschutzerklärung."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparte de ABRP, Ocean Live usa internet para tu cuenta y tu saldo, ¿Preguntas? (preguntas y reportes de respuestas), planificar y enviar viajes (los lugares y, con Mi ubicación, tu ubicación), Driftwood (vincular este teléfono, el estado del coche y tus órdenes), Security Access (el VIN del coche y la semilla del módulo) y las propinas, que pasan por el App Store. Los detalles están en la política de privacidad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En dehors d'ABRP, Ocean Live utilise Internet pour votre compte et votre solde, Des questions ? (questions et signalements de réponses), la planification et l'envoi de trajets (les lieux et, avec Ma position, votre position), Driftwood (l'association de ce téléphone, l'état de la voiture et vos commandes), Security Access (le VIN de la voiture et la graine du module) et les pourboires, qui passent par l'App Store. Les détails sont dans la politique de confidentialité."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behalve voor ABRP gebruikt Ocean Live internet voor je account en tegoed, Vragen? (vragen en meldingen over antwoorden), ritten plannen en versturen (de plaatsen en, bij Mijn locatie, je locatie), Driftwood (deze telefoon koppelen, de status van de auto en je opdrachten), Security Access (het VIN van de auto en de seed van de module) en fooien, die via de App Store gaan. De details staan in het privacybeleid."
+          }
+        }
+      }
+    },
+    "Cancelled. If the car screen still asks about this phone, refuse it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abgebrochen. Falls der Bildschirm im Auto noch nach diesem Handy fragt, lehne es ab."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelado. Si la pantalla del coche aún pregunta por este teléfono, recházalo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulé. Si l’écran de la voiture demande encore pour ce téléphone, refusez."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geannuleerd. Vraagt het autoscherm nog naar deze telefoon, weiger dan."
+          }
+        }
+      }
+    },
+    "Saved car data": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeicherte Fahrzeugdaten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos del coche guardados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données de la voiture enregistrées"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bewaarde autogegevens"
+          }
+        }
+      }
+    },
+    "Your drives, charges, fault scans, 12V log and parked drain are saved on this phone.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Fahrten, Ladevorgänge, Fehlerscans, das 12-V-Protokoll und der Verbrauch im Stand sind auf diesem Handy gespeichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus viajes, cargas, escaneos de averías, el registro de 12 V y el consumo aparcado se guardan en este móvil."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos trajets, recharges, diagnostics, le journal 12 V et la consommation à l’arrêt sont enregistrés sur ce téléphone."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je ritten, laadbeurten, storingsscans, het 12V-logboek en het verbruik tijdens parkeren staan op deze telefoon."
+          }
+        }
+      }
+    },
+    "Clear all car data": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Fahrzeugdaten löschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar todos los datos del coche"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer toutes les données de la voiture"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle autogegevens wissen"
+          }
+        }
+      }
+    },
+    "Clear all car data?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Fahrzeugdaten löschen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Borrar todos los datos del coche?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer toutes les données de la voiture ?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle autogegevens wissen?"
+          }
+        }
+      }
+    },
+    "This deletes every saved drive, charge and fault scan, the 12V log and the parked drain, including the data used to measure battery capacity. It can't be undone.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das löscht alle gespeicherten Fahrten, Ladevorgänge und Fehlerscans, das 12-V-Protokoll und den Verbrauch im Stand, auch die Daten zur Messung der Akkukapazität. Das kann nicht rückgängig gemacht werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto borra todos los viajes, cargas y escaneos de averías guardados, el registro de 12 V y el consumo aparcado, incluidos los datos para medir la capacidad de la batería. No se puede deshacer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cela supprime tous les trajets, recharges et diagnostics enregistrés, le journal 12 V et la consommation à l’arrêt, y compris les données servant à mesurer la capacité de la batterie. Action irréversible."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit verwijdert elke opgeslagen rit, laadbeurt en storingsscan, het 12V-logboek en het verbruik tijdens parkeren, ook de gegevens om de accucapaciteit te meten. Dit kan niet ongedaan worden."
+          }
+        }
+      }
+    },
+    "Notifications are off for Ocean Live in iPhone's Settings, so these alerts can't show.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen sind für Ocean Live in den iPhone-Einstellungen aus, daher können diese Warnungen nicht erscheinen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las notificaciones de Ocean Live están desactivadas en Ajustes del iPhone, así que estos avisos no pueden mostrarse."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les notifications d’Ocean Live sont désactivées dans les Réglages de l’iPhone : ces alertes ne peuvent pas s’afficher."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen staan voor Ocean Live uit in de iPhone-instellingen, dus deze waarschuwingen kunnen niet verschijnen."
+          }
+        }
+      }
+    },
+    "Turn on notifications": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen einschalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar notificaciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer les notifications"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen aanzetten"
+          }
+        }
+      }
+    },
+    "Getting your location…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Standort wird ermittelt…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obteniendo tu ubicación…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche de votre position…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je locatie wordt bepaald…"
+          }
+        }
+      }
+    },
+    "Include the full VIN": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vollständige FIN einschließen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incluir el VIN completo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inclure le VIN complet"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volledig VIN opnemen"
+          }
+        }
+      }
+    },
+    "Off, only its last 6 characters are in the report. Turn it on for a workshop or a buyer, not for a public post.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus: Nur die letzten 6 Zeichen stehen im Bericht. Schalte es für eine Werkstatt oder einen Käufer ein, nicht für einen öffentlichen Beitrag."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado, solo sus últimos 6 caracteres aparecen en el informe. Actívalo para un taller o un comprador, no para una publicación pública."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivé, seuls ses 6 derniers caractères figurent dans le rapport. Activez-le pour un garage ou un acheteur, pas pour une publication publique."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uit staan alleen de laatste 6 tekens in het rapport. Zet het aan voor een werkplaats of een koper, niet voor een openbaar bericht."
+          }
+        }
+      }
+    },
+    "Look again": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut suchen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar de nuevo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chercher à nouveau"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnieuw zoeken"
+          }
+        }
+      }
+    },
+    "Modules answered": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antwortende Steuergeräte"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Módulos que respondieron"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modules ayant répondu"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modules die antwoordden"
+          }
+        }
+      }
+    },
+    "No module answered": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Steuergerät hat geantwortet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún módulo respondió"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun module n’a répondu"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen module antwoordde"
+          }
+        }
+      }
+    },
+    "No module answered this scan, so it says nothing about the car.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Steuergerät hat bei diesem Scan geantwortet, er sagt also nichts über das Auto aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún módulo respondió a este escaneo, así que no dice nada del coche."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun module n’a répondu à cette analyse, elle ne dit donc rien de la voiture."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen module antwoordde bij deze scan, dus hij zegt niets over de auto."
+          }
+        }
+      }
+    },
+    "No module answered. Turn the car on and scan again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Steuergerät hat geantwortet. Schalte das Auto ein und scanne erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún módulo respondió. Enciende el coche y vuelve a escanear."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun module n’a répondu. Allumez la voiture et relancez l’analyse."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen module antwoordde. Zet de auto aan en scan opnieuw."
+          }
+        }
+      }
+    },
+    "No changes found, but some modules couldn't be compared with an earlier scan.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Änderungen gefunden, aber einige Steuergeräte ließen sich nicht mit einem früheren Scan vergleichen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontraron cambios, pero algunos módulos no se pudieron comparar con un escaneo anterior."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun changement trouvé, mais certains modules n’ont pas pu être comparés à une analyse précédente."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen wijzigingen gevonden, maar sommige modules konden niet met een eerdere scan worden vergeleken."
+          }
+        }
+      }
+    },
+    "Ocean Live never unlocks this module: it is part of the brakes, steering, airbags, drive, battery, driver assistance, keys or gateway.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocean Live entsperrt dieses Steuergerät nie: Es gehört zu Bremsen, Lenkung, Airbags, Antrieb, Akku, Fahrassistenz, Schlüsseln oder Gateway."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocean Live nunca desbloquea este módulo: forma parte de los frenos, la dirección, los airbags, la propulsión, la batería, la asistencia al conductor, las llaves o la pasarela."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocean Live ne déverrouille jamais ce module : il fait partie des freins, de la direction, des airbags, de la propulsion, de la batterie, de l’aide à la conduite, des clés ou de la passerelle."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocean Live ontgrendelt deze module nooit: hij hoort bij de remmen, besturing, airbags, aandrijving, accu, rijhulp, sleutels of gateway."
+          }
+        }
+      }
+    },
+    "That isn't a valid adapter command, so nothing was sent.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist kein gültiger Adapterbefehl, daher wurde nichts gesendet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No es un comando válido del adaptador, así que no se envió nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce n’est pas une commande valide pour l’adaptateur, rien n’a donc été envoyé."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dat is geen geldige adapteropdracht, dus er is niets verstuurd."
+          }
+        }
+      }
+    },
+    "The service sent a key that isn't valid. Nothing was sent to the car.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Dienst hat einen ungültigen Schlüssel geschickt. An das Auto wurde nichts gesendet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El servicio envió una clave no válida. No se envió nada al coche."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le service a envoyé une clé non valide. Rien n’a été envoyé à la voiture."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De dienst stuurde een ongeldige sleutel. Er is niets naar de auto gestuurd."
+          }
+        }
+      }
+    },
+    "Unlock sends the car's VIN, the module, the level and the module's seed with your token to the signing service (sign.oceanlive.org), which logs each request.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Entsperren gehen die FIN des Autos, das Steuergerät, die Stufe und der Seed des Steuergeräts mit deinem Token an den Signaturdienst (sign.oceanlive.org), der jede Anfrage protokolliert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al desbloquear se envían el VIN del coche, el módulo, el nivel y la semilla del módulo con tu token al servicio de firma (sign.oceanlive.org), que registra cada petición."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le déverrouillage envoie le VIN de la voiture, le module, le niveau et la graine du module avec votre jeton au service de signature (sign.oceanlive.org), qui enregistre chaque demande."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ontgrendelen stuurt het VIN van de auto, de module, het niveau en de seed van de module met je token naar de ondertekendienst (sign.oceanlive.org), die elk verzoek vastlegt."
+          }
+        }
+      }
+    },
+    "The car doesn't know this phone any more. Choose Forget this car, then pair this phone again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Auto kennt dieses Handy nicht mehr. Wähle Dieses Auto vergessen und kopple dieses Handy dann erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El coche ya no reconoce este teléfono. Elige Olvidar este coche y vuelve a vincular este teléfono."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La voiture ne reconnaît plus ce téléphone. Choisissez Oublier cette voiture, puis associez à nouveau ce téléphone."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De auto kent deze telefoon niet meer. Kies Deze auto vergeten en koppel deze telefoon daarna opnieuw."
+          }
+        }
+      }
+    },
+    "This phone isn't paired with the car any more. Pair this phone again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Handy ist nicht mehr mit dem Auto gekoppelt. Kopple dieses Handy erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este teléfono ya no está vinculado al coche. Vuelve a vincular este teléfono."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce téléphone n’est plus associé à la voiture. Associez à nouveau ce téléphone."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze telefoon is niet meer met de auto gekoppeld. Koppel deze telefoon opnieuw."
+          }
+        }
+      }
+    },
+    "This phone's key is deleted. It still counts as one of the 4 phones of the Driftwood Buoy.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Schlüssel dieses Handys ist gelöscht. Es zählt weiter als eines der 4 Handys der Driftwood Buoy."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se borró la clave de este teléfono. Sigue contando como uno de los 4 teléfonos del Driftwood Buoy."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La clé de ce téléphone est supprimée. Il compte toujours parmi les 4 téléphones du Driftwood Buoy."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De sleutel van deze telefoon is verwijderd. Hij telt nog mee als een van de 4 telefoons van de Driftwood Buoy."
+          }
+        }
+      }
+    },
+    "This phone's key is deleted. The car still lists the phone until you unpair it on the car screen.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Schlüssel dieses Handys ist gelöscht. Das Auto führt das Handy weiter auf, bis du es am Bildschirm im Auto entkoppelst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se borró la clave de este teléfono. El coche lo sigue mostrando hasta que lo desvincules en la pantalla del coche."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La clé de ce téléphone est supprimée. La voiture garde le téléphone dans sa liste jusqu’à ce que vous le dissociiez sur l’écran de la voiture."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De sleutel van deze telefoon is verwijderd. De auto houdt de telefoon in de lijst tot je hem op het autoscherm ontkoppelt."
+          }
+        }
+      }
+    },
+    "Unlock your car": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Auto entriegeln"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbloquear tu coche"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déverrouiller votre voiture"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je auto ontgrendelen"
+          }
+        }
+      }
+    },
+    "You were already signed out, so your account wasn't deleted just now. If an earlier try got no answer, it may already be gone. Sign in again to check, and delete it in Settings if it's still there.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du warst bereits abgemeldet, daher wurde dein Konto gerade nicht gelöscht. Falls ein früherer Versuch keine Antwort bekam, ist es vielleicht schon weg. Melde dich erneut an, um nachzusehen, und lösche es in den Einstellungen, falls es noch da ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no tenías la sesión iniciada, así que tu cuenta no se ha eliminado ahora. Si un intento anterior quedó sin respuesta, puede que ya no exista. Vuelve a iniciar sesión para comprobarlo y elimínala en Ajustes si sigue ahí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous étiez déjà déconnecté, votre compte n’a donc pas été supprimé à l’instant. Si un essai précédent est resté sans réponse, il a peut-être déjà été supprimé. Reconnectez-vous pour vérifier et supprimez-le dans Réglages s’il existe encore."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je was al uitgelogd, dus je account is zojuist niet verwijderd. Kreeg een eerdere poging geen antwoord, dan is het misschien al weg. Log opnieuw in om dat te controleren en verwijder het in Instellingen als het er nog is."
+          }
+        }
+      }
+    },
+    "%@ · %lld without a price": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld ohne Preis"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld sin precio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld sans prix"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld zonder prijs"
           }
         }
       }

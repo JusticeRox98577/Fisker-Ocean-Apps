@@ -3,6 +3,7 @@ package com.justicemw.oceanlive
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -54,9 +55,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -66,6 +69,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,6 +89,8 @@ import com.justicemw.oceanlive.car.Accounts
 import com.justicemw.oceanlive.car.Ask
 import com.justicemw.oceanlive.car.Car
 import com.justicemw.oceanlive.car.HistoryStore
+import com.justicemw.oceanlive.car.Mode
+import com.justicemw.oceanlive.car.SleepPolicy
 import com.justicemw.oceanlive.car.Status
 import com.justicemw.oceanlive.car.Tips
 import com.justicemw.oceanlive.ui.Aqua
@@ -124,6 +130,11 @@ import com.justicemw.oceanlive.ui.TripPlanScreen
 import com.justicemw.oceanlive.ui.V12Screen
 import com.justicemw.oceanlive.ui.V12Share
 import com.justicemw.oceanlive.ui.faultReport
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -243,11 +254,14 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
 
     fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
     val pending = remember { arrayOfNulls<() -> Unit>(1) }
+    var bluetoothDenied by remember { mutableStateOf(false) }
     val btLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        // Notifications are optional; Bluetooth is not.
-        val needed = result.filterKeys { it != Manifest.permission.POST_NOTIFICATIONS }
-        if (needed.values.all { it }) pending[0]?.invoke()
+        val action = pending[0]
         pending[0] = null
+        // Checks what is really allowed: the result is empty when Android's question was interrupted.
+        // Notifications are optional; Bluetooth is not.
+        if (bluetoothPermissions().all { it == Manifest.permission.POST_NOTIFICATIONS || granted(it) }) action?.invoke()
+        else if (result.isNotEmpty()) bluetoothDenied = true
     }
     val simpleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     fun withBluetooth(action: () -> Unit) {
@@ -261,26 +275,79 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
         }
     }
 
+    // Files are read, made and written off the main thread: the place may be in the cloud, and slow.
+    val files = rememberCoroutineScope()
+    fun toast(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) context.contentResolver.openOutputStream(uri)?.use { it.write(HistoryStore.csv(history, settings).toByteArray()) }
+        if (uri == null) return@rememberLauncherForActivityResult
+        files.launch {
+            val saved = withContext(Dispatchers.IO) { Documents.write(context, uri, HistoryStore.csv(history, settings)) }
+            toast(context.getString(if (saved) R.string.export_done else R.string.export_failed))
+        }
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val text = try {
-            context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-        } catch (_: Exception) { null }
-        val n = text?.let { Car.importDescriptions(it) }
-        android.widget.Toast.makeText(
-            context,
-            if (n == null) context.getString(R.string.import_none) else context.resources.getQuantityString(R.plurals.import_done, n, n),
-            android.widget.Toast.LENGTH_LONG,
-        ).show()
+        files.launch {
+            toast(withContext(Dispatchers.IO) {
+                val text = Documents.read(context, uri) ?: return@withContext context.getString(R.string.import_failed)
+                try {
+                    val n = Car.importDescriptions(text)
+                    if (n == null) context.getString(R.string.import_none) else context.resources.getQuantityString(R.plurals.import_done, n, n)
+                } catch (_: Exception) { // couldn't be saved, e.g. the phone is full
+                    context.getString(R.string.import_failed)
+                }
+            })
+        }
+    }
+
+    // One file to share at a time: more taps while it is being made do nothing.
+    var making by remember { mutableStateOf(false) }
+    fun shareFile(@StringRes failed: Int, make: suspend () -> Unit) {
+        if (making) return
+        making = true
+        files.launch {
+            try {
+                make()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                toast(context.getString(failed))
+            } finally {
+                making = false
+            }
+        }
     }
 
     // Auto-connect happens in Car when the app comes to the front (Car.autoConnect).
     val live = state.status == Status.Live
-    LaunchedEffect(live, settings.keepScreenOn) { keepScreenOn(live && settings.keepScreenOn) }
+    // The screen stays on while driving or charging, and a little after parking: left on, it would keep reading the car.
+    val standing = state.mode == Mode.Parked
+    LaunchedEffect(live, settings.keepScreenOn, standing) {
+        keepScreenOn(live && settings.keepScreenOn)
+        if (standing) {
+            delay(SleepPolicy.PARKED_SCREEN_MS)
+            keepScreenOn(false)
+        }
+    }
+
+    if (bluetoothDenied) {
+        AlertDialog(
+            onDismissRequest = { bluetoothDenied = false },
+            title = { Text(stringResource(R.string.bt_denied_title), color = Ink) },
+            // Android 11 and older ask for Location instead of Nearby devices.
+            text = { Text(stringResource(if (Build.VERSION.SDK_INT >= 31) R.string.bt_denied_nearby else R.string.bt_denied_location), color = Dim) },
+            confirmButton = {
+                TextButton(onClick = {
+                    bluetoothDenied = false
+                    context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                }) { Text(stringResource(R.string.bt_denied_open)) }
+            },
+            dismissButton = { TextButton(onClick = { bluetoothDenied = false }) { Text(stringResource(R.string.cancel)) } },
+            containerColor = CardBg,
+        )
+    }
 
     // Landscape comes from the window itself, not the device: a phone turned sideways, a tablet,
     // or the app in split screen under another app on the car's display all count.
@@ -426,26 +493,18 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
                                                     state, v12, v12Misses,
                                                     onBack = { show12v = false },
                                                     onShare = { range, kind ->
-                                                        try {
-                                                            V12Share.share(context, v12, range, kind)
-                                                        } catch (_: Exception) {
-                                                            android.widget.Toast.makeText(context, R.string.share_failed, android.widget.Toast.LENGTH_LONG).show()
-                                                        }
+                                                        shareFile(R.string.share_failed) { V12Share.share(context, v12, range, kind) }
                                                     },
                                                 )
                                             } else {
                                                 BatteryScreen(
                                                     state, settings, history, parked, v12,
                                                     onOpen12v = { show12v = true },
-                                                    onShareReport = {
+                                                    onShareReport = { includeVin ->
                                                         // Built from memory and saved history only: no car requests.
                                                         val now = System.currentTimeMillis()
-                                                        val report = BatteryReports.build(context.strings(), now, state.vin, state.snapshot, settings, history, parked, pastScans)
-                                                        try {
-                                                            BatteryReportPdf.share(context, report, now)
-                                                        } catch (_: Exception) {
-                                                            android.widget.Toast.makeText(context, R.string.report_failed, android.widget.Toast.LENGTH_LONG).show()
-                                                        }
+                                                        val report = BatteryReports.build(context.strings(), now, state.vin, state.snapshot, settings, history, parked, pastScans, includeVin = includeVin)
+                                                        shareFile(R.string.report_failed) { BatteryReportPdf.share(context, report, now) }
                                                     },
                                                 )
                                             }
@@ -463,8 +522,8 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
                                         // Reads state, faults and action above, so it recomputes whenever they change.
                                         blockedReason = Car.changeBlockedReason(),
                                         onScan = { Car.scanFaults() },
-                                        onShare = {
-                                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, faultReport(context.strings(), state, faults, versions.versions))
+                                        onShare = { includeVin ->
+                                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, faultReport(context.strings(), state, faults, versions.versions, includeVin))
                                             context.startActivity(Intent.createChooser(send, context.getString(R.string.faults_share_title)))
                                         },
                                         onClear = { Car.clearCodes(it) },
@@ -521,7 +580,7 @@ private fun headerAction(
     Status.Live, Status.Watching -> HeaderAction(R.string.disconnect, com.justicemw.oceanlive.ui.Bad, false, onDisconnect)
     Status.Reconnecting -> HeaderAction(R.string.stop_reconnecting, com.justicemw.oceanlive.ui.Bad, false, onDisconnect)
     Status.Scanning -> HeaderAction(R.string.cancel, Dim, false, onCancelScan)
-    Status.Connecting -> null
+    Status.Connecting -> HeaderAction(R.string.cancel, Dim, false, onDisconnect)
     Status.Idle, Status.Error ->
         if (hasAdapter) HeaderAction(R.string.connect, Aqua, true, onConnectSaved)
         else HeaderAction(R.string.start_find_adapter, Aqua, true, onScan)

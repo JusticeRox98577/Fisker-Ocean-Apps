@@ -22,6 +22,8 @@ struct TripsView: View {
     @State private var filter: EntryKind? = nil
     @State private var confirmClear = false
     @State private var exporting = false
+    /// Made when Export is tapped, not each time the page is drawn.
+    @State private var export: CsvDocument?
     @Environment(\.isLandscape) private var landscape
 
     var body: some View {
@@ -84,14 +86,17 @@ struct TripsView: View {
 
             if !history.isEmpty {
                 VStack(spacing: 10) {
-                    GradientButton(title: String(localized: "Export CSV")) { exporting = true }
+                    GradientButton(title: String(localized: "Export CSV")) {
+                        export = CsvDocument(text: HistoryStore.csv(car.history, settings: car.settings))
+                        exporting = true
+                    }
                     GhostButton(title: String(localized: "Clear history"), color: Theme.bad) { confirmClear = true }
                 }
                 .padding(.top, 20)
             }
         }
-        .fileExporter(isPresented: $exporting, document: CsvDocument(text: HistoryStore.csv(car.history, settings: car.settings)),
-                      contentType: .commaSeparatedText, defaultFilename: "ocean-live-history") { _ in }
+        .fileExporter(isPresented: $exporting, document: export,
+                      contentType: .commaSeparatedText, defaultFilename: "ocean-live-history") { _ in export = nil }
         .alert("Clear all history?", isPresented: $confirmClear) {
             Button("Clear", role: .destructive) { car.clearHistory() }
             Button("Cancel", role: .cancel) {}
@@ -146,7 +151,9 @@ private struct MonthTile: View {
     var body: some View {
         let kwh = Format.n(totals.kwh, 1) + " kWh"
         if let cost = Format.money(totals.cost, settings) {
-            Tile(label: label, value: cost, caption: kwh, accent: accent)
+            // A charge of a kind without a price isn't in the cost: say so instead of showing it as the whole amount.
+            Tile(label: label, value: cost, caption: totals.costIsPartial ? String(localized: "\(kwh) · \(totals.unpriced) without a price") : kwh,
+                 accent: accent)
         } else {
             Tile(label: label, value: kwh, caption: String(localized: "\(totals.count) charges"), accent: accent)
         }

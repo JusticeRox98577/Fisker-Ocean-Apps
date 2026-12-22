@@ -46,6 +46,27 @@ class FaultHistoryTest {
         assertTrue(FaultHistory.diff(before, now).cleared.isEmpty())
     }
 
+    @Test fun incompleteListCantProveNew() {
+        // the list was cut off last time, so the code may have been there already
+        val before = scan(1, null, ok + ("BMS" to "incomplete"))
+        val now = scan(2, null, ok, SavedCode("BMS", "P0A0D00", 0x09), SavedCode("VCU", "U007300", 0x08))
+        assertEquals(setOf("VCU:U007300"), FaultHistory.diff(before, now).newKeys)
+    }
+
+    @Test fun previousSkipsAScanOfASleepingCar() {
+        val real = scan(1, "AAA", ok, SavedCode("BMS", "P0A0D00", 0x09))
+        val asleep = scan(2, "AAA", ok.mapValues { "no answer" })
+        val now = scan(3, "AAA", ok, SavedCode("BMS", "P0A0D00", 0x09), SavedCode("VCU", "U007300", 0x08))
+        assertEquals(real, FaultHistory.previous(listOf(real, asleep), now))
+        assertNull(FaultHistory.previous(listOf(asleep), now))
+    }
+
+    @Test fun aScanOfASleepingCarSaysNothingAboutChanges() {
+        val before = scan(1, null, ok, SavedCode("BMS", "P0A0D00", 0x09))
+        val asleep = scan(2, null, ok.mapValues { "no answer" })
+        assertNull(FaultHistory.diff(before, asleep).previousTime) // so the page doesn't say "no changes"
+    }
+
     @Test fun previousPicksSameCar() {
         val a = scan(1, "AAA", ok)
         val b = scan(2, "BBB", ok)

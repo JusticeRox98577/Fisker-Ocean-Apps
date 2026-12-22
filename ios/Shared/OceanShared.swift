@@ -14,12 +14,29 @@ enum OceanShared {
 
     static var defaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
 
-    static func number(_ value: Double, _ decimals: Int) -> String {
+    /// Making a formatter is slow and every screen formats dozens of numbers with each reading, so they are kept.
+    /// They are never changed after this, so any thread may use them.
+    private static let formatters = (0...3).map { formatter($0) }
+
+    private static func formatter(_ decimals: Int) -> NumberFormatter {
         let f = NumberFormatter()
+        f.locale = .autoupdatingCurrent
         f.minimumFractionDigits = decimals
         f.maximumFractionDigits = decimals
         f.usesGroupingSeparator = false
+        return f
+    }
+
+    static func number(_ value: Double, _ decimals: Int) -> String {
+        let f = formatters.indices.contains(decimals) ? formatters[decimals] : formatter(decimals)
         return f.string(from: NSNumber(value: value)) ?? String(format: "%.\(decimals)f", value)
+    }
+
+    /// "14:05", with the date when it wasn't today: a time alone reads as today.
+    static func time(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        calendar.isDate(date, inSameDayAs: now)
+            ? date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
     }
 
     static func percent(_ soc: Double?) -> String {
@@ -58,6 +75,19 @@ struct WidgetData: Codable, Equatable {
     var updatedAt: Date
 
     static let key = "widgetData"
+    /// After this long without news the app isn't reading any more, whatever it last saved. Longer than the quarter
+    /// of an hour between two reloads while the app reads in the background (Glance.reloadsWidget).
+    static let freshFor: TimeInterval = 20 * 60
+
+    /// What to show at `now`: an old reading doesn't say the car is still connected or charging.
+    func shown(at now: Date) -> WidgetData {
+        guard live || charging, now.timeIntervalSince(updatedAt) >= Self.freshFor else { return self }
+        var old = self
+        old.live = false
+        old.charging = false
+        old.status = String(localized: "Not updating")
+        return old
+    }
 
     static func load(_ defaults: UserDefaults? = OceanShared.defaults) -> WidgetData? {
         guard let data = defaults?.data(forKey: key) else { return nil }

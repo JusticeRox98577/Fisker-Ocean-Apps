@@ -81,6 +81,7 @@ final class DtcCatalog {
     private var imported: [String: DtcDetail] = [:]
 
     var importedCount: Int { imported.count }
+    var importedMap: [String: DtcDetail] { imported }
 
     func setImported(_ map: [String: DtcDetail]) {
         var out: [String: DtcDetail] = [:]
@@ -95,6 +96,9 @@ final class DtcCatalog {
         if let d = imported[String(c.prefix(5))] { return withDetail(base, d, title: d.title.map { withType($0, c) }) }
         return base
     }
+
+    /// The app's own description, leaving out imported lists: those may not be ours to pass on, so they stay on the phone.
+    func builtInTitle(_ code: String, ecu: Ecu?) -> String { builtIn(code.uppercased(), ecu: ecu).title }
 
     private func builtIn(_ c: String, ecu: Ecu?) -> DtcInfo {
         if let o = Self.ocean[c] { return o }

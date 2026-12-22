@@ -28,7 +28,7 @@ android {
         // for the watch (two uploads of one app can't share a version code).
         versionCode = 100_000 + buildNumber
         // Keep in step with versionName in app/build.gradle.kts.
-        versionName = "3.4.0"
+        versionName = "3.5.0"
     }
     signingConfigs {
         if (uploadStore != null) create("upload") {

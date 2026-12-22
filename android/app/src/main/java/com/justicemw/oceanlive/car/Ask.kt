@@ -6,11 +6,14 @@ import androidx.core.content.edit
 import com.justicemw.oceanlive.BuildConfig
 import com.justicemw.oceanlive.R
 import com.justicemw.oceanlive.obd.DtcCatalog
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -61,7 +64,7 @@ data class AskChat(
  * Claude with a Fisker Ocean knowledge guide. The proxy holds the API key; the app never has one.
  *
  * Car readings come only from what the app already has in memory. Asking never talks to the car.
- * The chat lives in memory only and is gone when the app closes.
+ * The chat lives in memory only and is gone when the app closes or the owner signs out.
  */
 object Ask {
     /** The proxy address from the build (OCEAN_ASK_URL); empty hides the feature. */
@@ -73,21 +76,53 @@ object Ask {
     private val _chat = MutableStateFlow(AskChat())
     val chat: StateFlow<AskChat> = _chat.asStateFlow()
 
+    /** The app's own scope, not the screen's: a question is finished even when the screen is left. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Counts [reset]s, so an answer to a question from before one is dropped. */
+    private var resets = 0
+
     /** A new chat; what's known about today's free questions stays. */
     fun clear() = _chat.update { if (it.waiting) it else AskChat(freeLeft = it.freeLeft, paidLast = it.paidLast, day = it.day) }
+
+    /**
+     * The session ended ([Accounts.sessionEnded]): nothing of this chat stays for whoever signs in
+     * next. Works while an answer is on its way too; that answer is dropped.
+     */
+    fun reset() {
+        resets++
+        _chat.value = AskChat()
+    }
 
     /**
      * Sends [question] with the conversation so far. [car] is the readings text from [carSummary],
      * or null when the owner turned sharing off.
      */
-    suspend fun send(context: Context, question: String, car: String?) {
+    fun send(context: Context, question: String, car: String?) {
+        val app = context.applicationContext
+        val token = Accounts.token
+        scope.launch {
+            val balance = when (val result = ask(question) { turns -> post(app, requestBody(installId(app), turns, car), token) }) {
+                is Reply.Answer -> result.balanceCents
+                is Reply.Failed -> result.balanceCents
+                null -> null
+            }
+            if (balance != null) Accounts.updateBalance(app, balance)
+        }
+    }
+
+    /**
+     * Adds [question] to the chat, then what [post] answers to the latest turns. Returns that answer,
+     * or null when nothing was asked or the chat was [reset] while waiting.
+     */
+    internal suspend fun ask(question: String, post: suspend (List<AskTurn>) -> Reply): Reply? {
         val q = question.trim().take(2000)
-        if (q.isEmpty() || _chat.value.waiting) return
+        if (q.isEmpty() || _chat.value.waiting) return null
+        val asked = resets
         _chat.update { it.copy(turns = it.turns + AskTurn(true, q), waiting = true, error = null, retry = null) }
         val turns = _chat.value.turns.takeLast(MAX_TURNS).dropWhile { !it.fromOwner }
-        val result = post(context, requestBody(installId(context), turns, car))
-        if (result is Reply.Answer && result.balanceCents != null) Accounts.updateBalance(context, result.balanceCents)
-        if (result is Reply.Failed && result.balanceCents != null) Accounts.updateBalance(context, result.balanceCents)
+        val result = post(turns)
+        if (resets != asked) return null
         _chat.update {
             when (result) {
                 is Reply.Answer -> it.copy(
@@ -101,6 +136,7 @@ object Ask {
                 is Reply.Failed -> it.copy(turns = it.turns.dropLast(1), waiting = false, error = result.message, retry = q)
             }
         }
+        return result
     }
 
     fun requestBody(device: String, turns: List<AskTurn>, car: String?): JSONObject = JSONObject().apply {
@@ -195,6 +231,7 @@ object Ask {
      * identity as the question (account and install id), so only the asker can report it.
      */
     suspend fun report(context: Context, questionId: String, reason: ReportReason, note: String?): ReportResult {
+        val token = Accounts.token
         val result = withContext(Dispatchers.IO) {
             var conn: HttpURLConnection? = null
             try {
@@ -205,13 +242,13 @@ object Ask {
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept-Language", Locale.getDefault().toLanguageTag())
-                    Accounts.token?.let { setRequestProperty("Authorization", "Bearer $it") }
+                    token?.let { setRequestProperty("Authorization", "Bearer $it") }
                 }
                 val body = reportBody(installId(context), questionId, reason, note)
                 conn.outputStream.use { it.write(body.toString().toByteArray()) }
                 val code = conn.responseCode
                 val text = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-                if (code == 401) Accounts.sessionEnded(context)
+                if (code == 401) withContext(Dispatchers.Main) { Accounts.sessionEnded(context, token) }
                 reportResult(code, runCatching { JSONObject(text) }.getOrNull())
             } catch (_: UnknownHostException) {
                 ReportResult.Failed(R.string.ask_error_offline)
@@ -240,7 +277,7 @@ object Ask {
         else -> R.string.ask_error_server
     }
 
-    private suspend fun post(context: Context, body: JSONObject): Reply = withContext(Dispatchers.IO) {
+    private suspend fun post(context: Context, body: JSONObject, token: String?): Reply = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null
         try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -250,14 +287,14 @@ object Ask {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept-Language", Locale.getDefault().toLanguageTag())
-                Accounts.token?.let { setRequestProperty("Authorization", "Bearer $it") }
+                token?.let { setRequestProperty("Authorization", "Bearer $it") }
             }
             conn.outputStream.use { it.write(body.toString().toByteArray()) }
             val code = conn.responseCode
             val text = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
             val json = runCatching { JSONObject(text) }.getOrNull()
             // The server no longer knows this session: back to the sign-in screen.
-            if (code == 401) Accounts.sessionEnded(context)
+            if (code == 401) withContext(Dispatchers.Main) { Accounts.sessionEnded(context, token) }
             reply(code, json)
         } catch (_: UnknownHostException) {
             Reply.Failed(R.string.ask_error_offline)

@@ -37,6 +37,14 @@ struct SignInView: View {
                 VStack(spacing: 0) {
                     Spacer(minLength: 24)
                     hero
+                    if let notice = accounts.notice {
+                        Label(notice, systemImage: "exclamationmark.circle.fill")
+                            .font(.custom(BrandFont.nunitoSemiBold, size: 16, relativeTo: .subheadline))
+                            .foregroundStyle(Theme.bad)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 20)
+                    }
                     methods.padding(.top, 28)
                     if let message = problem?.message {
                         Label(message, systemImage: "exclamationmark.circle.fill")
@@ -255,7 +263,8 @@ struct SignInView: View {
                     .onChange(of: code) { _, v in
                         let digits = String(v.filter { $0 >= "0" && $0 <= "9" }.prefix(6))
                         if digits != v { code = digits; return }
-                        if problem == .wrongCode { problem = nil }
+                        // Not for an emptied field: that is the wrong code being cleared, and its message must stay.
+                        if problem == .wrongCode && !digits.isEmpty { problem = nil }
                         // A pasted or autofilled code signs in straight away.
                         if digits.count == 6 { verify() }
                     }
@@ -461,13 +470,13 @@ struct AccountSection: View {
             Button("Sign out", role: .destructive) { accounts.signOut() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("You'll need to sign in again to use Ocean Live. Your car data on this phone stays.")
+            Text("You'll need to sign in again to use Ocean Live. Your car data on this phone stays, and so do a paired Driftwood and your A Better Route Planner token. If someone else will use this phone, remove those first: Forget this car on the Driftwood page, and the token in Settings.")
         }
         .alert("Delete your account?", isPresented: $confirmDelete) {
             Button("Delete account", role: .destructive) { deleteAccount() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This deletes your account, your sign-in details, your balance and badges, and your logged AI questions. Any balance left is lost. It can't be undone. Car data on this phone isn't affected.")
+            Text("This deletes your account, your sign-in details, your balance and badges, your logged AI questions, the trips you sent to your car, the Driftwood driver profile linked to your account, your voice copilot log, your votes and your feedback. Any balance left is lost. It can't be undone. Car data on this phone stays, and so do a paired Driftwood and your A Better Route Planner token.")
         }
     }
 

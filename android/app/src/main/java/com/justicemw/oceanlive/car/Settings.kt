@@ -50,7 +50,7 @@ data class Settings(
     val askShareCar: Boolean = true,
     /** Security Access: the account token for the signing service (sign.oceanlive.org). */
     val securityToken: String = "",
-    /** Security Access: the user accepted the add-on EULA (owners are exempt). */
+    /** Security Access: the user accepted the add-on EULA as it is now, [EULA_VERSION] (owners are exempt). */
     val eulaAccepted: Boolean = false,
 ) {
     val usableKwh: Double get() = if (model == CarModel.Custom) customKwh else model.usableKwh
@@ -65,7 +65,7 @@ data class Settings(
             useMiles = p.getBoolean("use_miles", true),
             useFahrenheit = p.getBoolean("use_f", true),
             model = runCatching { CarModel.valueOf(p.getString("model", "Big")!!) }.getOrDefault(CarModel.Big),
-            customKwh = p.getFloat("custom_kwh", 106.5f).toDouble(),
+            customKwh = p.getFloat("custom_kwh", 106.5f).toString().toDouble(), // via String so 75.3 stays 75.3
             alertsOn = p.getBoolean("alerts_on", false),
             alertHigh = p.getInt("alert_high", 80),
             alertLow = p.getInt("alert_low", 20),
@@ -84,8 +84,15 @@ data class Settings(
             watchKeepConnected = p.getBoolean("watch_keep_connected", false),
             askShareCar = p.getBoolean("ask_share_car", true),
             securityToken = p.getString("security_token", "")!!,
-            eulaAccepted = p.getBoolean("security_eula_accepted", false),
+            eulaAccepted = eulaCurrent(p.getInt("security_eula_version", 0), p.getBoolean("security_eula_accepted", false)),
         )
+
+        /**
+         * Whether the agreement accepted before is still the current one. [version] is 0 when none was saved:
+         * then [legacy], the plain yes or no older app versions kept, stands for version 1.
+         */
+        fun eulaCurrent(version: Int, legacy: Boolean, current: Int = EULA_VERSION): Boolean =
+            (if (version == 0 && legacy) 1 else version) == current
 
         fun prefs(context: Context): SharedPreferences =
             context.getSharedPreferences("ocean_live", Context.MODE_PRIVATE)
@@ -118,6 +125,7 @@ data class Settings(
         putBoolean("watch_keep_connected", watchKeepConnected)
         putBoolean("ask_share_car", askShareCar)
         putString("security_token", securityToken)
-        putBoolean("security_eula_accepted", eulaAccepted)
+        putInt("security_eula_version", if (eulaAccepted) EULA_VERSION else 0)
+        remove("security_eula_accepted") // replaced by the version
     }
 }

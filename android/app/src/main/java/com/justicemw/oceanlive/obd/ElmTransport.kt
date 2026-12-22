@@ -54,6 +54,23 @@ class ElmDrain(private val startMs: Long) {
     }
 }
 
+/**
+ * Runs [write] until Android takes it, a few times with a short pause: it takes one Bluetooth write at a time
+ * and turns the next one down while the last is still marked as under way. Only a refused write is tried again,
+ * so nothing is ever sent twice. Stops early once [linkUp] says the link is gone.
+ */
+internal suspend fun writeWhenFree(linkUp: () -> Boolean, write: () -> Boolean): Boolean {
+    for (attempt in 1..WRITE_TRIES) {
+        if (!linkUp()) return false
+        if (write()) return true
+        if (attempt < WRITE_TRIES) delay(WRITE_RETRY_MS)
+    }
+    return false
+}
+
+internal const val WRITE_TRIES = 4
+private const val WRITE_RETRY_MS = 50L
+
 /** The device connected but has no characteristic pair an OBD adapter would use. */
 class NotObdAdapter(message: String) : IllegalStateException(message)
 
@@ -74,6 +91,8 @@ class ElmTransport(context: Context) {
     private var writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
     private var ready: CompletableDeferred<Unit>? = null
     private var reply: CompletableDeferred<String>? = null
+    /** The last write, completed when Android says it is done with it. Guarded by [lock]. */
+    private var writeDone: CompletableDeferred<Unit>? = null
     private val buffer = StringBuilder()
     private val lock = Any()
     private val commandMutex = Mutex()
@@ -96,7 +115,9 @@ class ElmTransport(context: Context) {
     /** Lists advertising adapters until [stopScan]. [onFailed] gets Android's error code if the search couldn't run. */
     fun startScan(onFound: (FoundAdapter) -> Unit, onFailed: (Int) -> Unit) {
         stopScan()
-        val scanner = adapter?.bluetoothLeScanner ?: return
+        // Say so when Bluetooth is off instead of looking for ever. Android can still hand out a scanner then
+        // (it keeps Bluetooth half on for location), so having one doesn't mean a search could end in a connection.
+        val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner ?: return onFailed(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 found(result)?.let(onFound)
@@ -174,14 +195,16 @@ class ElmTransport(context: Context) {
         stopScan()
         val device = adapter?.getRemoteDevice(address) ?: error(appContext.getString(R.string.elm_no_bluetooth))
         var lastError: Throwable? = null
-        for (attempt in 1..3) {
+        for (attempt in 1..CONNECT_TRIES) {
             try {
                 connectOnce(device)
                 return
             } catch (e: Throwable) {
-                lastError = e
                 closeGatt()
-                delay(600L * attempt)
+                currentCoroutineContext().ensureActive() // given up on (Cancel, Disconnect): not a failure to retry
+                if (e is NotObdAdapter) throw e // the wrong kind of device stays one
+                lastError = e
+                if (attempt < CONNECT_TRIES) delay(600L * attempt)
             }
         }
         throw lastError ?: IllegalStateException(appContext.getString(R.string.elm_could_not_connect))
@@ -192,6 +215,7 @@ class ElmTransport(context: Context) {
         ready = done
         synchronized(lock) { stale = false } // a new link starts in step: it is set up from scratch
         gatt = device.connectGatt(appContext, false, callback, BluetoothDevice.TRANSPORT_LE)
+            ?: error(appContext.getString(R.string.elm_could_not_connect))
         withTimeout(15_000) { done.await() }
     }
 
@@ -204,27 +228,46 @@ class ElmTransport(context: Context) {
         val g = gatt ?: error(appContext.getString(R.string.elm_not_connected))
         val c = writeChar ?: error(appContext.getString(R.string.elm_not_connected))
         val waiter = CompletableDeferred<String>()
-        synchronized(lock) {
-            buffer.setLength(0)
-            reply = waiter
-        }
-        if (!write(g, c, "$command\r")) {
-            synchronized(lock) { reply = null }
-            error(appContext.getString(R.string.elm_write_failed))
-        }
+        var sent = false
         try {
+            sent = write(g, c, "$command\r", waiter)
+            if (!sent) error(appContext.getString(R.string.elm_write_failed))
             withTimeout(timeoutMs) { waiter.await() }
         } catch (e: Throwable) {
             // Timed out or given up while the command was out: what it still says must not answer the next one.
             // A dropped link needs nothing: the next link starts in step.
-            synchronized(lock) { if (gatt === g) stale = true }
+            if (sent) synchronized(lock) { if (gatt === g) stale = true }
             throw e
         } finally {
             synchronized(lock) { reply = null }
         }
     }
 
-    private fun write(g: BluetoothGatt, c: BluetoothGattCharacteristic, text: String): Boolean {
+    /**
+     * Writes [text] once the write before it is done, trying again for a moment if Android is still busy with that
+     * one. [waiter] is set to take the reply just before the text goes out, and not between tries: nothing that
+     * comes in then can be its answer. False when it couldn't be sent.
+     */
+    private suspend fun write(g: BluetoothGatt, c: BluetoothGattCharacteristic, text: String, waiter: CompletableDeferred<String>? = null): Boolean {
+        // Normally done long before the reply came. If Android never says so, the retries below decide.
+        synchronized(lock) { writeDone }?.let { withTimeoutOrNull(WRITE_DONE_MS) { it.await() } }
+        return writeWhenFree(linkUp = { gatt === g }) {
+            val done = CompletableDeferred<Unit>()
+            synchronized(lock) {
+                buffer.setLength(0)
+                reply = waiter
+                writeDone = done
+            }
+            writeNow(g, c, text).also { taken ->
+                if (!taken) synchronized(lock) {
+                    reply = null
+                    if (writeDone === done) writeDone = null
+                }
+            }
+        }
+    }
+
+    private fun writeNow(g: BluetoothGatt, c: BluetoothGattCharacteristic, text: String): Boolean {
         val bytes = text.toByteArray(Charsets.UTF_8)
         return if (Build.VERSION.SDK_INT >= 33) {
             g.writeCharacteristic(c, bytes, writeType) == android.bluetooth.BluetoothStatusCodes.SUCCESS
@@ -245,13 +288,16 @@ class ElmTransport(context: Context) {
     private suspend fun resync() {
         val g = gatt ?: return
         val c = writeChar ?: return
-        val d = ElmDrain(nowMs())
+        var d = ElmDrain(nowMs())
         synchronized(lock) {
             buffer.setLength(0)
             drain = d
         }
         try {
             if (!write(g, c, "ATI\r")) error(appContext.getString(R.string.elm_write_failed))
+            // Settling counts from here: a prompt that came in while the write had to wait isn't ATI's.
+            d = ElmDrain(nowMs())
+            synchronized(lock) { drain = d }
             while (gatt === g) {
                 if (synchronized(lock) { d.done(nowMs()) }) break
                 delay(50)
@@ -312,6 +358,8 @@ class ElmTransport(context: Context) {
         synchronized(lock) {
             stale = false // a new link starts in step: it is set up from scratch
             drain = null
+            writeDone?.complete(Unit)
+            writeDone = null
             reply?.completeExceptionally(IllegalStateException(appContext.getString(R.string.elm_disconnected)))
             reply = null
         }
@@ -338,7 +386,7 @@ class ElmTransport(context: Context) {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             if (gatt != null && g != gatt) return
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
-                g.discoverServices()
+                if (!g.discoverServices()) ready?.completeExceptionally(IllegalStateException(appContext.getString(R.string.elm_discovery_failed)))
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
                 val wasConnected = writeChar != null
                 ready?.completeExceptionally(IllegalStateException(appContext.getString(R.string.elm_disconnected_status, status)))
@@ -348,7 +396,9 @@ class ElmTransport(context: Context) {
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-            if (status != BluetoothGatt.GATT_SUCCESS) {
+            // Android now and then reports success with an empty list: a failed discovery worth another try, not proof
+            // that this isn't an OBD adapter (which ends the connect at once).
+            if (status != BluetoothGatt.GATT_SUCCESS || g.services.isEmpty()) {
                 ready?.completeExceptionally(IllegalStateException(appContext.getString(R.string.elm_discovery_failed)))
                 return
             }
@@ -384,7 +434,10 @@ class ElmTransport(context: Context) {
                 BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
             }
             pendingWrite = write
-            g.setCharacteristicNotification(notify, true)
+            if (!g.setCharacteristicNotification(notify, true)) {
+                ready?.completeExceptionally(IllegalStateException(appContext.getString(R.string.elm_subscribe_failed)))
+                return
+            }
             val cccd = notify.getDescriptor(CCCD)
             if (cccd == null) {
                 writeChar = write
@@ -396,12 +449,13 @@ class ElmTransport(context: Context) {
             } else {
                 BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
             }
-            if (Build.VERSION.SDK_INT >= 33) {
-                g.writeDescriptor(cccd, value)
+            val started = if (Build.VERSION.SDK_INT >= 33) {
+                g.writeDescriptor(cccd, value) == android.bluetooth.BluetoothStatusCodes.SUCCESS
             } else {
-                    cccd.value = value
-                    g.writeDescriptor(cccd)
+                cccd.value = value
+                g.writeDescriptor(cccd)
             }
+            if (!started) ready?.completeExceptionally(IllegalStateException(appContext.getString(R.string.elm_subscribe_failed)))
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
@@ -412,6 +466,10 @@ class ElmTransport(context: Context) {
             } else {
                 ready?.completeExceptionally(IllegalStateException(appContext.getString(R.string.elm_subscribe_failed)))
             }
+        }
+
+        override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+            if (g === gatt) synchronized(lock) { writeDone?.complete(Unit) }
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
@@ -427,6 +485,9 @@ class ElmTransport(context: Context) {
     private var pendingWrite: BluetoothGattCharacteristic? = null
 
     private companion object {
+        const val CONNECT_TRIES = 3
+        /** How long the next write waits for Android to be done with the last one. */
+        const val WRITE_DONE_MS = 500L
         val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         const val BASE_UUID_SUFFIX = "-0000-1000-8000-00805f9b34fb"
         val STANDARD_SERVICES = setOf("1800", "1801", "180a", "180f")

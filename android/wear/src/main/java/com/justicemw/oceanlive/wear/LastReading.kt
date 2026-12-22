@@ -40,10 +40,10 @@ object LastReading {
         return saved
     }
 
-    /** Saves a newer reading and refreshes the tile and complication. Older ones are ignored. */
+    /** Saves a newer reading and refreshes the tile and complication. Older ones are ignored ([WatchReading.replacedBy]). */
     fun save(context: Context, r: WatchReading) {
         val current = load(context)
-        if (current != null && current.updatedAt > r.updatedAt) return
+        if (current != null && !current.replacedBy(r, System.currentTimeMillis())) return
         _reading.value = r
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
             putString(KEY, JSONObject(r.toMap()).toString())

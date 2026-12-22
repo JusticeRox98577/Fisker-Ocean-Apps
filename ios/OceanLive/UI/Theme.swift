@@ -175,20 +175,26 @@ struct KeyValue: View {
     }
 }
 
+/// Low Power Mode is on: decorations that never stop moving stay still, as with Reduce Motion.
+private var savingPower: Bool { ProcessInfo.processInfo.isLowPowerModeEnabled }
+
 /// A small rounded pill, e.g. "Charging · DC". Drawn on a solid card ground with a thin status-coloured
 /// edge, never on a tint of its own colour, so the label keeps at least 4.5:1 on Shell, white and at night.
 struct Pill: View {
     let text: String
     let color: Color
     var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let moving = pulse && !reduceMotion && !savingPower
         HStack(spacing: 7) {
-            // Clock-driven, so the dot pulses whenever `pulse` is on, however the pill appeared.
-            TimelineView(.animation(paused: !pulse)) { context in
+            // Clock-driven, so the dot pulses whenever `pulse` is on, however the pill appeared. 15 times a second
+            // is enough for a small dot, on a screen that may stay on for hours.
+            TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !moving)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 let wave = (sin(t * .pi / 0.9) + 1) / 2
-                Circle().fill(color).frame(width: 7, height: 7).opacity(pulse ? 0.45 + 0.55 * wave : 1)
+                Circle().fill(color).frame(width: 7, height: 7).opacity(moving ? 0.45 + 0.55 * wave : 1)
             }
             Text(text).font(.ds(size: 12, weight: .semibold)).foregroundStyle(color)
         }
@@ -208,6 +214,7 @@ struct SocRing<Center: View>: View {
     @ViewBuilder let center: () -> Center
 
     @State private var breathe = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var colors: [Color] {
         if charging { return [Theme.good, Theme.aqua, Theme.good] }
@@ -218,6 +225,7 @@ struct SocRing<Center: View>: View {
     var body: some View {
         let fraction = Swift.min(Swift.max((soc ?? 0) / 100, 0), 1)
         let style = StrokeStyle(lineWidth: 18, lineCap: .round)
+        let calm = reduceMotion || savingPower
         ZStack {
             Circle().trim(from: 0, to: 0.75).stroke(Theme.track, style: style).rotationEffect(.degrees(135))
             if soc != nil {
@@ -227,7 +235,7 @@ struct SocRing<Center: View>: View {
                     .rotationEffect(.degrees(135))
                     .shadow(color: colors[0].opacity(live ? (breathe ? 0.55 : 0.2) : 0.12), radius: 16)
                     .animation(.easeInOut(duration: 1.2), value: fraction)
-                if charging && fraction > 0.02 {
+                if charging && fraction > 0.02 && !calm {
                     ChargeSweep(fraction: fraction)
                 }
             }
@@ -235,9 +243,12 @@ struct SocRing<Center: View>: View {
         }
         .padding(16)
         .frame(width: size, height: size)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) { breathe = true }
-        }
+        .onAppear { setBreathing(!calm) }
+        .onChange(of: calm) { _, now in setBreathing(!now) }
+    }
+
+    private func setBreathing(_ on: Bool) {
+        withAnimation(on ? Animation.easeInOut(duration: 1.8).repeatForever(autoreverses: true) : Animation.default) { breathe = on }
     }
 }
 
@@ -250,7 +261,7 @@ private struct ChargeSweep: View {
     private let length = 0.06
 
     var body: some View {
-        TimelineView(.animation) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 20)) { context in
             let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
             let end = 0.75 * fraction
             let head = end * t
@@ -261,7 +272,6 @@ private struct ChargeSweep: View {
                 .trim(from: tail, to: Swift.max(head, tail + 0.0005))
                 .stroke(Theme.shell.opacity(0.9 * fade), style: StrokeStyle(lineWidth: 7, lineCap: .round))
                 .rotationEffect(.degrees(135))
-                .blur(radius: 0.6)
         }
         .allowsHitTesting(false)
     }

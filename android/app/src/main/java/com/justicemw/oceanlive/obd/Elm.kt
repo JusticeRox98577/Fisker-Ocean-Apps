@@ -56,6 +56,9 @@ object Elm {
      */
     fun carAnswered(response: String?): Boolean = response != null && parse(response).bytes.isNotEmpty()
 
+    /** True when the adapter took a setting ("OK"). "?", an error or no reply means it is still set as before. */
+    fun accepted(response: String?): Boolean = response != null && "OK" in response.uppercase()
+
     /** Data bytes after "62 HH LL" for [did], or null if the reply has no positive answer for it. */
     fun didData(response: String, did: String): List<Int>? {
         val reply = parse(response)

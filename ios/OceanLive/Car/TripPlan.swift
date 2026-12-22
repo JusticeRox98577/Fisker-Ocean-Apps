@@ -122,6 +122,12 @@ struct SavedTrip: Equatable {
     var plannedMin: Double?
 
     var etag: String { TripPlan.etag(id, version) }
+
+    /// The same trip, whatever its status or version: false once it was edited somewhere else.
+    func sameContent(as other: SavedTrip) -> Bool {
+        origin == other.origin && destination == other.destination && profile == other.profile && stops == other.stops
+            && startSocPct == other.startSocPct && reservePct == other.reservePct
+    }
 }
 
 /// Why a call failed, for plain words on screen. `message` is the server's own text, when it gave one.
@@ -298,6 +304,7 @@ enum TripPlan {
 
     /// Trip JSON v1. `profileUsed` is the route the phone showed (an Eco route much slower than the fastest one
     /// falls back to fastest on the server), so the car drives the same route. No charge-to %: the car decides.
+    /// "My location" goes as no origin, which means wherever the car is: opened again later, it is a fresh position.
     static func buildTrip(origin: TripPlace?, destination: TripPlace, profileUsed: RouteProfile, stops: [TripStop],
                           startSoc: Int?, reserve: Int?, plannedKm: Double?, plannedMin: Double?) -> [String: Any] {
         func place(_ p: TripPlace, _ fallback: String) -> [String: Any] {
@@ -323,10 +330,12 @@ enum TripPlan {
         if let km = plannedKm, let min = plannedMin, km.isFinite, min.isFinite {
             planned = ["km": round1(clamp(km, 0, 20000)), "min": roundInt(clamp(min, 0, 30000))] as [String: Any]
         }
+        var start: Any = NSNull()
+        if let origin, !origin.mine { start = place(origin, "Start") }
         return [
             "v": 1,
             "name": tripName(origin, destination),
-            "origin": origin.map { place($0, "Start") as Any } ?? NSNull(),
+            "origin": start,
             "destination": place(destination, "Destination"),
             "profile": profileUsed.wire,
             "stops": stopArr,

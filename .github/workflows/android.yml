@@ -11,21 +11,51 @@ on:
 permissions:
   contents: read
 
+# Actions are pinned to a commit (the version is in the comment), because a tag can be moved to other code.
 jobs:
-  build:
+  # On its own, so test code and its libraries never run where the signing key is.
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: android-test-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+    env:
+      OCEAN_ASK_URL: ${{ vars.OCEAN_ASK_URL }}
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          cache-read-only: true # the build job uses this cache, so nothing the tests ran may write to it
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest
+
+  # Reads the repository only: this job runs Gradle and its plugins next to the upload key, so it gets no token that
+  # can write. The GitHub release is made by the small release job below.
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     # On the build job, not the workflow, so a newer run never cancels a publish in progress.
     # A newer push cancels an older push build, but never a manual release build (its own group,
     # never cancelled), so an ordinary push cannot silently drop a release.
     concurrency:
       group: android-${{ github.event_name }}-${{ github.ref }}
       cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
-    permissions:
-      contents: write
     outputs:
       apks: ${{ steps.sign.outputs.apks }}
       version: ${{ steps.version.outputs.version }}
       short: ${{ steps.version.outputs.short }}
+      build: ${{ steps.version.outputs.build }}
     env:
       # "Any questions?" proxy address (repository variable; the app server is in ask-proxy/). Empty hides the button.
       OCEAN_ASK_URL: ${{ vars.OCEAN_ASK_URL }}
@@ -33,25 +63,32 @@ jobs:
       run:
         working-directory: android
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
       - name: Set build number and version
         id: version
         # The version comes from the app (versionName), so file and release names follow it.
+        # The build number is Android's versionCode (Wear: 100000 more), and phones and Play only take a higher one than
+        # people have: up to 3045 from this workflow in the old repository (3000 + its run number; the count started
+        # again at 1 in this one) and 3400 for a build made on a computer (app/build.gradle.kts). So count from 3500.
+        # Never lower this base, and raise it if the workflow ever moves again. (ios.yml has a base of its own, 4000.)
+        # The release's name and oceanlive.org's latest.json use the same number.
         run: |
-          echo "BUILD_NUMBER=$((3000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          BUILD_NUMBER=$((3500 + GITHUB_RUN_NUMBER))
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "build=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
           VERSION=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
           test -n "$VERSION" || { echo "versionName not found in app/build.gradle.kts"; exit 1; }
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "SHORT=${VERSION%.0}" >> "$GITHUB_ENV"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "short=${VERSION%.0}" >> "$GITHUB_OUTPUT"
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest
       - name: Build and sign with the upload key
         id: sign
         # Only the owner's upload key signs Ocean Live. Without the key secrets this is a
@@ -62,8 +99,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || '' }}
           ANDROID_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORD || '' }}
           RELEASE: ${{ github.event_name == 'workflow_dispatch' }}
-          # Optional repository variable: the upload certificate's SHA-256, so a wrong key fails the build.
-          EXPECTED_CERT: ${{ vars.ANDROID_CERT_SHA256 }}
+          MAIN_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: |
           if [ "$RELEASE" = "true" ] && [ "$GITHUB_REF" != "refs/heads/main" ] && [[ "$GITHUB_REF" != refs/tags/release-* ]]; then
             echo "Releases are only built from main or a release-x.y.z tag."; exit 1
@@ -71,6 +107,9 @@ jobs:
           if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
             if [ "$RELEASE" = "true" ]; then
               echo "A release needs the ANDROID_* upload key secrets."; exit 1
+            fi
+            if [ "$MAIN_PUSH" = "true" ]; then
+              echo "::warning::No ANDROID_* upload key secrets: nothing was signed, so the preview on oceanlive.org was not updated."
             fi
             echo "No upload key secrets: compile check only, no APKs." >> "$GITHUB_STEP_SUMMARY"
             ./gradlew :app:assembleDebug :wear:assembleDebug
@@ -87,53 +126,83 @@ jobs:
             # The watch app goes to Play as its own bundle (Wear OS form factor), same key.
             cp wear/build/outputs/bundle/release/wear-release.aab OceanLive-$SHORT-Wear-Play.aab
           fi
-          # Show which certificate signed the APKs, so a wrong key is obvious in the log.
+          # Signed with the upload key everyone's app has (its public certificate is in site/tools/downloads-lib.mjs),
+          # or nobody could update.
+          WANT=$(sed -n 's/^export const RELEASE_CERT = "\([0-9a-f]\{64\}\)";$/\1/p' ../site/tools/downloads-lib.mjs)
+          test -n "$WANT" || { echo "RELEASE_CERT not found in site/tools/downloads-lib.mjs"; exit 1; }
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
           for f in OceanLive-$SHORT-Android.apk OceanLive-$SHORT-Wear.apk; do
             echo "== $f"; "$APKSIGNER" verify --print-certs "$f" | grep -E "certificate (DN|SHA-256)"
-            if [ -n "$EXPECTED_CERT" ]; then
-              GOT=$("$APKSIGNER" verify --print-certs "$f" | grep -m1 "certificate SHA-256" | awk '{print $NF}')
-              WANT=$(printf '%s' "$EXPECTED_CERT" | tr -d ': ' | tr 'A-F' 'a-f')
-              [ "$GOT" = "$WANT" ] || { echo "$f is not signed with the expected certificate."; exit 1; }
-            fi
+            GOT=$("$APKSIGNER" verify --print-certs "$f" | grep -m1 "certificate SHA-256" | awk '{print $NF}')
+            [ -n "$GOT" ] && [ "$GOT" = "$WANT" ] || { echo "::error::$f is not signed with the expected certificate."; exit 1; }
           done
           echo "apks=true" >> "$GITHUB_OUTPUT"
       - name: Remove the signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: OceanLive-Android
           path: |
             android/OceanLive-${{ env.SHORT }}-Android.apk
             android/OceanLive-${{ env.SHORT }}-Wear.apk
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: github.event_name == 'workflow_dispatch'
         with:
           name: OceanLive-Play-bundle
           path: |
             android/OceanLive-${{ env.SHORT }}-Play.aab
             android/OceanLive-${{ env.SHORT }}-Wear-Play.aab
+
+  # The GitHub release of a manual run: the only job that may write to the repository, and it runs nothing but gh. It
+  # takes the APKs the build job made, and CHANGELOG.md for the release notes.
+  release:
+    name: Publish GitHub release
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && needs.build.outputs.apks == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      SHORT: ${{ needs.build.outputs.short }}
+      BUILD: ${{ needs.build.outputs.build }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: OceanLive-Android
+          path: ${{ runner.temp }}/apks
       - name: Publish GitHub release
-        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          FILES="OceanLive-$SHORT-Android.apk OceanLive-$SHORT-Wear.apk"
           # Release notes: this version's section of CHANGELOG.md, plus the standard footer.
-          awk -v v="$VERSION" '$0 == "## " v {on=1; next} /^## / {on=0} on' ../CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          awk -v v="$VERSION" '$0 == "## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           if [ ! -s "$RUNNER_TEMP/notes.md" ]; then echo "No CHANGELOG.md section for $VERSION." > "$RUNNER_TEMP/notes.md"; fi
           {
             echo
             echo "Files: OceanLive-$SHORT-Android.apk (phone) and OceanLive-$SHORT-Wear.apk (Wear OS), both signed with the official Ocean Live key."
             echo
-            echo "No account and no tracking. The only network use is questions you ask in Any questions? and optional ABRP live data. Built from ${{ github.sha }}."
+            echo "No ads and no tracking. You sign in once with a free Ocean Live account (your email). Some features use the internet, such as Plan a trip, Any questions? and ABRP live data. What is sent and stored, to whom and for how long: https://oceanlive.org/privacy. Built from $GITHUB_SHA."
           } >> "$RUNNER_TEMP/notes.md"
-          gh release create "v$VERSION-build-${{ github.run_number }}" $FILES \
+          # --target: the tag goes on the commit these files were built from, not on whatever main is by now.
+          gh release create "v$VERSION-build-$BUILD" \
+            "$RUNNER_TEMP/apks/OceanLive-$SHORT-Android.apk" "$RUNNER_TEMP/apks/OceanLive-$SHORT-Wear.apk" \
+            --target "$GITHUB_SHA" \
             --latest \
-            --title "Ocean Live $SHORT (build ${{ github.run_number }})" \
-            --notes-file "$RUNNER_TEMP/notes.md"
+            --title "Ocean Live $SHORT (build $BUILD)" \
+            --notes-file "$RUNNER_TEMP/notes.md" || {
+            echo "::error::GitHub didn't make the release (see above). If main moved on during the build and this commit changes a workflow file, GitHub refuses to tag it: start a new run from main, or put a release-x.y.z tag on this commit and run it from that tag."
+            exit 1
+          }
 
   # The signed APKs on oceanlive.org: a manual release run updates the public download
   # (/downloads/), a push to main updates the unlisted preview (/downloads/preview/). They are
@@ -141,12 +210,15 @@ jobs:
   # deployed here. GitHub releases are unchanged. One queue, so two publishes never overlap.
   publish:
     name: Publish to oceanlive.org
-    needs: build
+    needs: [build, release]
+    # A push has no release job (skipped); a manual run publishes only after its GitHub release is out.
     if: >-
-      needs.build.outputs.apks == 'true' &&
+      !cancelled() && needs.build.result == 'success' && needs.build.outputs.apks == 'true' &&
+      (needs.release.result == 'success' || needs.release.result == 'skipped') &&
       ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/release-'))))
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     concurrency:
@@ -158,14 +230,15 @@ jobs:
       # main's too. An older checkout (a release tag, or a run that starts minutes after a newer
       # push) could write an older layout that the live Worker refuses. Nothing else of the site is
       # deployed here, so nothing can be rolled back. Only the APKs come from this run (the artifact).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
+          persist-credentials: false
           sparse-checkout: site/tools
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: OceanLive-Android
           path: ${{ runner.temp }}/apks
@@ -173,9 +246,12 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # The site Worker's own address (https://...workers.dev), for the seed step below. Only needed while R2 lacks a channel.
+          DOWNLOADS_ORIGIN: ${{ secrets.DOWNLOADS_ORIGIN }}
           CHANNEL: ${{ github.event_name == 'workflow_dispatch' && 'stable' || 'preview' }}
           VERSION: ${{ needs.build.outputs.version }}
           SHORT: ${{ needs.build.outputs.short }}
+          BUILD: ${{ needs.build.outputs.build }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             if [ "$CHANNEL" = "stable" ]; then
@@ -188,14 +264,15 @@ jobs:
           # site still serves (once, at the switch to R2; after that it only checks). It never
           # overwrites R2, and if it fails nothing is published.
           node site/tools/downloads.mjs seed --skip "$CHANNEL"
+          # Publish refuses a build lower than the one the channel offers (a re-run of an older run).
           node site/tools/downloads.mjs publish --channel "$CHANNEL" \
             --android "$RUNNER_TEMP/apks/OceanLive-$SHORT-Android.apk" \
             --wear "$RUNNER_TEMP/apks/OceanLive-$SHORT-Wear.apk" \
-            --version "$VERSION" --build "$GITHUB_RUN_NUMBER" --commit "$GITHUB_SHA"
+            --version "$VERSION" --build "$BUILD" --commit "$GITHUB_SHA"
           DIR=downloads/
           if [ "$CHANNEL" = "preview" ]; then DIR=downloads/preview/; fi
           {
-            echo "Published Ocean Live $SHORT (build $GITHUB_RUN_NUMBER) to the $CHANNEL channel:"
+            echo "Published Ocean Live $SHORT (build $BUILD) to the $CHANNEL channel:"
             echo
             echo "* https://oceanlive.org/${DIR}OceanLive-Android.apk"
             echo "* https://oceanlive.org/${DIR}OceanLive-Wear.apk"
@@ -209,9 +286,10 @@ jobs:
   # by then, so make that loud: this job fails and says how to recover.
   publish-cancelled:
     name: Check the oceanlive.org publish
-    needs: [build, publish]
+    needs: [build, release, publish]
     if: always() && github.event_name == 'workflow_dispatch' && needs.publish.result == 'cancelled'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions: {}
     steps:
       - name: The stable download was not updated

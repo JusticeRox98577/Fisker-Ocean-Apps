@@ -9,8 +9,11 @@
 //
 // Usage (from the repository root or site/; Node 20+, no dependencies):
 //   node site/tools/downloads.mjs publish --channel stable|preview --android <apk> --wear <apk> \
-//        --version <x.y.z> --build <n> --commit <sha>    upload a build and switch the channel to it
+//        --version <x.y.z> --build <n> --commit <sha>    upload a build and switch the channel to it. Refused when
+//                                    an APK isn't signed with Ocean Live's release key, or the build is older than
+//                                    the channel's (--allow-older to go back on purpose)
 //   node site/tools/downloads.mjs publish --channel nova --nova <apk> --version <x.y.z> --build <n> --commit <sha>
+//                                    the same for the Driftwood launcher
 //   node site/tools/downloads.mjs seed [--base <origin>] [--skip <channel>]
 //                                    copy each channel R2 doesn't have yet from the downloads deployed in
 //                                    public/ the old way; --skip leaves a channel out (the Android workflow
@@ -18,18 +21,23 @@
 //   node site/tools/downloads.mjs check                   read-only: fail unless R2 has a valid stable
 //                                                          channel (run before every deploy of the site)
 //   add --dry-run to publish or seed to check (and for seed, fetch and verify) everything without calling wrangler.
-// Wrangler reads CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID from the environment.
+// Wrangler reads CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID from the environment. seed reads the live site at
+// --base, or at DOWNLOADS_ORIGIN from the environment (below); without either it only checks that R2 has the channels.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { DownloadsError, checkApk, checkChannel, checkR2, die, publish, seed } from "./downloads-lib.mjs";
+import { DownloadsError, checkApk, checkChannel, checkR2, checkSigner, die, publish, seed } from "./downloads-lib.mjs";
 
 const WRANGLER = "wrangler@4.162.0";
 const BUCKET = "ocean-live-downloads";
-// The site's workers.dev address: the same files, but outside oceanlive.org's bot protection.
-const LIVE = "https://ocean-live-site.justicemw9857.workers.dev";
+// Where seed reads the live site's downloads. oceanlive.org's bot protection turns GitHub's computers away, so the
+// workflow gives the site's workers.dev address (the same files, outside that protection) in DOWNLOADS_ORIGIN, from the
+// secret of that name. It isn't written here, as this repository is public, and it is never printed.
+const PUBLIC = "https://oceanlive.org";
+const LIVE = (process.env.DOWNLOADS_ORIGIN || "").trim().replace(/\/+$/, "");
+const TRY_MS = 4 * 60 * 1000; // for one try: the largest file takes well under a minute
 const NOT_FOUND = /The specified key does not exist/;
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -41,7 +49,7 @@ function wranglerR2(dir) {
   let n = 0;
   const win = process.platform === "win32";
   function run(what, args, capture) {
-    let r;
+    let r, why;
     for (let attempt = 1; attempt <= 3; attempt++) {
       const argv = ["--yes", WRANGLER, ...args, "--remote"];
       // On Windows npx is a .cmd file, which only starts through the shell.
@@ -50,18 +58,21 @@ function wranglerR2(dir) {
         shell: win,
         encoding: "utf8",
         stdio: capture ? ["ignore", "pipe", "pipe"] : ["ignore", "inherit", "inherit"],
-        timeout: 10 * 60 * 1000,
+        timeout: TRY_MS,
         maxBuffer: 16 * 1024 * 1024,
       });
-      if (r.error) die(`could not start wrangler for ${what}: ${r.error.message}`);
+      // Taking too long is a failed try like any other; not starting at all won't get better.
+      const late = r.error && r.error.code === "ETIMEDOUT";
+      if (r.error && !late) die(`could not start wrangler for ${what}: ${r.error.message}`);
       if (r.status === 0 || (capture && NOT_FOUND.test(r.stdout + r.stderr))) return r;
+      why = late ? `no answer in ${TRY_MS / 60000} minutes` : `exit ${r.status}`;
       if (attempt < 3) {
-        console.log(`${what} failed (exit ${r.status}), trying again`);
+        console.log(`${what} failed (${why}), trying again`);
         sleep(2000 * attempt);
       }
     }
     if (capture) process.stderr.write(r.stderr || "");
-    die(`${what} failed (exit ${r.status})`);
+    die(`${what} failed (${why})`);
   }
   return {
     async get(key) {
@@ -93,12 +104,14 @@ function readApk(path, flag) {
   if (!existsSync(src) || !statSync(src).isFile()) die(`--${flag} ${src} does not exist`);
   const buf = readFileSync(src);
   checkApk(buf, src);
+  checkSigner(buf, src);
   return buf;
 }
 
 // Fetches a file of the site as deployed (the old static downloads); null for a 404.
 function liveFetcher(base) {
   return async (path) => {
+    if (!base) die(`the address to read ${path} from isn't set. On GitHub, add the repository secret DOWNLOADS_ORIGIN (https:// and the site Worker's workers.dev address). On your own computer, add --base ${PUBLIC}`);
     let last;
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
@@ -112,7 +125,8 @@ function liveFetcher(base) {
         if (attempt < 3) await new Promise((ok) => setTimeout(ok, 2000 * attempt));
       }
     }
-    die(`could not fetch ${base + path}: ${last.message}. Nothing copied.`);
+    // only the public address is named: the other one stays out of logs
+    die(`could not fetch ${base === PUBLIC ? base + path : path + " from the site"}: ${last.message}. Nothing copied.`);
   };
 }
 
@@ -134,6 +148,7 @@ try {
         commit: { type: "string" },
         base: { type: "string" },
         skip: { type: "string" },
+        "allow-older": { type: "boolean", default: false },
         "dry-run": { type: "boolean", default: false },
       },
     });
@@ -144,6 +159,7 @@ try {
   const [command, ...extra] = positionals;
   if (extra.length) die(`unexpected argument "${extra[0]}"`);
   const dryRun = opt["dry-run"];
+  if (opt["allow-older"] && command !== "publish") die("--allow-older is for publish only");
   const r2 = dryRun ? noR2 : wranglerR2(tmp);
   const tokenNote = () => {
     if (!dryRun && !process.env.CLOUDFLARE_API_TOKEN) console.log("CLOUDFLARE_API_TOKEN is not set: wrangler will use its own login, if any.");
@@ -166,6 +182,7 @@ try {
       version: opt.version,
       build: opt.build,
       commit: opt.commit,
+      allowOlder: opt["allow-older"],
       dryRun,
       warn,
     });
@@ -173,9 +190,9 @@ try {
   } else if (command === "seed") {
     for (const k of ["channel", "android", "wear", "nova", "version", "build", "commit"]) if (opt[k]) die(`--${k} is for publish only`);
     const base = opt.base || LIVE;
-    if (!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(base)) die("--base must be an https origin (or http://localhost for testing)");
+    if (base && !/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(base)) die(`${opt.base ? "--base" : "DOWNLOADS_ORIGIN"} must be an https origin (or http://localhost for testing)`);
     // Another origin is for testing the fetch and verify steps only: never copy its files into R2.
-    if (![LIVE, "https://oceanlive.org"].includes(base) && !dryRun) die(`--base ${base} is only allowed with --dry-run`);
+    if (base && ![LIVE, PUBLIC].includes(base) && !dryRun) die(`--base ${base} is only allowed with --dry-run`);
     if (opt.skip) checkChannel(opt.skip);
     tokenNote();
     const done = await seed({ r2, fetchLive: liveFetcher(base), skip: opt.skip ? [opt.skip] : [], dryRun, warn });

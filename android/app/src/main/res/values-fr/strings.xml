@@ -37,6 +37,13 @@
     <string name="share_failed">Impossible de créer le fichier à partager.</string>
     <string name="report_failed">Impossible de créer le rapport</string>
     <string name="import_none">Aucun code de défaut trouvé dans ce fichier. Utilisez du CSV (code,description) ou du JSON.</string>
+    <string name="import_failed">Impossible de lire ou d\'enregistrer ce fichier. Les listes peuvent faire jusqu\'à 8 Mo.</string>
+    <string name="export_done">Fichier enregistré.</string>
+    <string name="export_failed">Impossible d\'enregistrer le fichier. Essayez un autre emplacement.</string>
+    <string name="bt_denied_title">Le Bluetooth n\'est pas autorisé</string>
+    <string name="bt_denied_nearby">Pour trouver et utiliser votre adaptateur, autorisez Appareils à proximité pour Ocean Live dans les réglages du téléphone.</string>
+    <string name="bt_denied_location">Pour trouver votre adaptateur, cette version d\'Android a besoin de la position. Autorisez-la pour Ocean Live dans les réglages du téléphone.</string>
+    <string name="bt_denied_open">Ouvrir les réglages</string>
     <string name="power_label">puissance</string>
     <string name="power_into_battery">vers la batterie</string>
     <string name="power_regenerating">récupération</string>
@@ -96,6 +103,7 @@
     <string name="scan_hint">Vérifiez que l\'adaptateur est branché et que la voiture est allumée.</string>
     <string name="scan_hint_asleep">S\'il est en veille, appuyez sur son bouton ou rebranchez-le, et fermez les autres apps qui l\'utilisent.</string>
     <string name="scan_failed">Impossible de rechercher des adaptateurs (erreur %1$d). Désactivez puis réactivez le Bluetooth, puis réessayez.</string>
+    <string name="scan_ended">La recherche s\'est arrêtée pour économiser la batterie. Relancez-la quand vous êtes prêt.</string>
     <string name="scan_location_off">Activez la localisation pour rechercher des adaptateurs. Android 11 et les versions antérieures en ont besoin pour les recherches Bluetooth.</string>
     <string name="battery_health">Santé de la batterie</string>
     <string name="battery_measured_capacity">Capacité mesurée</string>
@@ -157,7 +165,7 @@
     <string name="trips_export">Exporter en CSV</string>
     <string name="trips_clear">Effacer l\'historique</string>
     <string name="trips_clear_title">Effacer tout l\'historique ?</string>
-    <string name="trips_clear_body">Cela supprime tous les trajets et charges enregistrés, y compris les données servant à mesurer la capacité de la batterie. Action irréversible.</string>
+    <string name="trips_clear_body">Cela supprime de ce téléphone tous les trajets et charges enregistrés (y compris les données servant à mesurer la capacité de la batterie), les relevés 12 V, l\'historique de batterie à l\'arrêt et toutes les analyses de défauts enregistrées. Action irréversible.</string>
     <string name="trips_dc_charge">Charge DC</string>
     <string name="trips_charge">Charge</string>
     <string name="trips_drive">Trajet</string>
@@ -179,7 +187,7 @@
     <string name="settings_units">Unités et écran</string>
     <string name="settings_miles">Utiliser les miles</string>
     <string name="settings_fahrenheit">Utiliser les degrés Fahrenheit</string>
-    <string name="settings_screen_on">Garder l\'écran allumé pendant la connexion</string>
+    <string name="settings_screen_on">Garder l\'écran allumé en conduite ou en charge</string>
     <string name="settings_adapter">Adaptateur</string>
     <string name="settings_auto_connect">Se connecter automatiquement à l\'ouverture de l\'app</string>
     <string name="settings_saved_adapter">Adaptateur enregistré : %1$s</string>
@@ -204,7 +212,7 @@
     <string name="settings_abrp_both">Le jeton et la clé API sont tous deux nécessaires pour envoyer à ABRP.</string>
     <string name="settings_abrp_every">Envoyer toutes les</string>
     <string name="settings_abrp_location">Inclure la position du téléphone</string>
-    <string name="settings_abrp_note">Laissez les deux champs vides pour ne rien envoyer à ABRP. Dans ABRP, ouvrez votre voiture, choisissez Live data, puis Generic pour obtenir le jeton. La clé API est une clé de télémétrie gratuite sur abetterrouteplanner.com/resources/api. En dehors d\'ABRP, Ocean Live n\'utilise Internet que pour votre compte et votre solde, Des questions ? (questions et signalements de réponses) et les pourboires, qui passent par Google Play.</string>
+    <string name="settings_abrp_note">Laissez les deux champs vides pour ne rien envoyer à ABRP. Dans ABRP, ouvrez votre voiture, choisissez Live data, puis Generic pour obtenir le jeton. La clé API est une clé de télémétrie gratuite sur abetterrouteplanner.com/resources/api. En dehors d\'ABRP, Ocean Live utilise Internet pour votre compte et votre solde, Des questions ?, les pourboires (via Google Play), Planifier un trajet et sa carte (avec votre position, si vous l\'autorisez), Driftwood Harbor et Buoy, les descriptions de défauts que vous téléchargez et Security Access, qui envoie votre VIN.</string>
     <string name="settings_advanced">Avancé</string>
     <string name="settings_flip_current">Inverser le signe du courant</string>
     <string name="settings_flip_note">À activer seulement si la charge apparaît comme une consommation sur votre voiture.</string>
@@ -225,6 +233,8 @@
     <string name="alert_12v_low_body">Elle indique %1$s V pendant la veille. Quelque chose consomme peut-être du courant, ou la batterie 12 V est faible.</string>
     <string name="alert_12v_very_low_title">Batterie 12 V très faible</string>
     <string name="alert_12v_very_low_body">Elle indique %1$s V pendant la veille. L\'Ocean risque de ne pas se réveiller. Roulez ou rechargez la 12 V rapidement.</string>
+    <string name="alert_watch_stopped_title">Surveillance 12 V arrêtée</string>
+    <string name="alert_watch_stopped_body">Votre téléphone a fermé Ocean Live. Ouvrez l\'application pour reprendre la surveillance.</string>
     <string name="alert_stopped_title">Charge arrêtée</string>
     <string name="alert_stopped_at">Charge à %1$d %%.</string>
     <string name="alert_stopped_added">%1$s kWh ajoutés.</string>
@@ -235,15 +245,15 @@
     <string name="notif_watching_next">Surveillance 12 V · prochaine mesure dans %1$d min</string>
     <string name="notif_reconnecting_to">Reconnexion à %1$s</string>
     <string name="auto_open_phone">Ouvrez Ocean Live sur votre téléphone pour vous connecter à l\'adaptateur.</string>
-    <string name="auto_charge">Charge %1$s</string>
+    <string name="auto_charge">Charge</string>
     <string name="auto_range">Autonomie %1$s</string>
     <string name="auto_kwh_added">%1$s kWh ajoutés</string>
-    <string name="auto_power">Puissance %1$s</string>
-    <string name="auto_battery">Batterie %1$s</string>
+    <string name="auto_power">Puissance</string>
+    <string name="auto_battery">Batterie</string>
     <string name="auto_cell_spread">Écart des cellules %1$d mV</string>
     <string name="auto_live">En direct</string>
     <string name="widget_asleep">Voiture en veille</string>
-    <string name="widget_as_of">À %1$s</string>
+    <string name="widget_as_of">Mis à jour : %1$s</string>
     <string name="widget_tap_to_connect">Touchez pour vous connecter</string>
     <string name="widget_desc">Charge et autonomie de votre Ocean</string>
     <string name="msg_adapter_disconnected">Adaptateur déconnecté.</string>
@@ -258,7 +268,7 @@
     <string name="msg_watch_unreachable">Adaptateur injoignable. Nouvel essai toutes les %1$d min.</string>
     <string name="msg_scan_stopped">Recherche interrompue.</string>
     <string name="sleep_asleep">La voiture est en veille. Ocean Live a arrêté la lecture pour la laisser dormir.</string>
-    <string name="sleep_parked">La voiture est restée garée 10 minutes avec l\'app fermée. Ocean Live a arrêté la lecture pour la laisser dormir.</string>
+    <string name="sleep_parked">La voiture est garée depuis un moment. Ocean Live a arrêté la lecture pour la laisser dormir.</string>
     <string name="sleep_gave_up">Adaptateur perdu. Ocean Live arrête d\'essayer pour laisser dormir la voiture.</string>
     <string name="elm_no_bluetooth">Le Bluetooth n\'est pas disponible.</string>
     <string name="elm_could_not_connect">Impossible de se connecter à l\'adaptateur.</string>
@@ -323,6 +333,10 @@
     <string name="faults_full_restart">redémarrage complet</string>
     <string name="faults_share_report">Partager le rapport</string>
     <string name="faults_share_title">Partager le rapport de défauts</string>
+    <string name="share_vin_title">Inclure le VIN ?</string>
+    <string name="share_vin_body">Toute personne qui reçoit le rapport peut le lire. Ne l\'incluez pas si vous publiez le rapport : seuls ses 4 derniers caractères y figureront.</string>
+    <string name="share_vin_without">Ne pas inclure</string>
+    <string name="share_vin_with">Inclure le VIN</string>
     <string name="faults_past_scans">Analyses précédentes</string>
     <string name="faults_none_in_scan">Aucun code de défaut dans cette analyse.</string>
     <string name="versions_title">Versions des modules</string>
@@ -458,6 +472,8 @@
     <string name="report_scanned">Analysé le</string>
     <string name="report_active_codes">Codes actifs</string>
     <string name="report_stored_codes">Codes enregistrés</string>
+    <string name="report_modules_answered">%1$d sur %2$d ont répondu</string>
+    <string name="report_vin_unknown">inconnu</string>
     <string name="ecu_bms">Batterie HT</string>
     <string name="ecu_bcm">Contrôle carrosserie</string>
     <string name="ecu_vcu">Contrôle du véhicule</string>
@@ -603,7 +619,7 @@
     <string name="ask_intro">Posez vos questions sur votre Fisker Ocean ou sur Ocean Live. Les réponses viennent de Claude, une IA d\'Anthropic, avec un guide de l\'Ocean, une table de codes défaut, la recherche web et le GitHub d\'Ocean Live.</string>
     <string name="ask_share_car">Joindre les relevés de ma voiture</string>
     <string name="ask_share_car_on">Vos derniers relevés et codes défaut accompagnent chaque question, jamais votre VIN ni votre position. Poser une question ne réveille jamais la voiture.</string>
-    <string name="ask_share_car_off">Seule votre question est envoyée.</string>
+    <string name="ask_share_car_off">Votre question et les messages précédents de cette discussion sont envoyés. Aucun relevé de la voiture n\'est ajouté.</string>
     <string name="ask_show_sent">Voir ce qui est envoyé</string>
     <string name="ask_hide_sent">Masquer</string>
     <string name="ask_example_1">Que signifie ma tension 12V ?</string>
@@ -640,6 +656,8 @@
     <string name="account_cancelled">Connexion annulée.</string>
     <string name="account_error_network">Impossible de joindre le serveur Ocean Live. La connexion nécessite Internet une fois.</string>
     <string name="account_error_failed">Connexion impossible. Réessayez.</string>
+    <string name="account_error_email_code">Google ne peut pas confirmer que cette adresse est la vôtre. Connectez-vous plutôt avec un code reçu par e-mail.</string>
+    <string name="account_error_not_deleted">Vous étiez déjà déconnecté, donc rien n\'a été supprimé cette fois. Pour supprimer votre compte, reconnectez-vous et ouvrez les Réglages, ou allez sur account.oceanlive.org.</string>
     <string name="account_error_no_google">Aucun compte Google sur ce téléphone. Ajoutez-en un dans les réglages Android ou connectez-vous par e-mail.</string>
     <string name="account_error_code">Ce code est incorrect.</string>
     <string name="account_error_expired">Ce code a expiré. Demandez-en un nouveau.</string>
@@ -717,11 +735,12 @@
     <string name="nova_code">Code affiché dans la voiture</string>
     <string name="nova_pair">Associer ce téléphone</string>
     <string name="nova_waiting">En attente d’approbation dans la voiture…</string>
+    <string name="nova_check">L’écran de la voiture affiche un code de contrôle. N’approuvez là-bas que s’il est identique à celui-ci :</string>
     <string name="nova_refused">L’association a été refusée dans la voiture.</string>
     <string name="nova_expired">Ce code a expiré. Recommencez sur l’écran de la voiture.</string>
     <string name="nova_controls">Commandes</string>
     <string name="nova_flash_lights">Faire clignoter les feux</string>
-    <string name="nova_acts_note">La voiture exécute la commande à sa prochaine connexion, en général en moins d’une minute. Seulement garée, avec une batterie 12 V en bon état.</string>
+    <string name="nova_acts_note">Une commande est valable 2 minutes. Voiture allumée, votre boîtier se connecte environ chaque minute. Garée et éteinte, seulement toutes les 15 minutes environ : elle manquera donc sans doute la commande. La voiture n’agit que garée, avec une batterie 12 V en bon état.</string>
     <string name="nova_section_car">Voiture</string>
     <string name="nova_speed">Vitesse</string>
     <string name="nova_phones">Téléphones associés</string>
@@ -781,10 +800,16 @@
     <string name="nova_demo_leave">Quitter la démo</string>
     <string name="nova_lock">Verrouiller</string>
     <string name="nova_unlock">Déverrouiller</string>
+    <string name="nova_unlock_confirm">Déverrouiller votre Ocean ?</string>
     <string name="nova_climate_on">Climatisation marche</string>
     <string name="nova_climate_off">Climatisation arrêt</string>
-    <string name="nova_sent">Envoyé. La voiture l’exécute à sa prochaine connexion.</string>
+    <string name="nova_sent">Envoyé. La voiture l’exécute si elle se connecte dans les 2 minutes.</string>
     <string name="nova_forget">Oublier cette voiture</string>
+    <string name="nova_forget_title">Oublier cette voiture ?</string>
+    <string name="nova_forget_text">Ce téléphone ne pourra plus voir ni commander votre Ocean tant que vous ne l’aurez pas associé de nouveau.</string>
+    <string name="nova_forget_failed">Serveur injoignable : ce téléphone garderait l’une des 4 places de votre boîtier. Réessayez une fois en ligne, ou oubliez la voiture quand même.</string>
+    <string name="nova_forget_yes">Oublier</string>
+    <string name="nova_forget_anyway">Oublier quand même</string>
     <string name="nova_error">Serveur injoignable : %1$s</string>
 
     <!-- start page: OBD or Nova -->
@@ -801,6 +826,7 @@
     <string name="plan_from">Départ</string>
     <string name="plan_from_mine">Ma position</string>
     <string name="plan_from_mine_found">Départ depuis l’endroit où se trouve ton téléphone.</string>
+    <string name="plan_locating">Recherche de ta position…</string>
     <string name="plan_from_other">Ailleurs</string>
     <string name="plan_to">Arrivée</string>
     <string name="plan_search_hint">Lieu ou adresse</string>
@@ -847,6 +873,7 @@
     <string name="plan_stop_n">Arrêt %1$d</string>
     <string name="plan_already_stop">Cette borne est déjà un arrêt.</string>
     <string name="plan_too_many">Un trajet peut avoir jusqu’à %1$d arrêts recharge. Retires-en un d’abord.</string>
+    <string name="plan_needs_more">Ce trajet demande %1$d arrêts recharge. La voiture en accepte %2$d au maximum, il ne peut donc pas être envoyé. Planifie-le en plusieurs parties.</string>
     <string name="plan_gone">Cet arrêt n’existe plus.</string>
     <string name="plan_send_title">Envoyer à la voiture</string>
     <string name="plan_send">Envoyer à la voiture</string>
@@ -872,6 +899,7 @@
     <string name="plan_open">Ouvrir</string>
     <string name="plan_delete">Supprimer</string>
     <string name="plan_err_offline">Pas de connexion. Vérifie ton réseau et réessaie.</string>
+    <string name="plan_change_undone">Ta dernière modification a été annulée.</string>
     <string name="plan_err_signin">Reconnecte-toi à Ocean Live.</string>
     <string name="plan_err_not_enabled">La planification de trajets n’est pas encore activée pour ce compte.</string>
     <string name="plan_err_conflict">Ce trajet a été modifié ailleurs. La dernière version est chargée.</string>

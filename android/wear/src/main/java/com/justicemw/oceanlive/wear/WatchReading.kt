@@ -24,7 +24,19 @@ data class WatchReading(
     val updatedAt: Long = 0,
 ) {
     /** The phone said it was reading, and the reading is recent enough to believe it. */
-    fun liveAt(now: Long): Boolean = live && now - updatedAt < STALE_MS
+    fun liveAt(now: Long): Boolean = live && now - updatedAt < STALE_MS && !aheadOf(now)
+
+    /** From the future: the phone's clock was wrong when it sent this. */
+    private fun aheadOf(now: Long): Boolean = updatedAt > now + CLOCK_SLACK_MS
+
+    /**
+     * Whether [next] takes this one's place: an older reading doesn't, unless this one is from the future.
+     * Otherwise one reading from a wrong clock would block every right one until that time has passed.
+     */
+    fun replacedBy(next: WatchReading, now: Long): Boolean = updatedAt <= next.updatedAt || aheadOf(now)
+
+    /** Until when to say it's charging if the phone sends nothing more; null when it isn't, or the reading is stale. */
+    fun chargingUntil(now: Long): Long? = if (charging && liveAt(now)) updatedAt + STALE_MS else null
 
     fun toMap(): Map<String, Any> = buildMap {
         soc?.let { put("soc", it) }
@@ -45,6 +57,8 @@ data class WatchReading(
         const val PATH = "/ocean/live"
         /** The phone refreshes at least once a minute while reading; older than this means it stopped. */
         const val STALE_MS = 3 * 60_000L
+        /** How far the phone's clock may run ahead of the watch's before a reading's time isn't believed. */
+        const val CLOCK_SLACK_MS = 2 * 60_000L
 
         /** Reads a Data Layer map (or the saved copy). Numbers may come back as any type. */
         fun fromMap(m: Map<String, Any?>): WatchReading? {

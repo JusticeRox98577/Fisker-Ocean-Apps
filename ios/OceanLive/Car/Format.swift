@@ -5,13 +5,7 @@ enum Format {
     static let kmPerMi = 1.609344
     static let defaultWhPerKm = 210.0
 
-    static func n(_ value: Double, _ decimals: Int) -> String {
-        let f = NumberFormatter()
-        f.minimumFractionDigits = decimals
-        f.maximumFractionDigits = decimals
-        f.usesGroupingSeparator = false
-        return f.string(from: NSNumber(value: value)) ?? String(format: "%.\(decimals)f", value)
-    }
+    static func n(_ value: Double, _ decimals: Int) -> String { OceanShared.number(value, decimals) }
 
     static func temp(_ c: Double?, _ s: Settings) -> String? {
         guard let c else { return nil }

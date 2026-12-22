@@ -64,6 +64,21 @@ final class Ask: ObservableObject {
     @Published private(set) var reported: Set<String> = []
 
     private static let maxTurns = 12
+    /// Goes up with each `reset`, so an answer still on its way to the old chat is dropped.
+    private var chat = 0
+
+    /// Forgets everything here, also while waiting for an answer: the account signed out or changed.
+    func reset() {
+        chat += 1
+        turns = []
+        waiting = false
+        error = nil
+        retry = nil
+        freeLeft = nil
+        paidLast = false
+        day = nil
+        reported = []
+    }
 
     func clear() {
         guard !waiting else { return }
@@ -85,9 +100,12 @@ final class Ask: ObservableObject {
         while let first = recent.first, !first.fromOwner { recent.removeFirst() }
         let body = Self.requestBody(device: Self.installId(), turns: recent, car: car)
         let token = Accounts.shared.token
+        let mine = chat
         let result = await Self.post(url, body: body, token: token)
         // The server no longer knows this session: back to the sign-in screen.
         if case .failure(let f) = result, f.signedOut { Accounts.shared.unauthorized(token: token) }
+        // Signed out meanwhile: the chat is gone, and this answer isn't for whoever is here now.
+        guard chat == mine else { return }
         switch result {
         case .success(let answer):
             turns.append(AskTurn(fromOwner: false, text: answer.text,
@@ -293,7 +311,9 @@ final class Ask: ObservableObject {
             let codes = faults.codes.filter { !DtcCatalog.placeholders.contains($0.code) }
             lines.append("Last fault scan: \(ago(finished)), \(codes.count) code(s)" + (codes.isEmpty ? "" : ":"))
             for d in codes.prefix(40) {
-                lines.append("- \(d.code) from \(d.ecu.code) (\(d.ecu.name)), \(stateName(d.state)): \(d.info.title)")
+                // Never the title from an imported list: those stay on this phone.
+                let title = DtcCatalog.shared.builtInTitle(d.code, ecu: d.ecu)
+                lines.append("- \(d.code) from \(d.ecu.code) (\(d.ecu.name)), \(stateName(d.state)): \(title)")
             }
         } else {
             lines.append("No fault scan in this session.")

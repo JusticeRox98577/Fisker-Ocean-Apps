@@ -10,6 +10,7 @@ import com.justicemw.oceanlive.car.Settings
 import com.justicemw.oceanlive.car.chargeCost
 import com.justicemw.oceanlive.car.monthTotals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -50,6 +51,23 @@ class ParkedCostTest {
         assertNull(ParkedDrains.measure(mark, 70.0, null, t0 + 8 * hour, false)) // 30% a day
         assertNull(ParkedDrains.measure(null, 70.0, null, t0 + 8 * hour, false))
         assertNull(ParkedDrains.measure(mark, null, null, t0 + 8 * hour, false))
+    }
+
+    @Test fun parkedNeedsTheOdometerOnBothSides() {
+        assertNull(ParkedDrains.measure(mark, 78.0, null, t0 + 19 * hour, false)) // may have been driven
+        assertNull(ParkedDrains.measure(mark.copy(odometerKm = null), 78.0, 1000.0, t0 + 19 * hour, false))
+    }
+
+    @Test fun anotherCarsOdometerIsNotParkedDrain() {
+        assertNull(ParkedDrains.measure(mark, 78.0, 400.0, t0 + 19 * hour, false))
+    }
+
+    @Test fun parkedMarkWaitsForTheOdometer() {
+        assertTrue(ParkedDrains.waitForOdometer(mark, null, t0 + 19 * hour))
+        assertFalse(ParkedDrains.waitForOdometer(mark, 1000.0, t0 + 19 * hour))
+        assertFalse(ParkedDrains.waitForOdometer(mark, null, t0 + 2_000)) // reading as normal
+        assertFalse(ParkedDrains.waitForOdometer(mark.copy(odometerKm = null), null, t0 + 19 * hour))
+        assertFalse(ParkedDrains.waitForOdometer(null, null, t0))
     }
 
     @Test fun parkedNoDropCounts() {

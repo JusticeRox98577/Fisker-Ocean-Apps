@@ -13,6 +13,7 @@ struct FaultsView: View {
     @State private var importing = false
     @State private var importMessage: String?
     @State private var importOk = false
+    @State private var readingImport = false
     @State private var pastScan: SavedScan?
 
     var body: some View {
@@ -29,6 +30,10 @@ struct FaultsView: View {
                         MeterBar(fraction: Double(scan.progress) / Double(Swift.max(scan.total, 1))).padding(.top, 8)
                         Text("\(scan.progress) of \(scan.total) · about a minute")
                             .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 6)
+                        Button("Cancel") { car.cancelFaultScan() }
+                            .font(.ds(size: 15, weight: .semibold)).foregroundStyle(scan.stopping ? Theme.dim : Theme.aqua)
+                            .disabled(scan.stopping)
+                            .padding(.top, 10)
                     } else if !state.connected {
                         Text("Connect to the car first.").foregroundStyle(Theme.warn)
                     } else {
@@ -57,7 +62,9 @@ struct FaultsView: View {
                 Text("Standard codes and the Ocean codes documented from real cars have built-in descriptions. Other Fisker-specific codes are described from the code itself: which module reported it and how it failed. Import a description list (CSV, or JSON with names, causes and repair steps) and it takes priority. You can import several; the more detailed source wins for each code. Lists stay on this phone.")
                     .font(.ds(size: 13)).foregroundStyle(Theme.dim)
                 GhostButton(title: car.importedCount > 0 ? String(localized: "Import more descriptions") : String(localized: "Import descriptions")) { importing = true }
+                    .disabled(readingImport)
                     .padding(.top, 12)
+                if readingImport { ProgressView().tint(Theme.aqua).padding(.top, 8) }
                 if let m = importMessage {
                     Text(m).font(.ds(size: 12)).foregroundStyle(importOk ? Theme.good : Theme.warn).padding(.top, 8)
                 }
@@ -70,15 +77,17 @@ struct FaultsView: View {
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .commaSeparatedText, .plainText, .data]) { result in
             guard case .success(let url) = result else { return }
-            let access = url.startAccessingSecurityScopedResource()
-            defer { if access { url.stopAccessingSecurityScopedResource() } }
-            let text = (try? Data(contentsOf: url)).map { String(decoding: $0, as: UTF8.self) }
-            if let n = text.flatMap({ car.importDescriptions($0) }) {
-                importMessage = String(localized: "Imported \(n) descriptions")
-                importOk = true
-            } else {
-                importMessage = String(localized: "No fault codes found in that file. Use CSV (code,description) or JSON.")
-                importOk = false
+            readingImport = true
+            importMessage = nil
+            Task {
+                if let n = await car.importDescriptions(from: url) {
+                    importMessage = String(localized: "Imported \(n) descriptions")
+                    importOk = true
+                } else {
+                    importMessage = String(localized: "No fault codes found in that file. Use CSV (code,description) or JSON.")
+                    importOk = false
+                }
+                readingImport = false
             }
         }
         .alert(item: $confirm) { p in confirmAlert(p) }
@@ -131,7 +140,7 @@ private struct Results: View {
                 withAnimation(.easeInOut(duration: 0.3)) { activeFirst.toggle() }
             } label: {
                 Tile(label: String(localized: "Active now"), value: "\(active)", caption: canSort ? (sorting ? String(localized: "listed first") : String(localized: "tap to list")) : nil,
-                     accent: active > 0 ? Theme.bad : Theme.good, captionColor: sorting ? Theme.bad : Theme.dim)
+                     accent: active > 0 ? Theme.bad : answered > 0 ? Theme.good : Theme.dim, captionColor: sorting ? Theme.bad : Theme.dim)
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .stroke(Theme.bad.opacity(sorting ? 0.7 : 0), lineWidth: 1.5)
@@ -203,13 +212,44 @@ private struct Results: View {
         }
 
         if !codes.isEmpty || !scan.changes.cleared.isEmpty || !car.versions.list.isEmpty {
-            ShareLink(item: faultReport(vin: car.state.vin, scan: scan, versions: car.versions.list)) {
-                Text("Share report")
+            ShareReport(title: String(localized: "Share report"), vin: car.state.vin, scan: scan, versions: car.versions.list)
+        }
+    }
+}
+
+/// The share button and its VIN switch. Its own view, so the report text is only built again when the scan changes,
+/// not with every reading from the car.
+private struct ShareReport: View {
+    let title: String
+    let vin: String?
+    let scan: FaultScan
+    let versions: [ModuleVersion]
+    @State private var fullVin = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if vin != nil { FullVinToggle(on: $fullVin) }
+            ShareLink(item: faultReport(vin: BatteryReport.sharedVin(vin, full: fullVin), scan: scan, versions: versions)) {
+                Text(title)
                     .font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.aqua.opacity(0.4), lineWidth: 1))
             }
-            .padding(.top, 18)
+        }
+        .padding(.top, 18)
+    }
+}
+
+/// Reports are often posted in public, so they leave most of the VIN out unless this is on.
+struct FullVinToggle: View {
+    @Binding var on: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle("Include the full VIN", isOn: $on)
+                .font(.ds(size: 14)).foregroundStyle(Theme.text).tint(Theme.cyan)
+            Text("Off, only its last 6 characters are in the report. Turn it on for a workshop or a buyer, not for a public post.")
+                .font(.ds(size: 12)).foregroundStyle(Theme.dim)
         }
     }
 }
@@ -234,8 +274,10 @@ private struct ScanNotes: View {
                 if !changes.newIds.isEmpty {
                     Text("\(changes.newIds.count) new codes since the last scan.")
                         .foregroundStyle(Theme.aqua)
-                } else if changes.cleared.isEmpty {
+                } else if changes.cleared.isEmpty && !changes.partial {
                     Text("Same codes as the last scan.").foregroundStyle(Theme.dim)
+                } else if changes.cleared.isEmpty {
+                    Text("No changes found, but some modules couldn't be compared with an earlier scan.").foregroundStyle(Theme.dim)
                 }
             }
             .font(.ds(size: 12)).padding(.top, 6)
@@ -402,13 +444,7 @@ private struct PastScanSheet: View {
                     SectionTitle(String(localized: "Module versions"))
                     CardBox { ForEach(versions) { VersionRow(m: $0) } }
                 }
-                ShareLink(item: faultReport(vin: scan.vin, scan: FaultScan(saved: scan), versions: scan.versions ?? [])) {
-                    Text("Share this scan")
-                        .font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.aqua.opacity(0.4), lineWidth: 1))
-                }
-                .padding(.top, 18)
+                ShareReport(title: String(localized: "Share this scan"), vin: scan.vin, scan: FaultScan(saved: scan), versions: scan.versions ?? [])
                 Text("A saved copy of an earlier scan. Nothing here talks to the car.")
                     .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 12)
             }
@@ -444,13 +480,17 @@ private struct PastScanCodes: View {
 
     var body: some View {
         let codes = scan.dtcs
-        let answered = scan.modules.values.filter { $0 == "ok" || $0 == "incomplete" }.count
+        let answered = scan.answered
         HStack(spacing: 10) {
-            Tile(label: String(localized: "Active"), value: "\(scan.active)", accent: scan.active > 0 ? Theme.bad : Theme.good)
+            Tile(label: String(localized: "Active"), value: answered > 0 ? "\(scan.active)" : "—",
+                 accent: answered == 0 ? Theme.warn : scan.active > 0 ? Theme.bad : Theme.good)
             Tile(label: String(localized: "Stored"), value: "\(scan.stored)", accent: Theme.warn)
             Tile(label: String(localized: "Modules"), value: "\(answered)", caption: String(localized: "answered"), accent: Theme.cyan)
         }
-        if codes.isEmpty {
+        if answered == 0 {
+            CardBox(glow: Theme.warn) { Text("No module answered this scan, so it says nothing about the car.").foregroundStyle(Theme.warn) }
+                .padding(.top, 12)
+        } else if codes.isEmpty {
             CardBox(glow: Theme.good) { Text("No fault codes stored in any module that answered.").foregroundStyle(Theme.good) }
                 .padding(.top, 12)
         }

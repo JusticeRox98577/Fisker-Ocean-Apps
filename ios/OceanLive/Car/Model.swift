@@ -57,6 +57,14 @@ struct Snapshot: Equatable {
         }
         return s
     }
+
+    /// Without the values that are only read now and then, so one kept from an earlier connection isn't taken for new.
+    var withoutSlowValues: Snapshot {
+        var s = self
+        for did in Pids.slow + [Pids.odometer] { s = s.with(did.key, nil) }
+        s.aux12vSource = nil
+        return s
+    }
 }
 
 enum EntryKind: String, Codable { case Drive, Charge }
@@ -104,6 +112,9 @@ struct HistoryEntry: Codable, Equatable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case kind, start, end, socStart, socEnd, kwh, distanceKm = "km", peakKw, fast, regenKwh, samples
     }
+
+    /// Too short a drive or too little energy to be worth a line in the history.
+    var worthSaving: Bool { kind == .Drive ? (distanceKm ?? 0) >= 0.3 : kwh >= 0.2 }
 
     /// Regen as a share of the energy used on this drive, percent. Nil when there is nothing to compare.
     var regenPercent: Double? {
@@ -198,12 +209,20 @@ final class Tracker {
     static let chargeStopKw = 0.3
     static let dcFastKw = 11.5
     static let driveIdleMs: Int64 = 180_000
+    /// Right after connecting the odometer hasn't been read often enough to show that the car is moving, and regen
+    /// on a long hill looks like charging. A charge can only start once readings have come in for this long.
+    static let settleMs: Int64 = 15_000
+    /// Longest pause between readings (a fault scan holds the adapter for minutes) that still counts towards a charge.
+    static let maxGapMs: Int64 = 10 * 60_000
 
     private(set) var mode: Mode = .parked
     private(set) var currentDrive: HistoryEntry?
     private(set) var currentCharge: HistoryEntry?
 
+    /// The first reading since this connection started.
+    private var firstTime: Int64?
     private var lastTime: Int64?
+    private var lastPower: Double?
     private var lastOdo: Double?
     private var lastMoveAt: Int64?
     private var driveStartOdo: Double?
@@ -215,8 +234,20 @@ final class Tracker {
         let now = s.time
         var finished: [HistoryEntry] = []
         var dtMs: Int64 = 0
-        if let last = lastTime, (1...60_000).contains(now - last) { dtMs = now - last }
+        var afterGap = false
+        if let last = lastTime {
+            let gap = now - last
+            if (1...60_000).contains(gap) {
+                dtMs = gap
+            } else if gap > 60_000, gap <= Self.maxGapMs, mode == .charging {
+                // Charging carried on while something else had the adapter: count it at the average power.
+                dtMs = gap
+                afterGap = true
+            }
+        }
         lastTime = now
+        let settled = now - (firstTime ?? now) >= Self.settleMs
+        if firstTime == nil { firstTime = now }
 
         let odo = s.odometerKm
         if let odo {
@@ -226,11 +257,13 @@ final class Tracker {
         let movingRecently = lastMoveAt.map { now - $0 < Self.driveIdleMs } ?? false
         let movedLastMinute = lastMoveAt.map { now - $0 < 60_000 } ?? false
         let power = s.powerKw
+        let powerBefore = lastPower
+        lastPower = power
 
         // Charging start / stop.
         if mode != .charging {
             if let p = power, p > Self.chargeStartKw, !movedLastMinute { chargeEvidence += 1 } else { chargeEvidence = 0 }
-            if chargeEvidence >= 3 {
+            if chargeEvidence >= 3 && settled {
                 if let d = currentDrive { finished.append(finishDrive(d, now, s)) }
                 currentDrive = nil
                 mode = .charging
@@ -272,7 +305,8 @@ final class Tracker {
             if var c = currentCharge {
                 c.end = now
                 c.socEnd = s.soc ?? c.socEnd
-                c.kwh += Swift.max(p, 0) * hours
+                let average = afterGap ? (Swift.max(powerBefore ?? p, 0) + Swift.max(p, 0)) / 2 : Swift.max(p, 0)
+                c.kwh += average * hours
                 c.peakKw = Swift.max(c.peakKw ?? 0, p)
                 c.fast = c.fast || p > Self.dcFastKw
                 var samples = c.samples ?? []
@@ -280,7 +314,8 @@ final class Tracker {
                 c.samples = samples
                 currentCharge = c
             }
-            if var d = currentDrive {
+            // Not for a drive that began right after the pause: what it used meanwhile isn't known.
+            if !afterGap, var d = currentDrive {
                 d.end = now
                 d.socEnd = s.soc ?? d.socEnd
                 d.kwh -= p * hours
@@ -292,18 +327,44 @@ final class Tracker {
         return finished
     }
 
-    /// Ends any open session, e.g. when the adapter disconnects.
+    /// The sessions still open, so they can be saved in case iPhone ends the app.
+    var openEntries: [HistoryEntry] { [currentDrive, currentCharge].compactMap { $0 } }
+
+    /// Whether a session cut short is long enough to keep.
+    static func longEnough(_ e: HistoryEntry) -> Bool { e.end - e.start >= 60_000 }
+
+    /// Ends any open session, e.g. when the adapter disconnects. Nothing seen so far counts for the next connection:
+    /// the car may have been driven in between.
     func flush(_ now: Int64) -> [HistoryEntry] {
         var out: [HistoryEntry] = []
-        if var c = currentCharge { c.end = now; out.append(c) }
-        if var d = currentDrive { d.end = now; out.append(d) }
+        if var c = currentCharge {
+            c.end = now
+            if Self.longEnough(c) { out.append(c) }
+        }
+        if var d = currentDrive {
+            d.end = now
+            if Self.longEnough(d) {
+                d.end = driveEnd(d, now)
+                out.append(d)
+            }
+        }
         currentCharge = nil
         currentDrive = nil
         mode = .parked
         chargeEvidence = 0
         stopEvidence = 0
+        firstTime = nil
         lastTime = nil
-        return out.filter { $0.end - $0.start >= 60_000 }
+        lastPower = nil
+        lastOdo = nil
+        lastMoveAt = nil
+        driveStartOdo = nil
+        return out
+    }
+
+    /// A drive ends when the car last moved, not when the wait that tells it is over runs out.
+    private func driveEnd(_ d: HistoryEntry, _ now: Int64) -> Int64 {
+        Swift.max(Swift.min(lastMoveAt ?? now, now), d.start)
     }
 
     private func driveDistance(_ odo: Double?) -> Double? {
@@ -313,7 +374,7 @@ final class Tracker {
 
     private func finishDrive(_ d: HistoryEntry, _ now: Int64, _ s: Snapshot) -> HistoryEntry {
         var e = d
-        e.end = now
+        e.end = driveEnd(d, now)
         e.socEnd = s.soc ?? d.socEnd
         e.distanceKm = driveDistance(s.odometerKm) ?? d.distanceKm
         return e
@@ -329,9 +390,15 @@ func learnedWhPerKm(_ history: [HistoryEntry]) -> Double? {
     return (80...600).contains(v) ? v : nil
 }
 
+/// The capacities implied by charges that added at least 20%, without the impossible ones. Their number is the
+/// "samples" shown next to the measured capacity.
+func capacitySamples(_ history: [HistoryEntry]) -> [Double] {
+    history.compactMap { $0.impliedCapacityKwh }.filter { (40...140).contains($0) }
+}
+
 /// Median usable capacity implied by charges that added at least 20%.
 func measuredCapacityKwh(_ history: [HistoryEntry]) -> Double? {
-    let values = history.compactMap { $0.impliedCapacityKwh }.filter { (40...140).contains($0) }.sorted()
+    let values = capacitySamples(history).sorted()
     guard !values.isEmpty else { return nil }
     return values[values.count / 2]
 }
@@ -406,6 +473,11 @@ struct ChargeTotals: Equatable {
     /// Nil when no price is set.
     var cost: Double? = nil
     var count = 0
+    /// Charges without a price for their kind (home or DC fast): `cost` leaves them out.
+    var unpriced = 0
+
+    /// `cost` covers only some of the charges.
+    var costIsPartial: Bool { cost != nil && unpriced > 0 }
 }
 
 /// Charging in [from, to), by start time.
@@ -414,7 +486,7 @@ func chargeTotals(_ history: [HistoryEntry], from: Int64, to: Int64, _ s: Settin
     for e in history where e.kind == .Charge && e.start >= from && e.start < to {
         t.kwh += e.kwh
         t.count += 1
-        if let c = chargeCost(e, s) { t.cost = (t.cost ?? 0) + c }
+        if let c = chargeCost(e, s) { t.cost = (t.cost ?? 0) + c } else { t.unpriced += 1 }
     }
     return t
 }

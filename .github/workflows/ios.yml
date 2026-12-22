@@ -20,13 +20,15 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels an older push build, but never a manual TestFlight run (its own group, never cancelled).
 concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  group: ios-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   build:
     runs-on: macos-15
+    timeout-minutes: 60
     env:
       # Push builds always include the widgets; manual runs can leave them out.
       WIDGETS: ${{ github.event_name != 'workflow_dispatch' || inputs.include_widgets }}
@@ -38,7 +40,9 @@ jobs:
       run:
         working-directory: ios
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Use Xcode 26
         # App Store Connect only accepts builds made with the iOS 26 SDK or later.
         run: |
@@ -58,7 +62,10 @@ jobs:
           fi
       - name: Generate Xcode project
         run: |
-          brew install xcodegen
+          # XcodeGen at a fixed version and hash (its GitHub release), as this job later holds the App Store Connect key.
+          curl -fsSL --retry 3 --max-time 300 -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
           if [ "$WIDGETS" != "true" ]; then
             # Build the app without the widget extension: don't embed it, and don't offer Live Activities.
             perl -0pi -e 's/      - target: OceanLiveWidgets\n//' project.yml
@@ -74,9 +81,10 @@ jobs:
           fi
           # A target left with no dependencies loses the empty list.
           perl -0pi -e 's/    dependencies:\n(?!      [-#])//g' project.yml
-          xcodegen generate
-          # Above every earlier upload (3.4.0 used 3000 + run number, and 3400 from Xcode).
-          echo "BUILD_NUMBER=$((3500 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+          # Above every earlier upload: 3.4.0 used 3000 + run number (and 3400 from Xcode), 3.5.0 used 3500 + run number
+          # in the old repository. Run numbers started again at 1 here, so this counts from 4000. Never lower it.
+          echo "BUILD_NUMBER=$((4000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Build (unsigned)
         run: |
           xcodebuild -project OceanLive.xcodeproj -scheme OceanLive -configuration Release \
@@ -95,12 +103,16 @@ jobs:
           rm -rf Payload && mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/OceanLive.app Payload/
           zip -qry OceanLive-3.5-iOS-unsigned.ipa Payload
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: OceanLive-iOS-unsigned
           path: ios/OceanLive-3.5-iOS-unsigned.ipa
+      - name: No TestFlight from this branch
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/release-')
+        run: echo "::warning::Built and tested only. TestFlight uploads are made from main or a release-x.y.z tag."
       - name: Archive, sign and upload to TestFlight
-        if: github.event_name == 'workflow_dispatch'
+        # Only from main or a release tag.
+        if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/release-'))
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -151,10 +163,18 @@ jobs:
           codesign -d --entitlements - --xml "$ARCHIVED_APP" | grep -q applesignin
           if ! xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/OceanLive.xcarchive" \
             -exportOptionsPlist ExportOptions.plist -exportPath build/ipa $AUTH; then
-            # Keep Xcode's detailed distribution logs: they hold Apple's actual reason for a signing failure.
+            # Xcode's distribution logs hold Apple's actual reason for a signing failure, but also the account's name,
+            # email, team, devices and certificates, and this repository's logs are public. So only the error lines are
+            # shown, with those taken out, and the logs themselves are never uploaded: export in Xcode to see them all.
             mkdir -p "$RUNNER_TEMP/distlogs"
             find /var/folders "$TMPDIR" -maxdepth 6 -name '*.xcdistributionlogs' -exec cp -R {} "$RUNNER_TEMP/distlogs/" \; 2>/dev/null || true
-            grep -rhiE "error|fail|denied|forbidden|not allowed|401|403|unauthor" "$RUNNER_TEMP/distlogs" 2>/dev/null | sort -u | head -80
+            grep -rhiE "error|denied|forbidden|not allowed|unauthor" "$RUNNER_TEMP/distlogs" 2>/dev/null | perl -pe '
+              s/[\w.%+-]+@[\w.-]+/<email>/g;
+              s/((?:Apple|iPhone|iOS|Mac) (?:Distribution|Development|Developer)): [^"()]*\([A-Z0-9]{10}\)/$1: <name>/g;
+              s/\b[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\b/<id>/g; s/\b[0-9A-Fa-f]{16,}\b/<id>/g;
+              s/\b(?=[A-Z0-9]*[0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{10}\b/<id>/g;
+              $_ = substr($_, 0, 300) . "\n" if length > 300' | sort -u | head -30 || true
+            rm -rf "$RUNNER_TEMP/distlogs"
             exit 1
           fi
           # The signed app must carry the CarPlay entitlement, or CarPlay won't show the app.
@@ -196,12 +216,6 @@ jobs:
           fi
           API_PRIVATE_KEYS_DIR="$RUNNER_TEMP/keys" xcrun altool --upload-app --type ios -f build/ipa/*.ipa \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: signing-logs
-          path: ${{ runner.temp }}/distlogs
-          if-no-files-found: ignore
       - name: Remove App Store Connect key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"

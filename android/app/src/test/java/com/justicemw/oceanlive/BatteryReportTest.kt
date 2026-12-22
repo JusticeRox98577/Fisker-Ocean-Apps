@@ -94,6 +94,65 @@ class BatteryReportTest {
         assertEquals(listOf(ReportTone.Good, ReportTone.Good, ReportTone.Good), r.tiles.map { it.tone })
     }
 
+    private fun scan(time: Long, vin: String?, modules: Map<String, String> = mapOf("BMS" to "ok"), codes: List<SavedCode> = emptyList()) =
+        SavedScan(time, vin, modules, codes)
+
+    private fun BatteryReport.fault(label: String) = faults.rows.first { it.label == label }
+
+    @Test fun noCodesIsOnlyGoodNewsWhenEveryModuleAnswered() {
+        val all = build(scans = listOf(scan(t0, "VIN1", mapOf("BMS" to "ok", "VCU" to "ok"))), vin = "VIN1")
+        assertEquals("2 of 2 answered", all.fault("Modules").value)
+        assertEquals("0", all.fault("Active codes").value)
+        assertEquals(ReportTone.Good, all.fault("Active codes").tone)
+
+        for (other in listOf("no answer", "incomplete", "refused", "unreadable")) {
+            val some = build(scans = listOf(scan(t0, "VIN1", mapOf("BMS" to "ok", "VCU" to other))), vin = "VIN1")
+            assertEquals("0", some.fault("Active codes").value)
+            assertEquals(other, ReportTone.Normal, some.fault("Active codes").tone)
+        }
+
+        // The car was asleep: nothing was checked, so no zeros either.
+        val none = build(scans = listOf(scan(t0, "VIN1", mapOf("BMS" to "no answer", "VCU" to "no answer"))), vin = "VIN1")
+        assertEquals("0 of 2 answered", none.fault("Modules").value)
+        assertEquals(ReportTone.Warn, none.fault("Modules").tone)
+        assertEquals("—", none.fault("Active codes").value)
+        assertEquals("—", none.fault("Stored codes").value)
+        assertEquals(ReportTone.Missing, none.fault("Active codes").tone)
+    }
+
+    @Test fun scansOfAnotherCarAreLeftOut() {
+        val friend = scan(t0 - hour, "VIN2", codes = listOf(SavedCode("BMS", "P0A7F00", 0x09)))
+        val mine = scan(t0 - 9 * hour, "VIN1")
+        val r = build(scans = listOf(mine, friend), vin = "VIN1")
+        assertEquals("D${t0 - 9 * hour}", r.fault("Scanned").value)
+        assertTrue(r.faults.codes.isEmpty())
+        assertTrue(r.faults.rows.none { it.label == "VIN" }) // the VIN at the top is the scanned car's
+
+        assertEquals("not run yet", build(scans = listOf(friend), vin = "VIN1").fault("Last scan").value)
+    }
+
+    @Test fun scansThatMayBeAnotherCarSaySo() {
+        // Saved without a VIN: used only when no scan has this car's, and marked.
+        val unknown = scan(t0 - hour, null)
+        assertEquals("not known", build(scans = listOf(unknown), vin = "VIN1").fault("VIN").value)
+        val r = build(scans = listOf(scan(t0 - 9 * hour, "VIN1"), unknown), vin = "VIN1")
+        assertEquals("D${t0 - 9 * hour}", r.fault("Scanned").value)
+        // This car's VIN isn't known (not connected since the app started): the end of the scan's own VIN is shown.
+        assertEquals("…0042", build(scans = listOf(scan(t0, "TESTVIN0042"))).fault("VIN").value)
+    }
+
+    @Test fun samplesCountOnlyTheChargesUsed() {
+        Locale.setDefault(Locale.US)
+        val good = charge(t0 - 50 * hour, 20.0, 70.0, 50.0)
+        val cutShort = charge(t0 - 30 * hour, 20.0, 60.0, 10.0) // 25 kWh implied: the link dropped
+        val r = build(history = listOf(good, good, cutShort, cutShort))
+        assertEquals("100.0 kWh", r.value("Battery health", "Measured usable"))
+        assertEquals("2 charging sessions", r.value("Battery health", "Samples"))
+        val none = build(history = listOf(cutShort))
+        assertEquals(notMeasured, none.value("Battery health", "Measured usable"))
+        assertEquals(notMeasured, none.value("Battery health", "Samples"))
+    }
+
     @Test fun tones() {
         assertEquals(ReportTone.Warn, BatteryReports.balanceTone(80.0))
         assertEquals(ReportTone.Bad, BatteryReports.balanceTone(120.0))

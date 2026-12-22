@@ -95,6 +95,17 @@ class WatchSyncTest {
         assertFalse(th.shouldSend(reading(live(40.0).copy(status = Status.Error)).copy(status = "Not connected"), t0 + 200_000))
     }
 
+    @Test fun changedUnitsReachTheWatchWhileNotReading() {
+        val th = WatchThrottle()
+        assertTrue(th.shouldSend(reading(live()), t0))
+        val stopped = live().copy(status = Status.Idle)
+        assertTrue(th.shouldSend(reading(stopped), t0 + 1_000))
+        val miles = WatchSync.reading(stopped, settings.copy(useMiles = true), emptyList())
+        assertTrue(th.shouldSend(miles, t0 + 2_000))
+        assertFalse(th.shouldSend(miles, t0 + 100_000)) // once
+        assertTrue(th.shouldSend(WatchSync.reading(stopped, settings.copy(useMiles = true, alertHigh = 90), emptyList()), t0 + 200_000))
+    }
+
     @Test fun statusChangeGoesOutImmediately() {
         val th = WatchThrottle()
         assertTrue(th.shouldSend(reading(live()), t0))

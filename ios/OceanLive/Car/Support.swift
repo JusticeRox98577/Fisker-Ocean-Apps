@@ -2,25 +2,79 @@ import CoreLocation
 import Foundation
 import UserNotifications
 
+/// Files with the car's data in the app's private storage. A file that is there but can't be read right now (before
+/// the first unlock since the iPhone started) is not an empty one, and must never be written over.
+enum PrivateFile {
+    enum Contents: Equatable { case missing, unreadable, data(Data) }
+
+    static func url(_ name: String) -> URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent(name)
+    }
+
+    static func read(_ url: URL) -> Contents {
+        guard FileManager.default.fileExists(atPath: url.path) else { return .missing }
+        guard let data = try? Data(contentsOf: url) else { return .unreadable }
+        return .data(data)
+    }
+
+    /// The decoded list, empty when there is no file, or nil when the file can't be read right now. A file that can
+    /// be read but isn't a list is moved aside, never written over.
+    static func list<T: Decodable>(_ type: T.Type, from url: URL) -> [T]? {
+        switch read(url) {
+        case .missing: return []
+        case .unreadable: return nil
+        case .data(let data):
+            guard let list = try? JSONDecoder().decode([T].self, from: data) else { return moveAside(url) ? [] : nil }
+            keepOutOfBackups(url) // a file from an older version isn't marked yet
+            return list
+        }
+    }
+
+    /// Renames a damaged file to "<name>.corrupt-<time>.<extension>". Returns whether that worked.
+    static func moveAside(_ url: URL) -> Bool {
+        let name = url.deletingPathExtension().lastPathComponent + ".corrupt-\(nowMs())." + url.pathExtension
+        let aside = url.deletingLastPathComponent().appendingPathComponent(name)
+        guard (try? FileManager.default.moveItem(at: url, to: aside)) != nil else { return false }
+        keepOutOfBackups(aside)
+        return true
+    }
+
+    /// Deletes the damaged copies of this file that were moved aside.
+    static func removeAside(_ url: URL) {
+        let start = url.deletingPathExtension().lastPathComponent + ".corrupt-"
+        let files = (try? FileManager.default.contentsOfDirectory(at: url.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.lastPathComponent.hasPrefix(start) { try? FileManager.default.removeItem(at: file) }
+    }
+
+    /// Replaces the file. The car's data stays on this iPhone, so it is kept out of backups (as on Android); every
+    /// replaced file needs that mark again.
+    static func write(_ data: Data, to url: URL) {
+        guard (try? data.write(to: url, options: .atomic)) != nil else { return }
+        keepOutOfBackups(url)
+    }
+
+    static func keepOutOfBackups(_ url: URL) {
+        var url = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+    }
+}
+
 /// Drives and charging sessions, kept in a JSON file in the app's private storage.
 enum HistoryStore {
     static let max = 1000
 
-    private static var file: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("history.json")
-    }
+    private static var file: URL { PrivateFile.url("history.json") }
 
-    static func load() -> [HistoryEntry] {
-        guard let data = try? Data(contentsOf: file),
-              let list = try? JSONDecoder().decode([HistoryEntry].self, from: data) else { return [] }
-        return list
-    }
+    /// Nil when the file is there but can't be read right now: don't save over it.
+    static func load() -> [HistoryEntry]? { PrivateFile.list(HistoryEntry.self, from: file) }
 
     static func save(_ entries: [HistoryEntry]) {
         guard let data = try? JSONEncoder().encode(ChargeCurve.prune(Array(entries.suffix(max)))) else { return }
-        try? data.write(to: file, options: .atomic)
+        PrivateFile.write(data, to: file)
     }
 
     /// Cost uses the current prices in settings.
@@ -43,6 +97,28 @@ enum HistoryStore {
     }
 }
 
+/// The drive or charge in progress, saved about once a minute, so it isn't lost when iPhone ends the app.
+enum OpenSessionStore {
+    private static var file: URL { PrivateFile.url("open-session.json") }
+
+    static func save(_ entries: [HistoryEntry]) {
+        guard !entries.isEmpty else { return clear() }
+        guard let data = try? JSONEncoder().encode(entries) else { return }
+        PrivateFile.write(data, to: file)
+    }
+
+    static func clear() { try? FileManager.default.removeItem(at: file) }
+
+    /// What an earlier run left open, or nil when the file can't be read right now.
+    static func load() -> [HistoryEntry]? { PrivateFile.list(HistoryEntry.self, from: file) }
+
+    /// Closes what was left open at its last reading and adds what is worth keeping. Never the same session twice.
+    static func recovered(_ open: [HistoryEntry], into history: [HistoryEntry]) -> [HistoryEntry] {
+        let known = Set(history.map(\.id))
+        return open.filter { !known.contains($0.id) && Tracker.longEnough($0) && $0.worthSaving }
+    }
+}
+
 /// Parked drain: the last reading before the app lost the car, and the last 30 measured periods.
 /// Small, so it lives in UserDefaults.
 enum ParkedStore {
@@ -57,6 +133,11 @@ enum ParkedStore {
         if let data = try? JSONEncoder().encode(a) { UserDefaults.standard.set(data, forKey: anchorKey) }
     }
 
+    static func clear() {
+        UserDefaults.standard.removeObject(forKey: anchorKey)
+        UserDefaults.standard.removeObject(forKey: drainsKey)
+    }
+
     static func loadDrains() -> [ParkedDrain] {
         UserDefaults.standard.data(forKey: drainsKey).flatMap { try? JSONDecoder().decode([ParkedDrain].self, from: $0) } ?? []
     }
@@ -66,10 +147,50 @@ enum ParkedStore {
     }
 }
 
+/// Shows Ocean Live's notifications while the app is open too: a charge alert is most useful right then.
+final class ForegroundNotifications: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = ForegroundNotifications()
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
+    }
+}
+
+/// When "Charged to …" fires: once per charge that passes the level, and not again because the connection dropped.
+/// Pure, so it can be unit tested.
+struct ChargeTargetAlert {
+    /// The charge has to fall this far below the level before the same level can fire again.
+    static let rearmBelow = 3.0
+
+    private var sent = false
+    private var charging = false
+    /// This charge was seen below the level, so reaching it still counts when that happens while the link is down.
+    private var below = false
+
+    mutating func check(soc: Double, mode: Mode, target: Int) -> Bool {
+        let level = Double(target)
+        if mode == .driving || soc < level - Self.rearmBelow { sent = false }
+        if mode == .driving { below = false }
+        guard mode == .charging else {
+            charging = false
+            return false
+        }
+        if soc < level { below = true }
+        // A charge that starts at or above the level doesn't reach it.
+        if !charging && soc >= level && !below { sent = true }
+        charging = true
+        guard soc >= level, !sent else { return false }
+        sent = true
+        below = false
+        return true
+    }
+}
+
 /// Charge and battery-health notifications. Decides when to fire; never repeats itself.
 @MainActor
 final class Alerts {
-    private var highSent = false
+    private var target = ChargeTargetAlert()
     private var lowSent = false
     private var healthSent = Set<String>()
 
@@ -77,14 +198,27 @@ final class Alerts {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
+    /// Asks for permission when an alert is on and iPhone has never asked: the battery warnings are on from the start,
+    /// so nobody taps a switch that would ask. Once answered, iPhone never asks again.
+    static func requestIfNeeded(_ settings: Settings) {
+        guard settings.alertsOn || settings.healthAlerts else { return }
+        Task {
+            let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+            if status == .notDetermined { requestPermission() }
+        }
+    }
+
+    /// Notifications are turned off for Ocean Live in iPhone's Settings, so no alert can show.
+    static func blocked() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+    }
+
     func check(_ s: Snapshot, mode: Mode, settings: Settings) {
         if settings.alertsOn, let soc = s.soc {
-            if mode == .charging && soc >= Double(settings.alertHigh) && !highSent {
-                highSent = true
+            if target.check(soc: soc, mode: mode, target: settings.alertHigh) {
                 let target = "\(settings.alertHigh)%"
                 notify("high", String(localized: "Charged to \(target)"), String(localized: "Your Ocean reached the level you set."))
             }
-            if mode != .charging { highSent = false }
             if soc <= Double(settings.alertLow) && !lowSent && mode != .charging {
                 lowSent = true
                 let level = "\(Int(soc.rounded()))%"
@@ -129,7 +263,7 @@ final class Alerts {
         notify("health-12v-asleep", title, body)
     }
 
-    /// Called on each new connection so health warnings can fire again for a new day.
+    /// Called when a new connection starts (not after a short drop), so health warnings can fire again for a new day.
     func resetHealth() { healthSent.removeAll() }
 
     private func health(_ key: String, _ title: String, _ body: String) {
@@ -175,14 +309,29 @@ enum Abrp {
         return t
     }
 
-    /// Returns nil on success or a short message for the UI.
-    static func send(_ tlm: [String: Any], settings: Settings) async -> String? {
+    enum Outcome: Equatable {
+        case sent
+        /// The token or key isn't accepted: sending again changes nothing until one of them does.
+        case rejected(String)
+        case failed(String)
+
+        var message: String {
+            switch self {
+            case .sent: return Abrp.sentMessage
+            case .rejected(let m), .failed(let m): return m
+            }
+        }
+    }
+
+    static func send(_ tlm: [String: Any], settings: Settings) async -> Outcome {
         var comps = URLComponents(string: endpoint)!
         comps.queryItems = [
             URLQueryItem(name: "token", value: settings.abrpToken.trimmingCharacters(in: .whitespaces)),
             URLQueryItem(name: "api_key", value: settings.abrpKey.trimmingCharacters(in: .whitespaces)),
         ]
-        guard let url = comps.url, let json = try? JSONSerialization.data(withJSONObject: tlm) else { return String(localized: "Could not build the ABRP request") }
+        guard let url = comps.url, let json = try? JSONSerialization.data(withJSONObject: tlm) else {
+            return .failed(String(localized: "Could not build the ABRP request"))
+        }
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")
         let body = "tlm=" + (String(decoding: json, as: UTF8.self).addingPercentEncoding(withAllowedCharacters: allowed) ?? "")
@@ -194,17 +343,56 @@ enum Abrp {
             let (data, response) = try await URLSession.shared.data(for: req)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             let text = String(decoding: data, as: UTF8.self)
-            if code == 401 || code == 403 { return String(localized: "ABRP rejected the token or API key") }
-            if !(200...299).contains(code) { return String(localized: "ABRP error \(code)") }
+            if code == 401 || code == 403 { return .rejected(String(localized: "ABRP rejected the token or API key")) }
+            if !(200...299).contains(code) { return .failed(String(localized: "ABRP error \(code)")) }
             if let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
-                if (o["status"] as? String) == "ok" { return nil }
-                if let e = o["error"] as? String, !e.isEmpty { return e }
+                if (o["status"] as? String) == "ok" { return .sent }
+                if let e = o["error"] as? String, !e.isEmpty { return .failed(e) }
             }
-            return text.contains("\"ok\"") ? nil : String(localized: "ABRP did not accept the data")
+            return text.contains("\"ok\"") ? .sent : .failed(String(localized: "ABRP did not accept the data"))
         } catch let e as URLError where e.code == .notConnectedToInternet || e.code == .cannotFindHost {
-            return String(localized: "No internet")
+            return .failed(String(localized: "No internet"))
         } catch {
-            return String(localized: "Could not reach ABRP")
+            return .failed(String(localized: "Could not reach ABRP"))
+        }
+    }
+}
+
+/// When to send to ABRP: one request at a time, longer waits after failures, and nothing more once ABRP has refused
+/// the token or key until one of them changes or the next connection. Pure, so it can be unit tested.
+struct AbrpPacing {
+    static let maxWaitMs: Int64 = 5 * 60_000
+
+    private(set) var sending = false
+    private var lastAt: Int64 = 0
+    private var failures = 0
+    private var refused: [String]?
+
+    /// Whether to send now. If so, `finished` has to be called when the request is done.
+    mutating func start(now: Int64, everyMs: Int64, token: String, key: String) -> Bool {
+        guard !sending, refused != [token, key] else { return false }
+        let wait = failures == 0 ? everyMs : Swift.max(everyMs, Swift.min(everyMs << Swift.min(failures, 6), Self.maxWaitMs))
+        guard now - lastAt >= wait else { return false }
+        lastAt = now
+        sending = true
+        return true
+    }
+
+    /// A new connection to the car: a refused token or key gets one more try, so a passing refusal doesn't last and
+    /// a lasting one shows again.
+    mutating func newConnection() { refused = nil }
+
+    mutating func finished(_ outcome: Abrp.Outcome, token: String, key: String) {
+        sending = false
+        switch outcome {
+        case .sent:
+            failures = 0
+            refused = nil
+        case .rejected:
+            failures = 0
+            refused = [token, key]
+        case .failed:
+            failures += 1
         }
     }
 }
@@ -221,6 +409,9 @@ final class LocationFeed: NSObject, CLLocationManagerDelegate {
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
     }
+
+    /// Asked when the setting is turned on, not at some later connection.
+    func askPermission() { manager.requestWhenInUseAuthorization() }
 
     func setEnabled(_ on: Bool) {
         if on && !running {

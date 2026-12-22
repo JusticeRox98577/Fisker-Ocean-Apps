@@ -80,7 +80,7 @@ fun v12StatLines(s: Strings, stats: V12Stats, now: Long): List<StatLine> = build
     add(StatLine(s.get(R.string.v12_last_charged), stats.lastCharged?.let { ago(s, it, now) }))
     add(StatLine(s.get(R.string.v12_overnight_drop), stats.averageNightDrop?.let {
         val drop = Format.n(it.coerceAtLeast(0.0), 2)
-        val n = stats.nights.size
+        val n = stats.nightCount
         if (n > 1) s.plural(R.plurals.v12_night_drop_nights, n, drop, n) else s.get(R.string.v12_night_drop, drop)
     }))
 }
@@ -172,7 +172,7 @@ fun V12Screen(
             stats.nights.takeLast(7).reversed().forEach { n ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(nightLine(strings, n), color = Ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text("−" + Format.n(n.drop.coerceAtLeast(0.0), 2) + " V", color = if (n.drop > 0.15) Warn else Dim, fontSize = 13.sp)
+                    Text("−" + Format.n(n.drop.coerceAtLeast(0.0), 2) + " V", color = if (n.dropPerNight > 0.15) Warn else Dim, fontSize = 13.sp)
                 }
             }
             Text(stringResource(R.string.v12_overnight_note),

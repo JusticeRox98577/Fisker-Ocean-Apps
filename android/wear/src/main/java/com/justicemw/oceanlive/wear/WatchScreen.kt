@@ -3,6 +3,7 @@ package com.justicemw.oceanlive.wear
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -30,8 +31,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -197,16 +200,21 @@ private fun Rolling(text: String, color: Color, size: TextUnit, weight: FontWeig
     ) { Text(it, color = color, fontSize = size, fontWeight = weight, fontFamily = Sora) }
 }
 
+/** A value that loops while [on]. Otherwise it stays at [idle] and nothing animates, so a still picture costs no frames. */
+@Composable
+private fun loop(on: Boolean, idle: Float, from: Float, to: Float, spec: InfiniteRepeatableSpec<Float>, label: String): State<Float> =
+    if (on) rememberInfiniteTransition(label = label).animateFloat(from, to, spec, label = label)
+    else remember(idle) { mutableFloatStateOf(idle) }
+
 @Composable
 private fun Pill(text: String, color: Color, pulse: Boolean) {
-    val inf = rememberInfiniteTransition(label = "pill")
-    val alpha by inf.animateFloat(0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "dot")
+    val dot = loop(pulse, 1f, 0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "dot")
     val tint by animateColorAsState(color, tween(600), label = "pill")
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(6.dp).alpha(if (pulse) alpha else 1f).clip(CircleShape).background(tint))
+        Box(Modifier.size(6.dp).graphicsLayer { alpha = dot.value }.clip(CircleShape).background(tint))
         Spacer(Modifier.width(6.dp))
         Text(text, color = tint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
@@ -217,9 +225,8 @@ private fun Pill(text: String, color: Color, pulse: Boolean) {
 private fun Ring(soc: Double?, charging: Boolean, live: Boolean, size: Dp = 128.dp, center: @Composable () -> Unit) {
     val target = ((soc ?: 0.0) / 100).coerceIn(0.0, 1.0).toFloat()
     val sweep by animateFloatAsState(target, tween(1200, easing = FastOutSlowInEasing), label = "sweep")
-    val inf = rememberInfiniteTransition(label = "ring")
-    val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "spin")
-    val breathe by inf.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "breathe")
+    val spin by loop(charging, 0f, 0f, 360f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "spin")
+    val breathe by loop(live, 1f, 0.55f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "breathe")
     val colors = when {
         charging -> listOf(Good, Aqua, Good)
         soc != null && soc < 20 -> listOf(Bad, Warn, Bad)

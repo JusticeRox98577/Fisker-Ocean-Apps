@@ -6,31 +6,47 @@ import Foundation
 enum V12Store {
     private static let alertKey = "v12_alert_level"
 
-    private static var file: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("v12-log.csv")
+    private static var file: URL { PrivateFile.url("v12-log.csv") }
+
+    struct Saved {
+        var samples: [V12Sample]
+        /// Readings from after now: not shown, but they stay in the file.
+        var ahead: [V12Sample]
+        /// The file still holds readings that are too old: save the list again.
+        var needsTrim: Bool
     }
 
-    static func load(now: Int64 = nowMs()) -> [V12Sample] {
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return [] }
-        let all = V12Log.decode(text)
-        let kept = V12Log.capped(all, now: now)
-        if kept.count != all.count { save(kept) }
-        return kept
+    /// Only reads the file, so it may run off the main thread. Nil when the file is there but can't be read right now
+    /// (before the first unlock since the iPhone started): then nothing may be written over it.
+    static func load(now: Int64 = nowMs()) -> Saved? {
+        switch PrivateFile.read(file) {
+        case .missing: return Saved(samples: [], ahead: [], needsTrim: false)
+        case .unreadable: return nil
+        case .data(let data):
+            let all = V12Log.decode(String(decoding: data, as: UTF8.self))
+            PrivateFile.keepOutOfBackups(file) // a file from an older version isn't marked yet
+            return saved(all, now: now)
+        }
+    }
+
+    static func saved(_ all: [V12Sample], now: Int64) -> Saved {
+        let kept = V12Log.capped(all, now: now), ahead = V12Log.ahead(all, now: now)
+        return Saved(samples: kept, ahead: ahead, needsTrim: kept.count + ahead.count != all.count)
     }
 
     static func save(_ samples: [V12Sample]) {
-        try? Data(V12Log.encode(samples).utf8).write(to: file, options: .atomic)
+        PrivateFile.write(Data(V12Log.encode(samples).utf8), to: file)
     }
 
     static func append(_ sample: V12Sample) {
         let data = Data((V12Log.line(sample) + "\n").utf8)
         let url = file
-        guard FileManager.default.fileExists(atPath: url.path), let handle = try? FileHandle(forWritingTo: url) else {
-            try? data.write(to: url, options: .atomic)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            PrivateFile.write(data, to: url)
             return
         }
+        // There but not writable right now: skip this reading rather than replace the whole log with it.
+        guard let handle = try? FileHandle(forWritingTo: url) else { return }
         defer { try? handle.close() }
         _ = try? handle.seekToEnd()
         try? handle.write(contentsOf: data)

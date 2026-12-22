@@ -14,8 +14,10 @@ struct Ecu: Hashable, Identifiable {
 
     var id: String { code }
     /// Whether Ocean Live offers a restart: the module supports one and isn't safety-critical
-    /// (brakes, steering, airbags, drive, gateway, HV battery).
+    /// (brakes, steering, airbags, drive, gateway, HV battery, driver assistance, keys).
     var canRestart: Bool { resetSupported && !Ecus.safetyCritical.contains(code) }
+    /// Whether Security Access may be tried on it: a module the app knows, and never a safety-critical one.
+    var canUnlock: Bool { !request.isEmpty && !Ecus.safetyCritical.contains(code) }
 }
 
 /// One UDS ReadDataByIdentifier (service 0x22) value.
@@ -180,6 +182,19 @@ enum Elm {
         return ElmReply(bytes: bytes, declaredLength: declared, noData: noData)
     }
 
+    /// Whether the adapter took a setting. Anything else ("?", a cut-off reply) means the setting may not be in place.
+    static func accepted(_ response: String?) -> Bool {
+        response?.uppercased().contains("OK") == true
+    }
+
+    /// Whether this can go to the adapter: a carriage return or anything else that isn't part of a command would
+    /// make it more than the one command it was meant to be.
+    static func validCommand(_ command: String) -> Bool {
+        !command.isEmpty && command.utf8.allSatisfy {
+            (0x30...0x39).contains($0) || (0x41...0x5A).contains($0) || $0 == 0x20
+        }
+    }
+
     /// Whether a module on the car actually replied, with an answer or a refusal. "NO DATA" and other
     /// adapter messages don't count: the adapter sends those itself while the car is asleep.
     static func carAnswered(_ response: String) -> Bool {
@@ -225,20 +240,31 @@ enum Elm {
 
 /// Small regular-expression helpers on top of NSRegularExpression.
 enum Rx {
+    /// Patterns already compiled. NSCache and NSRegularExpression may both be used from any thread.
+    private static let compiled = NSCache<NSString, NSRegularExpression>()
+
+    private static func regex(_ pattern: String, caseInsensitive: Bool = false) -> NSRegularExpression? {
+        let key = ((caseInsensitive ? "i:" : "c:") + pattern) as NSString
+        if let known = compiled.object(forKey: key) { return known }
+        guard let re = try? NSRegularExpression(pattern: pattern, options: caseInsensitive ? [.caseInsensitive] : []) else { return nil }
+        compiled.setObject(re, forKey: key)
+        return re
+    }
+
     static func matches(_ pattern: String, _ s: String) -> Bool {
-        guard let re = try? NSRegularExpression(pattern: pattern) else { return false }
+        guard let re = regex(pattern) else { return false }
         return re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil
     }
 
     static func firstGroup(_ pattern: String, in s: String, caseInsensitive: Bool = false) -> String? {
-        guard let re = try? NSRegularExpression(pattern: pattern, options: caseInsensitive ? [.caseInsensitive] : []),
+        guard let re = regex(pattern, caseInsensitive: caseInsensitive),
               let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
               m.numberOfRanges > 1, let r = Range(m.range(at: 1), in: s) else { return nil }
         return String(s[r])
     }
 
     static func replace(_ pattern: String, in s: String, with template: String, caseInsensitive: Bool = false) -> String {
-        guard let re = try? NSRegularExpression(pattern: pattern, options: caseInsensitive ? [.caseInsensitive] : []) else { return s }
+        guard let re = regex(pattern, caseInsensitive: caseInsensitive) else { return s }
         return re.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: template)
     }
 }

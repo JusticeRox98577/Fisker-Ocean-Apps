@@ -18,6 +18,8 @@ import com.justicemw.oceanlive.car.V12Log
 import com.justicemw.oceanlive.car.V12Sample
 import com.justicemw.oceanlive.car.V12Stats
 import com.justicemw.oceanlive.car.thinForGraph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -33,12 +35,27 @@ object V12Share {
     private const val WIDTH = 1080
     private const val HEIGHT = 1500
 
-    fun share(context: Context, all: List<V12Sample>, range: V12Range, kind: V12ShareKind) {
+    /** Makes the file off the main thread, then opens the share sheet. */
+    suspend fun share(context: Context, all: List<V12Sample>, range: V12Range, kind: V12ShareKind) {
+        val s = context.strings()
+        val (file, type) = withContext(Dispatchers.IO) { write(context, all, range, kind) }
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(type)
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, s.get(R.string.v12_share_title) + " · " + s.get(range.words))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri("", uri)
+        context.startActivity(Intent.createChooser(send, s.get(R.string.v12_share)))
+    }
+
+    /** The file and its type. */
+    private fun write(context: Context, all: List<V12Sample>, range: V12Range, kind: V12ShareKind): Pair<File, String> {
         val now = System.currentTimeMillis()
         val from = now - range.ms
         val s = context.strings()
         val dir = File(context.cacheDir, "share").apply { mkdirs() }
-        val (file, type) = when (kind) {
+        return when (kind) {
             V12ShareKind.Csv -> File(dir, "ocean-12v.csv").also {
                 it.writeText(V12Log.csv(all.filter { s -> s.time >= from }))
             } to "text/csv"
@@ -58,14 +75,6 @@ object V12Share {
                 doc.close()
             } to "application/pdf"
         }
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
-        val send = Intent(Intent.ACTION_SEND)
-            .setType(type)
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_SUBJECT, s.get(R.string.v12_share_title) + " · " + s.get(range.words))
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        send.clipData = ClipData.newRawUri("", uri)
-        context.startActivity(Intent.createChooser(send, s.get(R.string.v12_share)))
     }
 
     /** The graph with the stats under it, on the app's dark background. [d] scales sizes like density. */

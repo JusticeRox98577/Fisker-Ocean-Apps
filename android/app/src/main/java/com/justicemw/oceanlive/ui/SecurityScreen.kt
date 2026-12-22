@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -30,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -116,10 +119,10 @@ private fun SecurityTool(
     onUnlock: (Ecu, Int) -> Unit,
     onDismissResult: () -> Unit,
 ) {
-    var selected by remember {
-        mutableStateOf(Ecus.scanList.firstOrNull { it.code == "PKC" } ?: Ecus.scanList.first())
-    }
+    // Nothing is picked to start with, so a module is only ever unlocked on purpose.
+    var selected by remember { mutableStateOf<Ecu?>(null) }
     var level by remember { mutableStateOf(1) }
+    var confirming by remember { mutableStateOf(false) }
 
     SectionTitle("Signing token")
     Card {
@@ -129,6 +132,8 @@ private fun SecurityTool(
             label = { Text("Account token") },
             singleLine = true,
             visualTransformation = if (settings.securityToken.isBlank()) VisualTransformation.None else PasswordVisualTransformation(),
+            // Tells the keyboard it's a secret, so it isn't suggested, learned or synced.
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Aqua, unfocusedBorderColor = CardEdge,
@@ -146,20 +151,24 @@ private fun SecurityTool(
     Card {
         val vinText = state.vin?.let { "VIN: $it" } ?: "VIN not read yet — connect to the car first."
         Text(vinText, color = if (state.vin != null) Ink else Warn, fontSize = 14.sp)
+        Text(
+            "Unlock sends this VIN, the module, the level, its seed and your token to sign.oceanlive.org, which logs each request.",
+            color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+        )
     }
 
     SectionTitle("Module")
     Card {
         Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
             Ecus.scanList.forEach { ecu ->
-                EcuRow("${ecu.code} · ${ecu.name}", selected.code == ecu.code) { selected = ecu }
+                EcuRow("${ecu.code} · ${ecu.name}", selected?.code == ecu.code) { selected = ecu }
             }
         }
     }
 
     SectionTitle("Level")
     Card {
-        Chips(listOf("1 · App", "2 · Coding", "3 · FBL"), level - 1) { level = it + 1 }
+        Chips(LEVELS, level - 1) { level = it + 1 }
     }
 
     SectionTitle("Unlock")
@@ -171,17 +180,47 @@ private fun SecurityTool(
         blockedReason?.let {
             Text(it, color = Warn, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
         }
-        val canRun = state.connected && settings.securityToken.isNotBlank() &&
+        val ecu = selected
+        val canRun = ecu != null && state.connected && settings.securityToken.isNotBlank() &&
             state.vin != null && blockedReason == null && !security.running
         Button(
-            onClick = { onUnlock(selected, level) },
+            onClick = { confirming = true },
             enabled = canRun,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Aqua, contentColor = OnPrimary,
                 disabledContainerColor = CardEdge, disabledContentColor = Dim,
             ),
-        ) { Text(if (security.running) (security.step ?: "Working…") else "Unlock ${selected.code} (level $level)", fontWeight = FontWeight.SemiBold) }
+        ) {
+            Text(
+                when {
+                    security.running -> security.step ?: "Working…"
+                    ecu == null -> "Pick a module first"
+                    else -> "Unlock ${ecu.code} (level $level)"
+                },
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        if (confirming && ecu != null) {
+            AlertDialog(
+                onDismissRequest = { confirming = false },
+                title = { Text("Unlock ${ecu.code} (${ecu.name})?") },
+                text = {
+                    Text(
+                        "This unlocks privileged diagnostics on this module, at level ${LEVELS[level - 1]}. " +
+                            "The car must be in Park, unplugged, with the climate off. " +
+                            "After too many failed tries the module can refuse for a while.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(enabled = canRun, onClick = { confirming = false; onUnlock(ecu, level) }) {
+                        Text("Unlock", color = if (canRun) Bad else Dim, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel", color = Dim) } },
+                containerColor = CardBg,
+            )
+        }
 
         security.outcome?.let { outcome ->
             Spacer(Modifier.height(10.dp))
@@ -192,6 +231,8 @@ private fun SecurityTool(
     }
     Spacer(Modifier.height(24.dp))
 }
+
+private val LEVELS = listOf("1 · App", "2 · Coding", "3 · FBL")
 
 @Composable
 private fun EcuRow(label: String, selected: Boolean, onClick: () -> Unit) {
@@ -223,7 +264,8 @@ private fun nrcText(nrc: Int): String = when (nrc) {
     else -> "rejected"
 }
 
-private const val EULA_TEXT =
+/** Changed this? Raise EULA_VERSION (car/SecurityAccess.kt) too, so everyone is asked again. */
+internal const val EULA_TEXT =
     "Ocean Live — Security Access Add-On. End User License Agreement and Assumption of Risk.\n\n" +
     "This feature performs UDS SecurityAccess (service 0x27) on vehicle modules, unlocking privileged " +
     "diagnostic access. The rest of Ocean Live only reads and clears codes or restarts modules.\n\n" +

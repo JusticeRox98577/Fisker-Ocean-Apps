@@ -54,6 +54,8 @@ struct BusinessLogView: View {
     @State private var draft: BusinessLogDraft?
     @State private var deleting: BusinessLogEntry?
     @State private var exporting = false
+    /// Made when Export is tapped, not each time the page is drawn.
+    @State private var export: CsvDocument?
     @State private var saveFailed = false
 
     var body: some View {
@@ -102,7 +104,11 @@ struct BusinessLogView: View {
                 .animation(.easeInOut, value: inYear)
 
                 if !inYear.isEmpty {
-                    GradientButton(title: "Export CSV") { exporting = true }.padding(.top, 20)
+                    GradientButton(title: "Export CSV") {
+                        export = CsvDocument(text: BusinessLog.csv(inYear, miles: settings.useMiles))
+                        exporting = true
+                    }
+                    .padding(.top, 20)
                 }
 
                 Text(verbatim: "Kept only on this phone: nothing here is sent anywhere. It is a record of what you enter, not tax advice.")
@@ -127,8 +133,8 @@ struct BusinessLogView: View {
             }
         }
         // The system adds ".csv": OceanLive-business-log-2026.csv
-        .fileExporter(isPresented: $exporting, document: CsvDocument(text: BusinessLog.csv(inYear, miles: settings.useMiles)),
-                      contentType: .commaSeparatedText, defaultFilename: "OceanLive-business-log-\(String(year))") { _ in }
+        .fileExporter(isPresented: $exporting, document: export,
+                      contentType: .commaSeparatedText, defaultFilename: "OceanLive-business-log-\(String(year))") { _ in export = nil }
         // The entry is handed to the buttons by the alert: closing the alert clears `deleting`, and that
         // may happen before the button's action runs.
         .alert(Text(verbatim: "Delete this entry?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),

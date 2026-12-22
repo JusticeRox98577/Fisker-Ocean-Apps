@@ -11,6 +11,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -121,6 +122,15 @@ class DtcCatalogTest {
     @Test fun jsonRoundTrip() {
         val v = MiniJson.parse("""{"a":[1,"x\"yé",true,null],"b":{"c":-2.5e1}}""")
         assertEquals(v, MiniJson.parse(MiniJson.write(v)))
+    }
+
+    // Without a limit this overflows the stack, an Error the import's catch blocks don't see.
+    @Test fun deeplyNestedFileIsRefused() {
+        assertThrows(IllegalArgumentException::class.java) { MiniJson.parse("{\"a\":" + "[".repeat(300_000)) }
+        assertThrows(IllegalArgumentException::class.java) { DtcCatalog.parseImport("{\"a\":" + "{\"a\":".repeat(100_000)) }
+        // Many lists side by side are fine; only depth counts.
+        assertEquals(1_000, (MiniJson.parse("[" + List(1_000) { "[1]" }.joinToString(",") + "]") as List<*>).size)
+        MiniJson.parse("[".repeat(32) + "]".repeat(32))
     }
 
     @Test fun placeholdersDropped() {

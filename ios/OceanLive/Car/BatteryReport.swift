@@ -60,9 +60,16 @@ extension BatteryReport {
         return String(localized: "Each charge that adds \(share) or more is measured at the battery.")
     }
 
+    /// The VIN in something the owner shares: only its end, unless they chose to send all of it.
+    static func sharedVin(_ vin: String?, full: Bool) -> String? {
+        guard let vin, !full, vin.count > 6 else { return vin }
+        return "…" + vin.suffix(6)
+    }
+
     static func make(
         now: Int64,
         vin: String?,
+        fullVin: Bool = false,
         snapshot s: Snapshot,
         settings: Settings,
         history: [HistoryEntry],
@@ -71,10 +78,11 @@ extension BatteryReport {
         dateText: (Int64) -> String = BatteryReport.defaultDate,
         describe: (SavedCode) -> String = { $0.dtc.info.title }
     ) -> BatteryReport {
+        let vin = sharedVin(vin, full: fullVin)
         let rated = settings.usableKwh
         let measured = measuredCapacityKwh(history)
         let pct: Double? = measured.flatMap { m -> Double? in rated > 0 ? m / rated * 100 : nil }
-        let samples = history.filter { $0.impliedCapacityKwh != nil }.count
+        let samples = capacitySamples(history).count
         let spread = s.cellSpread
         let aux = s.aux12v
 
@@ -163,14 +171,26 @@ extension BatteryReport {
             return ReportSection(title: String(localized: "Latest fault scan"),
                                  rows: [ReportRow(label: String(localized: "Last scan"), value: String(localized: "not run yet"), tone: .missing)])
         }
+        guard scan.answered > 0 else {
+            // Nothing was read, so "0 codes" would be wrong.
+            return ReportSection(title: String(localized: "Latest fault scan"), rows: [
+                ReportRow(label: String(localized: "Scanned"), value: dateText(scan.time)),
+                ReportRow(label: String(localized: "Modules"), value: String(localized: "No module answered"), tone: .warn),
+            ])
+        }
         let active = scan.codes.filter { Dtcs.state($0.status) == .active }
+        var rows = [
+            ReportRow(label: String(localized: "Scanned"), value: dateText(scan.time)),
+            ReportRow(label: String(localized: "Active codes"), value: "\(scan.active)", tone: scan.active > 0 ? .bad : .good),
+            ReportRow(label: String(localized: "Stored codes"), value: "\(scan.stored)", tone: scan.stored > 0 ? .warn : .normal),
+        ]
+        if scan.answered < scan.modules.count {
+            rows.append(ReportRow(label: String(localized: "Modules answered"),
+                                  value: String(localized: "\(scan.answered) of \(scan.modules.count)")))
+        }
         return ReportSection(
             title: String(localized: "Latest fault scan"),
-            rows: [
-                ReportRow(label: String(localized: "Scanned"), value: dateText(scan.time)),
-                ReportRow(label: String(localized: "Active codes"), value: "\(scan.active)", tone: scan.active > 0 ? .bad : .good),
-                ReportRow(label: String(localized: "Stored codes"), value: "\(scan.stored)", tone: scan.stored > 0 ? .warn : .normal),
-            ],
+            rows: rows,
             codes: active.map { ReportCode(module: $0.ecu, code: $0.code, description: describe($0)) }
         )
     }
@@ -226,14 +246,6 @@ extension BatteryReport {
             n += 1
         }
         return n
-    }
-
-    /// The same report dated `now`, with a matching file name.
-    func stamped(_ now: Int64) -> BatteryReport {
-        var r = self
-        r.date = BatteryReport.defaultDate(now)
-        r.pdfName = BatteryReport.fileName(now: now)
-        return r
     }
 
     /// Every row, for tests and lookups.

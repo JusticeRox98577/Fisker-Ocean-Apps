@@ -3,18 +3,28 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The battery report is shared as a PDF. It is drawn only when the user picks where to send it.
-extension BatteryReport: Transferable {
+/// The battery report is shared as a PDF. This only holds what it is made from: the report is built, dated and drawn
+/// when the user picks where to send it, not each time the screen is.
+struct BatteryReportExport: Transferable {
+    let vin: String?
+    let fullVin: Bool
+    let snapshot: Snapshot
+    let settings: Settings
+    let history: [HistoryEntry]
+    let drains: [ParkedDrain]
+    let scans: [SavedScan]
+
     static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .pdf) { report in
-            // Dated when it is shared, not when the screen was last drawn.
-            let fresh = report.stamped(Int64(Date().timeIntervalSince1970 * 1000))
-            let data = await BatteryReportPdf.render(fresh)
+        FileRepresentation(exportedContentType: .pdf) { item in
+            let report = BatteryReport.make(now: Int64(Date().timeIntervalSince1970 * 1000), vin: item.vin, fullVin: item.fullVin,
+                                            snapshot: item.snapshot, settings: item.settings, history: item.history,
+                                            drains: item.drains, scans: item.scans)
+            let data = await BatteryReportPdf.render(report)
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent("reports", isDirectory: true)
             // Only the latest report is kept.
             try? FileManager.default.removeItem(at: dir)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let url = dir.appendingPathComponent(fresh.pdfName)
+            let url = dir.appendingPathComponent(report.pdfName)
             try data.write(to: url, options: .atomic)
             return SentTransferredFile(url)
         }

@@ -50,8 +50,8 @@ class ObdTest {
     @Test fun atrvGarbage() = assertNull(Elm.adapterVoltage("?"))
 
     @Test fun vinMultiFrame() {
-        val reply = "014\r0:62F190564346\r1:315A4245323350\r2:47303037383438\r>"
-        assertEquals("VCF1ZBE23PG007848", Elm.vin(reply))
+        val reply = "014\r0:62F190564346\r1:315A4255323050\r2:47303030313233\r>"
+        assertEquals("VCF1ZBU20PG000123", Elm.vin(reply))
     }
 
     @Test fun dtcCodeFormat() = assertEquals("U178B11", Dtcs.code(0xD7, 0x8B, 0x11))
@@ -80,6 +80,14 @@ class ObdTest {
 
     @Test fun dtcRefused() = assertEquals(DtcReadResult.Refused(0x11), Dtcs.parse("7F1911", Ecus.RAC_TEST))
     @Test fun dtcSilent() = assertEquals(DtcReadResult.NoAnswer, Dtcs.parse("NO DATA", Ecus.BCM))
+    // Adapter and bus errors say nothing about the module, so the scan must be able to tell them from silence and ask again.
+    @Test fun dtcAdapterErrorsAreGarbled() {
+        for (error in listOf("STOPPED", "CAN ERROR", "BUS ERROR", "UNABLE TO CONNECT", "?")) {
+            assertEquals(error, DtcReadResult.Garbled, Dtcs.parse("$error\r\r>", Ecus.BCM))
+        }
+        assertEquals(DtcReadResult.Garbled, Dtcs.parse("013\r0:5902FFD78B11\rCAN ERROR\r\r>", Ecus.BCM))
+        assertEquals(DtcReadResult.NoAnswer, Dtcs.parse("\r\r>", Ecus.BCM))
+    }
     @Test fun failureType() = assertEquals("message missing", Dtcs.failureType("U15AD87"))
 }
 
@@ -123,6 +131,80 @@ class TrackerTest {
         var odo = 1000.0
         repeat(20) { odo += 0.03; tr.update(snap(t, 80.0, 40.0, odo)); t += 2_000 }
         assertEquals(Mode.Driving, tr.mode)
+    }
+
+    @Test fun movedWhileDisconnectedIsNotDrivingNow() {
+        val tr = Tracker()
+        repeat(5) { tr.update(snap(it * 2_000L, 80.0, -1.0, 1000.0)) }
+        tr.flush(10_000)
+        // an hour and 40 km later the app connects to the parked car
+        val t = 3_600_000L
+        repeat(10) { assertTrue(tr.update(snap(t + it * 2_000L, 70.0, -1.0, 1040.0)).isEmpty()) }
+        assertEquals(Mode.Parked, tr.mode)
+        // and a real drive from there counts only its own distance
+        repeat(100) { tr.update(snap(t + 20_000 + it * 2_000L, 70.0, -50.0, 1040.0 + (it + 1) * 0.03)) }
+        assertEquals(Mode.Driving, tr.mode)
+        assertEquals(3.0, tr.flush(t + 220_000).single().distanceKm!!, 0.001)
+    }
+
+    @Test fun theOdometerMayComeLaterThanTheRest() {
+        val tr = Tracker()
+        repeat(5) { tr.update(snap(it * 2_000L, 80.0, -1.0, 1000.0)) }
+        tr.flush(10_000)
+        // an hour and 40 km later the car has just woken up: it doesn't give its odometer at first
+        val t = 3_600_000L
+        repeat(5) { tr.update(snap(t + it * 2_000L, 70.0, -1.0, 1000.0).copy(odometerKm = null)) }
+        repeat(5) { tr.update(snap(t + 10_000 + it * 2_000L, 70.0, -1.0, 1040.0)) }
+        assertEquals(Mode.Parked, tr.mode)
+        tr.update(snap(t + 20_000, 70.0, -50.0, 1040.03))
+        assertEquals(Mode.Driving, tr.mode)
+    }
+
+    @Test fun aShortDropWhileDrivingGoesOnAsDriving() {
+        val tr = Tracker()
+        repeat(10) { tr.update(snap(it * 2_000L, 80.0, -50.0, 1000.0 + it * 0.03)) }
+        tr.flush(20_000)
+        tr.update(snap(40_000, 80.0, -50.0, 1000.6))
+        assertEquals(Mode.Driving, tr.mode)
+    }
+
+    @Test fun aDriveEndsWhereItStoppedMoving() {
+        val tr = Tracker()
+        var t = 0L
+        tr.update(snap(t, 80.0, -50.0, 1000.0))
+        // 5 minutes at 60 km/h and 20 kW, then standing with 2 kW of climate until the drive counts as over
+        repeat(150) { t += 2_000; tr.update(snap(t, 80.0 - it * 0.01, -50.0, 1000.0 + (it + 1) / 30.0)) }
+        val stopped = t
+        val done = mutableListOf<com.justicemw.oceanlive.car.HistoryEntry>()
+        repeat(120) { t += 2_000; done += tr.update(snap(t, 78.0, -5.0, 1005.0)) }
+        val d = done.single()
+        assertEquals(stopped, d.end)
+        assertEquals(5.0, d.distanceKm!!, 0.001) // from where it stood, also the first stretch
+        assertEquals(20.0 * 5 / 60, d.kwh, 0.05)
+        assertEquals(78.51, d.socEnd!!, 0.001)
+    }
+
+    /** A 10 kW charge read every 2 s for [minutes], without readings from minute 10 until [gapMin] later. */
+    private fun chargeWithGap(minutes: Int, gapMin: Int): com.justicemw.oceanlive.car.HistoryEntry {
+        val tr = Tracker()
+        val gap = 600_000L until 600_000L + gapMin * 60_000L
+        val end = minutes * 60_000L
+        for (t in 0L..end step 2_000) if (t !in gap) tr.update(snap(t, 20.0 + 50.0 * t / end, 25.0, 1000.0))
+        return (1..4).flatMap { tr.update(snap(end + it * 2_000L, 70.0, 0.0, 1000.0)) }.single()
+    }
+
+    @Test fun shortGapsInAChargeAreFilledIn() {
+        val c = chargeWithGap(60, gapMin = 5)
+        assertEquals(10.0, c.kwh, 0.1)
+        assertFalse(c.incomplete)
+        assertEquals(20.0, c.impliedCapacityKwh!!, 0.3)
+    }
+
+    @Test fun aLongGapInAChargeCantMeasureTheBattery() {
+        val c = chargeWithGap(60, gapMin = 30)
+        assertTrue(c.incomplete)
+        assertEquals(5.0, c.kwh, 0.1) // only what was read
+        assertNull(c.impliedCapacityKwh)
     }
 
     @Test fun capacityFromCharge() {

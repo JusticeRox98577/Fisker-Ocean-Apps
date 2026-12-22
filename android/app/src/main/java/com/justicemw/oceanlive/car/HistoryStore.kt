@@ -4,24 +4,35 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /** Drives and charging sessions, kept in a JSON file in the app's private storage. */
-class HistoryStore(context: Context) {
-    private val file = File(context.filesDir, "history.json")
+class HistoryStore(dir: File) {
+    constructor(context: Context) : this(context.filesDir)
+
+    private val file = File(dir, "history.json")
+    /** A file that couldn't be read is set aside here, so the next save doesn't write over it. */
+    private val bad = File(dir, "history.json.bad")
 
     fun load(): List<HistoryEntry> = try {
         if (!file.exists()) emptyList() else decode(file.readText())
     } catch (_: Exception) {
+        file.renameTo(bad)
         emptyList()
     }
 
     fun save(entries: List<HistoryEntry>) {
         val tmp = File(file.parentFile, "history.json.tmp")
-        tmp.writeText(encode(entries))
+        FileOutputStream(tmp).use {
+            it.write(encode(entries).toByteArray())
+            it.fd.sync() // on the disk before it replaces the old file, so a power loss can't leave half a file
+        }
         tmp.renameTo(file)
+        // Clearing the history clears what was set aside too.
+        if (entries.isEmpty()) bad.delete()
     }
 
     companion object {
@@ -37,7 +48,7 @@ class HistoryStore(context: Context) {
         /** Entries from JSON. Files from older versions, without regen or samples, load too. */
         fun decode(text: String): List<HistoryEntry> {
             val array = JSONArray(text)
-            return (0 until array.length()).mapNotNull { fromJson(array.getJSONObject(it)) }
+            return (0 until array.length()).mapNotNull { i -> array.optJSONObject(i)?.let { fromJson(it) } }
         }
 
         private fun toJson(e: HistoryEntry) = JSONObject().apply {
@@ -52,6 +63,7 @@ class HistoryStore(context: Context) {
             put("fast", e.fast)
             e.regenKwh?.let { put("regenKwh", it) }
             e.samples?.let { put("samples", encodeSamples(e.start, it)) }
+            if (e.incomplete) put("incomplete", true)
         }
 
         private fun fromJson(o: JSONObject): HistoryEntry? = try {
@@ -67,6 +79,7 @@ class HistoryStore(context: Context) {
                 fast = o.optBoolean("fast", false),
                 regenKwh = o.optDoubleOrNull("regenKwh"),
                 samples = o.optJSONArray("samples")?.let { decodeSamples(o.getLong("start"), it) },
+                incomplete = o.optBoolean("incomplete", false),
             )
         } catch (_: Exception) {
             null

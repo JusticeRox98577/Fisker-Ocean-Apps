@@ -116,6 +116,28 @@ final class TripAPITests: XCTestCase {
         XCTAssertEqual(fake.sent.last?.headers["If-Match"], "\"AAAAAAAAAAAAAAAAAAAAAA.3\"")
     }
 
+    func testDeletingTheAccountDeletesItsTripsFirst() async throws {
+        let saved = try XCTUnwrap(savedJson(3, "ready")["trip"] as? [String: Any])
+        let list = TripResponse(code: 200, json: ["trips": [saved]], etag: nil)
+        fake.reply = { $0.method == "GET" ? list : TripResponse(code: 200, json: ["ok": true], etag: nil) }
+        let done = await Accounts.deleteTrips(api)
+        XCTAssertNil(done)
+        XCTAssertEqual(fake.sent.map(\.method), ["GET", "DELETE"])
+        XCTAssertTrue(fake.sent.last?.path.contains(id) ?? false)
+
+        // A trip that couldn't be deleted keeps the account.
+        fake.reply = { $0.method == "GET" ? list : TripResponse(code: 500, json: [:], etag: nil) }
+        let failed = await Accounts.deleteTrips(api)
+        XCTAssertEqual(failed, .failed)
+        fake.reply = { _ in TripResponse(code: 0, json: nil, etag: nil) }
+        let offline = await Accounts.deleteTrips(api)
+        XCTAssertEqual(offline, .network)
+        // Trips not turned on for this account: nothing to delete.
+        fake.reply = { _ in TripResponse(code: 403, json: ["code": "not_enabled"], etag: nil) }
+        let none = await Accounts.deleteTrips(api)
+        XCTAssertNil(none)
+    }
+
     func testSignedOutSendsNothing() async {
         let none = TripAPI(token: nil, transport: fake)
         guard case .failed(let error, _) = await none.recent() else { return XCTFail("not refused") }

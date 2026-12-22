@@ -14,13 +14,42 @@ import androidx.core.content.ContextCompat
 import com.justicemw.oceanlive.Format
 import com.justicemw.oceanlive.MainActivity
 import com.justicemw.oceanlive.R
+import java.time.LocalDate
 import kotlin.math.roundToInt
+
+/** The battery-health warnings, each with its own notification [id] so one never replaces another. */
+enum class HealthWarning(val id: Int) { Aux12v(11), Cells(12), Temp(13) }
+
+/** Remembers which alerts were sent. Pure logic so it can be unit tested. */
+class AlertMemory {
+    private var highSent = false
+    private val healthSent = mutableMapOf<HealthWarning, LocalDate>()
+
+    /**
+     * True once when a charge reaches [target]. The alert is armed again when the battery is back
+     * below it (a full percent, so a reading settling around the target doesn't count), not when the
+     * mode changes: a dropped adapter link shows the car as parked while it still charges.
+     */
+    fun reachedTarget(soc: Double, target: Int, charging: Boolean): Boolean {
+        if (soc <= target - 1) highSent = false
+        if (!charging || soc < target || highSent) return false
+        highSent = true
+        return true
+    }
+
+    /** True when [warning] wasn't sent yet on [day]. */
+    fun healthDue(warning: HealthWarning, day: LocalDate): Boolean = healthSent.put(warning, day) != day
+
+    /** Forgets the warnings of other days than [day]. */
+    fun newDay(day: LocalDate) {
+        healthSent.values.removeAll { it != day }
+    }
+}
 
 /** Charge and battery-health notifications. Decides when to fire; never repeats itself. */
 class Alerts(private val context: Context) {
-    private var highSent = false
+    private val memory = AlertMemory()
     private var lowSent = false
-    private val healthSent = mutableSetOf<String>()
 
     init {
         if (Build.VERSION.SDK_INT >= 26) {
@@ -33,11 +62,9 @@ class Alerts(private val context: Context) {
     fun check(s: Snapshot, mode: Mode, settings: Settings) {
         val soc = s.soc
         if (settings.alertsOn && soc != null) {
-            if (mode == Mode.Charging && soc >= settings.alertHigh && !highSent) {
-                highSent = true
+            if (memory.reachedTarget(soc, settings.alertHigh, mode == Mode.Charging)) {
                 notify(1, context.getString(R.string.alert_charged_title, settings.alertHigh), context.getString(R.string.alert_charged_body))
             }
-            if (mode != Mode.Charging) highSent = false
             if (soc <= settings.alertLow && !lowSent && mode != Mode.Charging) {
                 lowSent = true
                 notify(2, context.getString(R.string.alert_low_title), context.getString(R.string.alert_low_body, soc.roundToInt()))
@@ -47,11 +74,11 @@ class Alerts(private val context: Context) {
         if (settings.healthAlerts) {
             s.aux12v?.let {
                 if (it < 11.8 && mode != Mode.Driving) {
-                    health("12v", context.getString(R.string.alert_12v_title), context.getString(R.string.alert_12v_body, Format.n(it, 2)))
+                    health(HealthWarning.Aux12v, context.getString(R.string.alert_12v_title), context.getString(R.string.alert_12v_body, Format.n(it, 2)))
                 }
             }
-            s.cellSpread?.let { if (it > 80) health("cells", context.getString(R.string.alert_cells_title), context.getString(R.string.alert_cells_body, it.roundToInt())) }
-            s.tempMax?.let { if (it > 55) health("temp", context.getString(R.string.alert_hot_title), context.getString(R.string.alert_hot_body, it.roundToInt())) }
+            s.cellSpread?.let { if (it > 80) health(HealthWarning.Cells, context.getString(R.string.alert_cells_title), context.getString(R.string.alert_cells_body, it.roundToInt())) }
+            s.tempMax?.let { if (it > 55) health(HealthWarning.Temp, context.getString(R.string.alert_hot_title), context.getString(R.string.alert_hot_body, it.roundToInt())) }
         }
     }
 
@@ -65,6 +92,9 @@ class Alerts(private val context: Context) {
         }
     }
 
+    /** Watching the 12V was cut off (see [Car.reportWatchCutOff]). */
+    fun watchStopped() = notify(22, context.getString(R.string.alert_watch_stopped_title), context.getString(R.string.alert_watch_stopped_body))
+
     fun chargingStopped(entry: HistoryEntry, settings: Settings) {
         if (!settings.alertsOn || !settings.alertStop) return
         val soc = entry.socEnd?.roundToInt()
@@ -73,17 +103,23 @@ class Alerts(private val context: Context) {
         notify(3, context.getString(R.string.alert_stopped_title), body)
     }
 
-    /** Called on each new connection so health warnings can fire again for a new day. */
-    fun resetHealth() = healthSent.clear()
+    /**
+     * Called when a new session starts (not on a reconnect after a short drop). Connecting again repeats
+     * nothing: each health warning comes at most once a day.
+     */
+    fun resetHealth() = memory.newDay(LocalDate.now())
 
-    private fun health(key: String, title: String, body: String) {
-        if (healthSent.add(key)) notify(10 + healthSent.size, title, body)
+    private fun health(warning: HealthWarning, title: String, body: String) {
+        // Without permission nothing was shown, so it doesn't count as today's warning.
+        if (allowed && memory.healthDue(warning, LocalDate.now())) notify(warning.id, title, body)
     }
 
+    private val allowed: Boolean
+        get() = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
     private fun notify(id: Int, title: String, body: String) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
+        if (!allowed) return
         val n = NotificationCompat.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_ocean)
             .setContentTitle(title)

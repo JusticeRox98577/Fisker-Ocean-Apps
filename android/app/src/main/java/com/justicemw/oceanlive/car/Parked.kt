@@ -1,6 +1,7 @@
 package com.justicemw.oceanlive.car
 
 import java.util.Locale
+import kotlin.math.abs
 
 /** The last reading before the app lost the car: where the battery was and when. */
 data class ParkedMark(
@@ -37,7 +38,8 @@ object ParkedDrains {
 
     /**
      * The drop between [mark] and a new reading, or null when it doesn't count:
-     * too short a gap, the car was charging, it was driven, or the battery went up.
+     * too short a gap, the car was charging, it was driven (or that can't be told without
+     * the odometer on both sides), or the battery went up.
      */
     fun measure(mark: ParkedMark?, soc: Double?, odometerKm: Double?, now: Long, chargingNow: Boolean): ParkedDrain? {
         if (mark == null || soc == null) return null
@@ -45,8 +47,9 @@ object ParkedDrains {
         if (gap <= MIN_GAP_MS || gap > MAX_GAP_MS) return null
         if (mark.charging || chargingNow) return null
         if (soc !in 0.0..100.0 || mark.soc !in 0.0..100.0) return null
-        // Driven while the app was away: that's not parked drain.
-        if (mark.odometerKm != null && odometerKm != null && odometerKm - mark.odometerKm > 0.5) return null
+        // Driven while the app was away (or, when it went down, another car): that's not parked drain.
+        // Without both readings nobody can tell.
+        if (mark.odometerKm == null || odometerKm == null || abs(odometerKm - mark.odometerKm) > 0.5) return null
         // A rise means it was charged while away.
         if (soc > mark.soc + 0.05) return null
         val drain = ParkedDrain(mark.time, now, mark.soc, soc)
@@ -54,6 +57,13 @@ object ParkedDrains {
         if (drain.hours >= 6 && drain.perDay > MAX_PER_DAY) return null
         return drain
     }
+
+    /**
+     * Whether to hold on to [mark] for now: the car sat for a while and this connection hasn't
+     * read the odometer yet, so [measure] can't tell parked from driven.
+     */
+    fun waitForOdometer(mark: ParkedMark?, odometerKm: Double?, now: Long): Boolean =
+        mark?.odometerKm != null && odometerKm == null && now - mark.time > MIN_GAP_MS
 
     fun add(list: List<ParkedDrain>, drain: ParkedDrain): List<ParkedDrain> = (list + drain).takeLast(MAX_KEEP)
 

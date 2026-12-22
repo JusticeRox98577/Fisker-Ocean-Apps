@@ -32,7 +32,10 @@ object Dtcs {
 
     fun parse(response: String, ecu: Ecu): DtcReadResult {
         val reply = Elm.parse(response)
-        if (reply.noData || reply.bytes.isEmpty()) return DtcReadResult.NoAnswer
+        // Only NO DATA (or nothing at all) means the module stayed silent. STOPPED, CAN ERROR and the like
+        // are a failed read, even with part of a reply in front, so the scan asks again.
+        if (response.contains("NO DATA", ignoreCase = true) || response.all { it.isWhitespace() || it == '>' }) return DtcReadResult.NoAnswer
+        if (reply.noData || reply.bytes.isEmpty()) return DtcReadResult.Garbled
         val b = reply.bytes
         val start = (0 until b.size - 2).firstOrNull { b[it] == 0x59 && b[it + 1] == 0x02 }
         if (start == null) {

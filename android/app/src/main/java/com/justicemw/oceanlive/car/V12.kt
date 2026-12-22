@@ -7,6 +7,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** What the car was doing when a 12V reading was taken. */
 enum class V12Mode(val code: Char, val csv: String) {
@@ -187,6 +188,9 @@ class V12Recorder {
 data class V12Night(val start: Long, val end: Long, val startVolts: Double, val endVolts: Double) {
     val drop: Double get() = startVolts - endVolts
     val hours: Double get() = (end - start) / 3_600_000.0
+    /** How many nights the sleep covers, at least 1. */
+    val nights: Int get() = (hours / 24).roundToInt().coerceAtLeast(1)
+    val dropPerNight: Double get() = drop / nights
 }
 
 data class V12Stats(
@@ -200,7 +204,9 @@ data class V12Stats(
     val lastCharged: Long?,
     val nights: List<V12Night>,
 ) {
-    val averageNightDrop: Double? get() = nights.takeIf { it.isNotEmpty() }?.let { n -> n.sumOf { it.drop } / n.size }
+    /** Nights in all, counting a car that slept for a week as seven. */
+    val nightCount: Int get() = nights.sumOf { it.nights }
+    val averageNightDrop: Double? get() = nights.takeIf { it.isNotEmpty() }?.let { n -> n.sumOf { it.drop } / nightCount }
 
     companion object {
         /** Gaps longer than this aren't counted as connected time. */
@@ -267,12 +273,14 @@ data class V12Stats(
     }
 }
 
+/** How much time one bucket of [thinForGraph] covers. */
+fun graphBucketMs(from: Long, to: Long, maxPoints: Int = 600): Long = ((to - from) / (maxPoints / 2).coerceAtLeast(1)).coerceAtLeast(1)
+
 /** For the graph: at most about [maxPoints] readings, keeping each bucket's lowest and highest. */
 fun thinForGraph(samples: List<V12Sample>, from: Long, to: Long, maxPoints: Int = 600): List<V12Sample> {
     val range = samples.filter { it.time in from..to }
     if (range.size <= maxPoints) return range
-    val buckets = (maxPoints / 2).coerceAtLeast(1)
-    val width = ((to - from) / buckets).coerceAtLeast(1)
+    val width = graphBucketMs(from, to, maxPoints)
     val out = mutableListOf<V12Sample>()
     range.groupBy { (it.time - from) / width }.toSortedMap().values.forEach { group ->
         val lo = group.minBy { it.volts }
@@ -315,6 +323,9 @@ object V12Watch {
 
     /** Whether a wake-up seen while watching may start full reading again, given when that last happened. */
     fun mayAutoResume(lastResume: Long?, now: Long): Boolean = lastResume == null || now - lastResume >= AUTO_RESUME_MIN_MS
+
+    /** The last such time as [saved] on the phone (0: never). One in the future (the phone's clock was wrong) would block it for good. */
+    fun savedResume(saved: Long, now: Long): Long? = saved.takeIf { it in 1..now }
 
     /** Whether the app should watch the 12V instead of letting go of the adapter when it stops reading. */
     fun shouldWatch(settingOn: Boolean, userStopped: Boolean): Boolean = settingOn && !userStopped
@@ -393,15 +404,19 @@ data class NightChecks(val method: V12Method?, val unreachable: Int)
  * Spots the car waking up by itself: two readings in a row at 13.0 V or more
  * (the DC-DC is charging the 12V). Only armed after a reading under 13.0 V, so
  * a car that was still awake when watching began, or a 12V charger on the
- * battery, never sets it off.
+ * battery, never sets it off. The one exception is a lost adapter, see [enter].
  */
 class WakeDetector {
     private var armed = false
     private var highs = 0
 
-    /** Watch mode started: wait for the car to be seen asleep before looking for a wake-up. */
-    fun enter() {
-        armed = false
+    /**
+     * Watch mode started: wait for the car to be seen asleep before looking for a wake-up. With [lostAwake]
+     * (the adapter dropped while the car was still answering) it looks straight away: reading ended because
+     * of the link, not the car, and the car may never be seen asleep if the phone was away overnight.
+     */
+    fun enter(lostAwake: Boolean = false) {
+        armed = lostAwake
         highs = 0
     }
 

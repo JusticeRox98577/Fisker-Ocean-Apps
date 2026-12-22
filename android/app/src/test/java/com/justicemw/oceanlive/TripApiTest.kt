@@ -1,16 +1,23 @@
 package com.justicemw.oceanlive
 
+import com.justicemw.oceanlive.car.HttpTransport
 import com.justicemw.oceanlive.car.Place
 import com.justicemw.oceanlive.car.RouteProfile
 import com.justicemw.oceanlive.car.TripApi
 import com.justicemw.oceanlive.car.TripError
 import com.justicemw.oceanlive.car.TripPlan
 import com.justicemw.oceanlive.car.TripStatus
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 class TripApiTest {
     private val sent = mutableListOf<TripApi.Request>()
@@ -47,6 +54,22 @@ class TripApiTest {
         assertEquals("\"AAAAAAAAAAAAAAAAAAAAAA.2\"", req.headers["If-Match"])
     }
 
+    @Test fun aTripThatIsGoneIsSentAsANewOne() {
+        val old = TripPlan.parseSaved(savedJson(2, "done").getJSONObject("trip"))!!
+        reply = { req -> if (req.method == "PUT") TripApi.Response(404, JSONObject().put("error", "Not found."), null) else TripApi.Response(201, savedJson(1, "ready"), null) }
+        assertEquals(1, (api.sendOrUpdate(old, JSONObject()) as TripApi.Result.Ok).value.version)
+        assertEquals(listOf("PUT", "POST"), sent.map { it.method })
+        // Any other failure stays a failure, and nothing is sent twice.
+        sent.clear()
+        reply = { TripApi.Response(409, JSONObject().put("code", "version_conflict"), null) }
+        assertEquals(TripError.Kind.Conflict, (api.sendOrUpdate(old, JSONObject()) as TripApi.Result.Failed).error.kind)
+        assertEquals(listOf("PUT"), sent.map { it.method })
+        sent.clear()
+        reply = { TripApi.Response(201, savedJson(1, "ready"), null) }
+        assertTrue(api.sendOrUpdate(null, JSONObject()) is TripApi.Result.Ok)
+        assertEquals(listOf("POST"), sent.map { it.method })
+    }
+
     @Test fun statusChecksUseIfNoneMatch() {
         reply = { TripApi.Response(304, null, "\"AAAAAAAAAAAAAAAAAAAAAA.1\"") }
         assertEquals(TripApi.Result.NotModified, api.get("AAAAAAAAAAAAAAAAAAAAAA", "\"AAAAAAAAAAAAAAAAAAAAAA.1\""))
@@ -75,11 +98,45 @@ class TripApiTest {
         assertTrue(sent.single().timeoutMs >= 60_000)
     }
 
+    @Test fun aStoppedSuggestionEndsAtOnce() {
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            val real = TripApi({ "test-token" }, HttpTransport("http://127.0.0.1:${server.localPort}"))
+            val stop = TripApi.Stop()
+            val reply = CompletableFuture.supplyAsync { real.suggest(JSONObject(), stop) }
+            // The server takes the request and never answers.
+            server.accept().use { conn ->
+                assertTrue(conn.getInputStream().read() >= 0)
+                stop.stop()
+                assertEquals(TripError.Kind.Offline, (reply.get(10, TimeUnit.SECONDS) as TripApi.Result.Failed).error.kind)
+            }
+            // Stopped before it began: nothing is sent.
+            server.soTimeout = 300
+            assertTrue(real.suggest(JSONObject(), stop) is TripApi.Result.Failed)
+            assertTrue(runCatching { server.accept() }.isFailure)
+        }
+    }
+
     @Test fun deleteSendsIfMatchWhenKnown() {
         reply = { TripApi.Response(200, JSONObject().put("ok", true), null) }
         assertTrue(api.delete("AAAAAAAAAAAAAAAAAAAAAA", null) is TripApi.Result.Ok)
         assertNull(sent.single().headers["If-Match"])
         assertEquals("DELETE", sent.single().method)
+    }
+
+    @Test fun deleteAllRemovesEveryTrip() {
+        fun trip(id: Char) = savedJson(1, "ready").getJSONObject("trip").put("id", id.toString().repeat(22))
+        reply = { req ->
+            if (req.method == "GET") TripApi.Response(200, JSONObject().put("trips", JSONArray(listOf(trip('A'), trip('B')))), null)
+            else TripApi.Response(200, JSONObject().put("ok", true), null)
+        }
+        assertTrue(api.deleteAll())
+        assertEquals(
+            listOf("GET /api/maps/trips", "DELETE /api/maps/trip/" + "A".repeat(22), "DELETE /api/maps/trip/" + "B".repeat(22)),
+            sent.map { "${it.method} ${it.path}" },
+        )
+        assertTrue(sent.none { "If-Match" in it.headers }) // also one the car changed meanwhile
+        reply = { TripApi.Response(0, null, null) }
+        assertFalse(api.deleteAll())
     }
 
     @Test fun signedOutSendsNothing() {

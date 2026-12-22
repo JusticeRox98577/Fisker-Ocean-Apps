@@ -31,6 +31,10 @@ data class WatchReading(
             charging, fast, minutesToTarget, targetPercent, aux12v?.let { (it * 10).roundToInt() }, status, live, miles,
         )
 
+    /** What the settings decide, which can change while the phone isn't reading the car. */
+    val settingsKey: List<Any?>
+        get() = listOf(miles, targetPercent, if (soc != null && soc > 0) rangeKm?.let { (it / soc * 100).roundToInt() } else null)
+
     /** As stored in the Data Layer item. Unknown values are left out. Keys match the watch app. */
     fun toMap(): Map<String, Any> = buildMap {
         soc?.let { put("soc", it) }
@@ -89,6 +93,7 @@ object WatchSync {
  */
 class WatchThrottle {
     private var lastKey: List<Any?>? = null
+    private var lastSettings: List<Any?>? = null
     private var lastStatus: String? = null
     private var lastLive = false
     private var lastAt = 0L
@@ -99,11 +104,14 @@ class WatchThrottle {
             lastKey == null -> next.live
             // The phone started or stopped reading, or the status changed: tell the watch now.
             next.live != lastLive || next.status != lastStatus -> true
+            // Miles, target or model changed with the car away: the watch still shows the last reading with the old ones.
+            !next.live && next.settingsKey != lastSettings -> true
             next.key == lastKey -> next.live && now - lastAt >= WatchSync.REFRESH_MS
             else -> next.live && now - lastAt >= WatchSync.MIN_GAP_MS
         }
         if (send) {
             lastKey = next.key
+            lastSettings = next.settingsKey
             lastStatus = next.status
             lastLive = next.live
             lastAt = now

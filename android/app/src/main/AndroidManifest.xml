@@ -50,6 +50,16 @@
 
         <receiver android:name=".StopReceiver" android:exported="false" />
 
+        <!-- After an app update: carry on watching the 12V if that was on. -->
+        <receiver android:name=".UpdateReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Wakes the phone for the next 12V check while the car sleeps (only when the owner turned that on). -->
+        <receiver android:name=".WatchAlarm" android:exported="false" />
+
         <!-- Shares the 12V readings and graph, and battery report PDFs, with other apps. -->
         <provider
             android:name="androidx.core.content.FileProvider"

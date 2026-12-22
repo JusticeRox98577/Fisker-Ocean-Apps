@@ -94,6 +94,20 @@ final class TripPlanTests: XCTestCase {
         XCTAssertFalse(TripPlan.sameStops(stops, swapped))
     }
 
+    /// The planner can suggest more stops than a trip holds: after a change they are refused, never cut to the first five.
+    @MainActor
+    func testMoreThanFiveStopsAreRefusedNotCut() {
+        let m = TripPlanModel()
+        m.fromMine = false
+        m.origin = from
+        m.destination = to
+        let stops = (1...6).map { TripStop(chargerId: "node/\($0)", name: "Stop \($0)", lat: 46, lon: -118, kmFromStart: Double($0) * 40) }
+        m.stopsChanged(.ok(stops))
+        XCTAssertFalse(m.planning)
+        XCTAssertEqual(m.stops, stops)
+        XCTAssertEqual(m.message, TripPlanModel.refusedText(.tooMany))
+    }
+
     func testStopsWithoutKmKeepTheirOrderAtTheEnd() {
         let x = TripStop(chargerId: "node/8", name: "X", lat: 1, lon: 1)
         let y = TripStop(chargerId: "node/9", name: "Y", lat: 2, lon: 2)
@@ -182,7 +196,8 @@ final class TripPlanTests: XCTestCase {
         let t = TripPlan.buildTrip(origin: mine, destination: to, profileUsed: .eco, stops: [], startSoc: nil, reserve: nil,
                                    plannedKm: nil, plannedMin: nil)
         XCTAssertEqual(t["name"] as? String, "To Othello")
-        XCTAssertEqual((t["origin"] as? [String: Any])?["name"] as? String, "My location")
+        // The car starts from where it is, so the phone's position isn't sent.
+        XCTAssertTrue(t["origin"] is NSNull)
         XCTAssertTrue(t["planned"] is NSNull)
         XCTAssertTrue(t["start_soc_pct"] is NSNull)
         XCTAssertEqual((t["stops"] as? [[String: Any]])?.count, 0)
@@ -259,6 +274,21 @@ final class TripPlanTests: XCTestCase {
         XCTAssertNil(t.stops[0].kw)
         XCTAssertEqual(t.plannedMin ?? 0, 152, accuracy: 0)
         XCTAssertEqual(t.updated, 2)
+    }
+
+    func testAnEditElsewhereChangesTheContent() throws {
+        let json = object(#"""
+        {"trips":[{"id":"AAAAAAAAAAAAAAAAAAAAAA","version":1,"status":"ready","created":1,"updated":2,
+          "trip":{"v":1,"name":"To Othello","origin":null,"destination":{"name":"Othello","lat":46.83,"lon":-119.17},
+          "profile":"eco","stops":[],"start_soc_pct":80,"reserve_pct":15,"planned":null}}]}
+        """#)
+        let trip = try XCTUnwrap(TripPlan.parseSavedList(json).first)
+        var taken = trip
+        taken.version = 2
+        taken.status = .pickedUp
+        XCTAssertTrue(trip.sameContent(as: taken))
+        taken.reservePct = 20
+        XCTAssertFalse(trip.sameContent(as: taken))
     }
 
     func testStatusRules() {

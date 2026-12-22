@@ -1,3 +1,4 @@
+import LocalAuthentication
 import MapKit
 import SwiftUI
 import UIKit
@@ -63,8 +64,11 @@ struct NovaView: View {
     let onBack: () -> Void
     @EnvironmentObject var car: Car
     @StateObject private var phone = NovaPhone.shared
+    @Environment(\.scenePhase) private var scenePhase
     @State private var code = ""
     @State private var message: String?
+    /// Why the last check of the car's state or of the pairing failed. Gone once one works again.
+    @State private var checkError: String?
     @State private var sending: Int?
 
     var body: some View {
@@ -85,6 +89,7 @@ struct NovaView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             pairing
                             if let message { Text(message).font(.ds(size: 13)).foregroundStyle(Theme.dim) }
+                            if let checkError { Text(checkError).font(.ds(size: 13)).foregroundStyle(Theme.dim) }
                         }
                     }
                 }
@@ -95,26 +100,75 @@ struct NovaView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Theme.background.ignoresSafeArea())
-        .refreshable { if phone.paired { await run { try await phone.refresh() } } }
-        // while paired and on screen: the car's state every 15 seconds
-        .task(id: phone.paired) {
-            while phone.paired && !Task.isCancelled {
-                await run { try await phone.refresh() }
-                try? await Task.sleep(for: .seconds(15))
+        .refreshable { if phone.paired { await check { try await phone.refresh() } } }
+        // while paired and on screen: the car's state every 15 seconds, less often while that fails
+        .task(id: Polling(on: phone.paired, active: scenePhase == .active)) {
+            var wait = 15.0
+            while phone.paired && scenePhase == .active && !Task.isCancelled {
+                switch await check({ try await phone.refresh() }) {
+                case .ok: wait = 15
+                case .failed: wait = min(wait * 2, 120)
+                case .over: return
+                }
+                try? await Task.sleep(for: .seconds(wait))
             }
         }
-        // while a code is pending (also after leaving the page or the app), ask every 2 seconds
-        .task(id: phone.pendingCode) {
-            while phone.pendingCode != nil && !Task.isCancelled {
-                switch (try? await phone.pairingStatus()) ?? "" {
+        // while a code is pending (also after leaving the page or the app), ask every 2 seconds, less often while that fails
+        .task(id: Polling(on: phone.pendingCode != nil, active: scenePhase == .active)) {
+            var wait = 2.0
+            while phone.pendingCode != nil && scenePhase == .active && !Task.isCancelled {
+                var answer = ""
+                let result = await check { answer = try await phone.pairingStatus() }
+                switch answer {
                 case "paired": message = nil
                 case "refused": message = String(localized: "Pairing was refused in the car.")
                 case "expired": message = String(localized: "That code has expired. Start again on the car screen.")
                 default: break
                 }
-                try? await Task.sleep(for: .seconds(2))
+                wait = result == .ok ? 2 : min(wait * 2, 30)
+                try? await Task.sleep(for: .seconds(wait))
             }
         }
+    }
+
+    /// What restarts a polling loop: it only runs with something to ask for and the app on screen.
+    private struct Polling: Equatable {
+        var on: Bool
+        var active: Bool
+    }
+
+    private enum Check {
+        case ok, failed
+        /// Asking again won't help: the car or this phone lost the pairing.
+        case over
+    }
+
+    /// Runs one of the regular checks. Its error shows until a check works again.
+    @discardableResult
+    private func check(_ work: () async throws -> Void) async -> Check {
+        do {
+            try await work()
+            checkError = nil
+            return .ok
+        } catch {
+            guard let text = Self.text(error) else { return .failed }
+            checkError = text
+            return Self.pairingLost(error) ? .over : .failed
+        }
+    }
+
+    private static func pairingLost(_ error: Error) -> Bool {
+        switch error {
+        case NovaPhone.NovaError.unpaired, NovaPhone.NovaError.unknownPhone: return true
+        default: return false
+        }
+    }
+
+    /// A failed call in words, or nil when it was only cancelled by leaving the page.
+    private static func text(_ error: Error) -> String? {
+        if error is CancellationError || (error as? URLError)?.code == .cancelled { return nil }
+        if pairingLost(error) { return error.localizedDescription }
+        return String(localized: "Couldn't reach the server: \(error.localizedDescription)")
     }
 
     // MARK: pairing
@@ -147,7 +201,17 @@ struct NovaView: View {
                     ProgressView().tint(Theme.aqua)
                     Text("Waiting for approval on the car screen…").font(.ds(size: 14)).foregroundStyle(Theme.text)
                 }
-                GhostButton(title: String(localized: "Cancel"), color: Theme.dim) { phone.cancelPairing() }
+                if let check = phone.pairingCheck {
+                    Text("The car screen shows a check code. Approve there only if it's the same as this one:")
+                        .font(.ds(size: 14)).foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: check).font(.ds(size: 22, design: .monospaced)).foregroundStyle(Theme.text)
+                }
+                GhostButton(title: String(localized: "Cancel"), color: Theme.dim) {
+                    phone.cancelPairing()
+                    checkError = nil
+                    message = String(localized: "Cancelled. If the car screen still asks about this phone, refuse it.")
+                }
             }
         }
     }
@@ -167,6 +231,9 @@ struct NovaView: View {
         hero(s)
         if let message {
             Text(message).font(.ds(size: 13)).foregroundStyle(Theme.dim).padding(.horizontal, 4)
+        }
+        if let checkError {
+            Text(checkError).font(.ds(size: 13)).foregroundStyle(Theme.dim).padding(.horizontal, 4)
         }
         if s?.isLight == true {
             CardBox {
@@ -197,9 +264,16 @@ struct NovaView: View {
         SectionTitle(String(localized: "This Driftwood"))
         CardBox {
             KeyValue(String(localized: "Device ID"), phone.uid.map { String($0.suffix(8)).uppercased() })
-            KeyValue(String(localized: "Firmware"), s.flatMap { $0.firmware > 0 ? "\($0.firmware)" : nil })
-            GhostButton(title: String(localized: "Forget this car"), color: Theme.dim) { phone.forget() }
-                .padding(.top, 8)
+            KeyValue(String(localized: "Firmware"), s?.firmwareText)
+            GhostButton(title: String(localized: "Forget this car"), color: Theme.dim) {
+                let wasDemo = phone.demo, buoy = s?.isLight == true
+                phone.forget()
+                checkError = nil
+                message = wasDemo ? nil
+                    : buoy ? String(localized: "This phone's key is deleted. It still counts as one of the 4 phones of the Driftwood Buoy.")
+                    : String(localized: "This phone's key is deleted. The car still lists the phone until you unpair it on the car screen.")
+            }
+            .padding(.top, 8)
         }
     }
 
@@ -218,7 +292,8 @@ struct NovaView: View {
 
     /// Where the car is in words, with a pill for whether it's reachable right now.
     private func hero(_ s: NovaPhone.Status?) -> some View {
-        let online = s?.online() ?? false
+        let reach = s?.reach() ?? .offline
+        let online = reach == .online
         let seen = s?.lastSeen
         return CardBox(glow: online ? Theme.aqua : nil) {
             HStack(alignment: .top) {
@@ -226,7 +301,7 @@ struct NovaView: View {
                     Text("Your Ocean").font(.ds(size: 13)).foregroundStyle(Theme.dim)
                     Text(headline(s)).font(.ds(size: 26, weight: .bold, design: .rounded)).foregroundStyle(Theme.text)
                     if let seen {
-                        Text(online ? String(localized: "Checked in \(seen.formatted(.relative(presentation: .named)))")
+                        Text(reach != .offline ? String(localized: "Checked in \(seen.formatted(.relative(presentation: .named)))")
                                     : String(localized: "Seen \(seen.formatted(.relative(presentation: .named)))"))
                             .font(.ds(size: 13)).foregroundStyle(Theme.dim)
                     } else if s != nil {
@@ -238,8 +313,8 @@ struct NovaView: View {
                 if s == nil {
                     ProgressView().tint(Theme.aqua)
                 } else {
-                    Pill(text: online ? String(localized: "Online") : String(localized: "Offline"),
-                         color: online ? Theme.good : Theme.dim, pulse: online)
+                    Pill(text: online ? String(localized: "Online") : reach == .asleep ? String(localized: "Asleep") : String(localized: "Offline"),
+                         color: online ? Theme.good : reach == .asleep ? Theme.aqua : Theme.dim, pulse: online)
                 }
             }
             Image(systemName: "car.side.fill")
@@ -367,6 +442,8 @@ struct NovaView: View {
                 Pill(text: String(localized: "Waiting"), color: Theme.warn, pulse: true)
             }
         case 0?: Pill(text: String(localized: "Done"), color: Theme.good)
+        // NL_TX_NO_ANSWER in novalink.h: nobody knows if it ran
+        case 6?: Pill(text: String(localized: "No answer"), color: Theme.warn)
         case let r?: Pill(text: refusedWhy(r), color: Theme.bad)
         }
     }
@@ -442,13 +519,24 @@ struct NovaView: View {
     private func send(_ action: Int) {
         sending = action
         Task {
+            defer { sending = nil }
+            // Unlocking opens the car: Face ID, Touch ID or the passcode first, so neither a mis-tap nor someone
+            // handed this phone can do it. The other commands stay one tap.
+            if action == NovaCommands.unlock, !(await ownerConfirms()) { return }
             if await run({ try await phone.send(action) }) {
                 message = String(localized: "Sent. The car acts on it at its next check-in.")
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                await run { try await phone.refresh() }
+                await check { try await phone.refresh() }
             }
-            sending = nil
         }
+    }
+
+    /// True once Face ID, Touch ID or the passcode passed, and on an iPhone that has no passcode to ask for.
+    private func ownerConfirms() async -> Bool {
+        let context = LAContext()
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return true }
+        return (try? await context.evaluatePolicy(.deviceOwnerAuthentication,
+                                                  localizedReason: String(localized: "Unlock your car"))) ?? false
     }
 
     /// Runs a server call; shows its error and returns false if it fails.
@@ -458,7 +546,7 @@ struct NovaView: View {
             try await work()
             return true
         } catch {
-            message = String(localized: "Couldn't reach the server: \(error.localizedDescription)")
+            if let text = Self.text(error) { message = text }
             return false
         }
     }

@@ -21,6 +21,16 @@ struct WatchSummary: Codable, Equatable {
     static let key = "watchSummary"
     /// After this long without news, a live summary is shown as out of date.
     static let freshFor: TimeInterval = 5 * 60
+    /// A saved reading further ahead of now than this was stamped by a clock that was wrong.
+    static let clockSlack: TimeInterval = 5 * 60
+
+    /// Whether this one replaces the saved one: not an older reading arriving late, unless the saved one is from
+    /// the future and would otherwise block every later one until then.
+    func replaces(_ saved: WatchSummary?, now: Date = Date()) -> Bool {
+        guard let saved else { return true }
+        if self == saved { return false }
+        return updatedAt >= saved.updatedAt || saved.updatedAt.timeIntervalSince(now) > Self.clockSlack
+    }
 
     /// Whether two summaries show the same values (the time stamp aside).
     func sameValues(_ other: WatchSummary) -> Bool {

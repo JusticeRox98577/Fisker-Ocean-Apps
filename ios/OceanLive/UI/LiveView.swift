@@ -28,7 +28,8 @@ struct LiveView: View {
             case .connecting:
                 Connecting(name: state.adapterName)
             default:
-                if !showDash || state.status == .error || state.stopped != nil { StartCard() }
+                // Always a way to connect when nothing is connected, also under the last readings.
+                if !showDash || state.status == .idle || state.status == .error || state.stopped != nil { StartCard() }
                 if showDash { Dashboard(showV12: $showV12) }
                 // Only on the phone's Live screen in portrait (landscape is often the phone mounted as the
                 // car's screen, same rule as Android); hidden while driving or charging (see TipBanner).
@@ -117,7 +118,7 @@ fileprivate func pill(_ state: CarState) -> Pill {
     if state.watching { return Pill(text: state.watchStatus, color: Theme.violet, pulse: true) }
     if state.status == .reconnecting { return Pill(text: String(localized: "Reconnecting"), color: Theme.warn, pulse: true) }
     if state.status != .live {
-        let last = state.lastUpdate.map { String(localized: "Last seen \(Format.date($0).formatted(date: .omitted, time: .shortened))") } ?? String(localized: "Offline")
+        let last = state.lastUpdate.map { String(localized: "Last seen \(OceanShared.time(Format.date($0)))") } ?? String(localized: "Offline")
         return Pill(text: last, color: Theme.dim)
     }
     if state.mode == .charging {
@@ -232,8 +233,12 @@ private struct ScanList: View {
 
     var body: some View {
         HStack {
-            ProgressView().tint(Theme.aqua)
-            Text("Looking for adapters…").foregroundStyle(Theme.dim)
+            if car.scanEnded {
+                Button("Look again") { car.scan() }.foregroundStyle(Theme.aqua)
+            } else {
+                ProgressView().tint(Theme.aqua)
+                Text("Looking for adapters…").foregroundStyle(Theme.dim)
+            }
             Spacer()
             Button("Cancel") { car.cancelScan() }.foregroundStyle(Theme.aqua)
         }

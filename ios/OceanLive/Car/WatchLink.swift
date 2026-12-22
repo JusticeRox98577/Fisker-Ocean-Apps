@@ -87,12 +87,17 @@ final class WatchLink: NSObject {
         session.activate()
     }
 
+    /// Another watch became active, or the watch app was just installed: it has nothing yet, so it gets the last
+    /// summary even if that was sent before.
+    fileprivate func resendLast() {
+        if pending == nil { pending = gate.lastSent }
+        flush()
+    }
+
     fileprivate func flush() {
         guard let summary = pending, let session, session.activationState == .activated else { return }
-        guard session.isPaired, session.isWatchAppInstalled else {
-            pending = nil
-            return
-        }
+        // Kept until there is a watch app to show it.
+        guard session.isPaired, session.isWatchAppInstalled else { return }
         do {
             try session.updateApplicationContext(summary.context)
             pending = nil
@@ -105,7 +110,7 @@ final class WatchLink: NSObject {
 extension WatchLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
                              error: Error?) {
-        Task { @MainActor in self.flush() }
+        Task { @MainActor in self.resendLast() }
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
@@ -116,6 +121,6 @@ extension WatchLink: WCSessionDelegate {
     }
 
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
-        Task { @MainActor in self.flush() }
+        Task { @MainActor in self.resendLast() }
     }
 }

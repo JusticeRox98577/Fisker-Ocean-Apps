@@ -3,6 +3,7 @@ import SwiftUI
 struct BatteryView: View {
     @EnvironmentObject var car: Car
     @State private var showV12 = false
+    @State private var fullVin = false
 
     var body: some View {
         Page(title: String(localized: "Battery"), band: true) {
@@ -14,7 +15,7 @@ struct BatteryView: View {
             CardBox {
                 let measured = measuredCapacityKwh(history)
                 let rated = settings.usableKwh
-                let samples = history.filter { $0.impliedCapacityKwh != nil }.count
+                let samples = capacitySamples(history).count
                 if let measured, rated > 0 {
                     let pct = measured / rated * 100
                     HStack {
@@ -120,11 +121,11 @@ struct BatteryView: View {
                 CardBox {
                     Text("A one-page PDF of everything above plus your latest fault scan, to keep or send to a buyer or shop. It uses what the app already has and doesn't read from the car.")
                         .font(.ds(size: 13)).foregroundStyle(Theme.dim)
+                    if car.state.vin != nil { FullVinToggle(on: $fullVin).padding(.top, 12) }
                     // Built from what the app already has. Sharing never asks the car for anything.
-                    let report = BatteryReport.make(now: Int64(Date().timeIntervalSince1970 * 1000), vin: car.state.vin,
-                                                    snapshot: s, settings: settings, history: history, drains: drains,
-                                                    scans: car.pastScans)
-                    ShareLink(item: report, preview: SharePreview(report.title, image: Image(systemName: "doc.richtext"))) {
+                    let report = BatteryReportExport(vin: car.state.vin, fullVin: fullVin, snapshot: s, settings: settings,
+                                                     history: history, drains: drains, scans: car.pastScans)
+                    ShareLink(item: report, preview: SharePreview(BatteryReport.reportTitle, image: Image(systemName: "doc.richtext"))) {
                         Text("Share battery report")
                             .font(.ds(size: 15, weight: .semibold)).foregroundStyle(Theme.aqua)
                             .frame(maxWidth: .infinity, minHeight: 48)

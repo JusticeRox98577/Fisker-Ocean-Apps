@@ -4,10 +4,15 @@ struct SettingsView: View {
     @EnvironmentObject var car: Car
     @StateObject private var accounts = Accounts.shared
     @StateObject private var businessLog = BusinessLogStore.shared
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @State private var customKwh = ""
     @State private var homePrice = ""
     @State private var dcPrice = ""
     @State private var showSecurity = false
+    @State private var confirmClear = false
+    /// iPhone has notifications off for Ocean Live, so the alerts below can't show.
+    @State private var alertsBlocked = false
 
     var body: some View {
         Page(title: String(localized: "Settings"), band: true) {
@@ -131,6 +136,15 @@ struct SettingsView: View {
                     if v { Alerts.requestPermission() }
                     car.updateSettings { $0.healthAlerts = v }
                 }
+                if alertsBlocked && (s.alertsOn || s.healthAlerts) {
+                    Text("Notifications are off for Ocean Live in iPhone's Settings, so these alerts can't show.")
+                        .font(.ds(size: 12)).foregroundStyle(Theme.warn).padding(.top, 6)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Turn on notifications") {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                    }
+                    .foregroundStyle(Theme.aqua).frame(minHeight: 44)
+                }
                 Note(String(localized: "Alerts work while the app is open or connected in the background. iPhone may pause the connection when the app has been in the background for a long time."))
             }
 
@@ -143,13 +157,21 @@ struct SettingsView: View {
                 }
                 SliderRow(label: "Send every", value: s.abrpEverySec, range: 5...60, suffix: " sec") { v in car.updateSettings { $0.abrpEverySec = v } }
                 ToggleRow(label: "Include phone location", value: s.abrpLocation) { v in car.updateSettings { $0.abrpLocation = v } }
-                Note(String(localized: "Leave both empty to send nothing to ABRP. In ABRP open your car, choose Live data, then Generic to get the token. The API key is a free telemetry key from abetterrouteplanner.com/resources/api. Apart from ABRP, Ocean Live only uses the internet for your account and balance, Any questions? (questions and reports about answers) and tips, which go through the App Store."))
+                Note(String(localized: "Leave both empty to send nothing to ABRP. In ABRP open your car, choose Live data, then Generic to get the token. The API key is a free telemetry key from abetterrouteplanner.com/resources/api."))
+                Note(String(localized: "Apart from ABRP, Ocean Live uses the internet for your account and balance, Any questions? (questions and reports about answers), planning and sending trips (the places, and your location for My location), Driftwood (pairing this phone, the car's status and your commands), Security Access (the car's VIN and the module's seed) and tips, which go through the App Store. The privacy policy has the details."))
             }
 
             SectionTitle(String(localized: "Advanced"))
             CardBox {
                 ToggleRow(label: "Flip current sign", value: s.flipCurrent) { v in car.updateSettings { $0.flipCurrent = v } }
                 Note(String(localized: "Turn on only if charging shows as using power on your car."))
+            }
+
+            SectionTitle(String(localized: "Saved car data"))
+            CardBox {
+                Note(String(localized: "Your drives, charges, fault scans, 12V log and parked drain are saved on this phone."))
+                GhostButton(title: String(localized: "Clear all car data"), color: Theme.bad) { confirmClear = true }
+                    .padding(.top, 10)
             }
 
             SectionTitle(String(localized: "Security access"))
@@ -171,7 +193,7 @@ struct SettingsView: View {
                 BusinessLogSection()
             }
 
-            let footer = Text("Ocean Live 3.3 · unofficial community app. It mostly reads from the car, except when you clear fault codes or restart a module from the Faults tab, or use the Security Access add-on.")
+            let footer = Text("Ocean Live \(Self.version) · unofficial community app. It mostly reads from the car, except when you clear fault codes or restart a module from the Faults tab, or use the Security Access add-on.")
                 .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 18)
             if BusinessLog.buildAllows {
                 // Holding the version text for two seconds turns the business use log on or off, for when the
@@ -187,7 +209,17 @@ struct SettingsView: View {
             }
         }
         .sheet(isPresented: $showSecurity) { SecurityAccessView().environmentObject(car) }
+        .alert("Clear all car data?", isPresented: $confirmClear) {
+            Button("Clear", role: .destructive) { car.clearCarData() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This deletes every saved drive, charge and fault scan, the 12V log and the parked drain, including the data used to measure battery capacity. It can't be undone.")
+        }
+        // Again after a visit to iPhone's Settings or the permission question.
+        .task(id: scenePhase) { alertsBlocked = await Alerts.blocked() }
     }
+
+    private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
     /// A typed price, or nil while it isn't a valid number. Empty means not set.
     static func price(_ text: String) -> Double? {

@@ -61,7 +61,7 @@ fun SettingsScreen(
             var text by remember { mutableStateOf(s.customKwh.toString()) }
             Field(stringResource(R.string.settings_usable_kwh), text, KeyboardType.Decimal) {
                 text = it
-                it.toDoubleOrNull()?.takeIf { v -> v in 20.0..200.0 }?.let { v -> update { st -> st.copy(customKwh = v) } }
+                parseDecimal(it)?.takeIf { v -> v in 20.0..200.0 }?.let { v -> update { st -> st.copy(customKwh = v) } }
             }
         }
         Text(stringResource(R.string.settings_car_note),
@@ -174,12 +174,15 @@ fun SettingsScreen(
     Text(stringResource(R.string.settings_about, "3.4"), color = Dim, fontSize = 13.sp)
 }
 
+/** A number as typed: with a decimal comma or a point. */
+internal fun parseDecimal(text: String): Double? = text.replace(',', '.').toDoubleOrNull()
+
 @Composable
 private fun PriceField(label: String, value: Double, onChange: (Double) -> Unit) {
     var text by remember { mutableStateOf(if (value > 0) value.toString() else "") }
     Field(label, text, KeyboardType.Decimal) {
         text = it
-        val v = if (it.isBlank()) 0.0 else it.replace(',', '.').toDoubleOrNull()
+        val v = if (it.isBlank()) 0.0 else parseDecimal(it)
         v?.takeIf { p -> p in 0.0..100.0 }?.let(onChange)
     }
 }
@@ -225,7 +228,8 @@ private fun Field(label: String, value: String, keyboard: KeyboardType = Keyboar
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
         visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        // A secret also needs the keyboard to know, so it isn't suggested, learned or synced.
+        keyboardOptions = if (secret) KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password) else KeyboardOptions(keyboardType = keyboard),
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Aqua, unfocusedBorderColor = CardEdge, focusedLabelColor = Aqua, unfocusedLabelColor = Dim,

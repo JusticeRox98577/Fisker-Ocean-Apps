@@ -43,9 +43,28 @@ class SleepPolicyTest {
         assertTrue(timer.shouldStop(Mode.Parked, false, false, t0 + 10 * min))
     }
 
-    @Test fun foregroundKeepsPolling() {
+    @Test fun foregroundKeepsPollingForHalfAnHour() {
         val timer = IdleTimer()
-        for (i in 0..60) assertFalse(timer.shouldStop(Mode.Parked, true, false, t0 + i * min))
+        for (i in 0..29) assertFalse(timer.shouldStop(Mode.Parked, true, false, t0 + i * min))
+        // a phone left open near the parked car must not keep it awake all night
+        assertTrue(timer.shouldStop(Mode.Parked, true, false, t0 + 30 * min))
+    }
+
+    @Test fun openAppNeverStopsADriveOrCharge() {
+        val timer = IdleTimer()
+        for (i in 0..120) assertFalse(timer.shouldStop(if (i < 60) Mode.Driving else Mode.Charging, true, false, t0 + i * min))
+        assertFalse(timer.shouldStop(Mode.Parked, true, false, t0 + 121 * min))
+        assertFalse(timer.shouldStop(Mode.Parked, true, false, t0 + 150 * min))
+        assertTrue(timer.shouldStop(Mode.Parked, true, false, t0 + 151 * min))
+    }
+
+    @Test fun closingTheAppStartsTheTenMinutes() {
+        val timer = IdleTimer()
+        assertFalse(timer.shouldStop(Mode.Parked, true, false, t0))
+        assertFalse(timer.shouldStop(Mode.Parked, true, false, t0 + 25 * min))
+        assertFalse(timer.shouldStop(Mode.Parked, false, false, t0 + 26 * min))
+        assertFalse(timer.shouldStop(Mode.Parked, false, false, t0 + 35 * min))
+        assertTrue(timer.shouldStop(Mode.Parked, false, false, t0 + 36 * min))
     }
 
     @Test fun carScreenKeepsPolling() {

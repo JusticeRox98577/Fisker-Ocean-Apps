@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.justicemw.oceanlive.Format
 import com.justicemw.oceanlive.R
 import com.justicemw.oceanlive.Strings
 import com.justicemw.oceanlive.car.ActionOutcome
@@ -84,7 +85,7 @@ fun FaultsScreen(
     pastScans: List<SavedScan>,
     blockedReason: String?,
     onScan: () -> Unit,
-    onShare: () -> Unit,
+    onShare: (includeVin: Boolean) -> Unit,
     onClear: (List<Ecu>) -> Unit,
     onRestart: (Ecu) -> Unit,
     onDismissResults: () -> Unit,
@@ -96,6 +97,7 @@ fun FaultsScreen(
     onGetFisker: () -> Unit = {},
 ) {
     var confirm by remember { mutableStateOf<Pending?>(null) }
+    var askVin by remember { mutableStateOf(false) }
 
     SectionTitle(stringResource(R.string.faults_title))
     Card(Modifier.animateContentSize()) {
@@ -117,7 +119,7 @@ fun FaultsScreen(
     ActionCard(action, onDismissResults)
 
     if (scan.finishedAt != null || scan.running) {
-        Results(scan, versions.versions, blockedReason, onShare) { confirm = it }
+        Results(scan, versions.versions, blockedReason, onShare = { if (state.vin == null) onShare(false) else askVin = true }) { confirm = it }
     }
 
     VersionsSection(state, scan, action, versions, onReadVersions)
@@ -144,6 +146,23 @@ fun FaultsScreen(
             CarAction.Restart -> onRestart(p.ecus.first())
         }
     } }
+    if (askVin) ShareVinDialog(onCancel = { askVin = false }) { includeVin ->
+        askVin = false
+        onShare(includeVin)
+    }
+}
+
+/** Asked before a report is shared: whether the full VIN goes in it, or only its last 4 characters. */
+@Composable
+fun ShareVinDialog(onCancel: () -> Unit, onShare: (includeVin: Boolean) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.share_vin_title)) },
+        text = { Text(stringResource(R.string.share_vin_body)) },
+        confirmButton = { TextButton(onClick = { onShare(false) }) { Text(stringResource(R.string.share_vin_without), color = Aqua, fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton(onClick = { onShare(true) }) { Text(stringResource(R.string.share_vin_with), color = Dim) } },
+        containerColor = CardBg,
+    )
 }
 
 @Composable
@@ -554,10 +573,11 @@ private fun DetailBlock(heading: String, items: List<String>, numbered: Boolean)
 }
 
 
-fun faultReport(s: Strings, state: CarState, scan: FaultScan, versions: List<ModuleVersion> = emptyList()): String = buildString {
+/** The fault report as text. Without [includeVin] only the last 4 characters of the VIN are in it. */
+fun faultReport(s: Strings, state: CarState, scan: FaultScan, versions: List<ModuleVersion> = emptyList(), includeVin: Boolean = false): String = buildString {
     val fmt = DateFormat.getDateTimeInstance()
     append(s.get(R.string.report_fault_title)).append("\n")
-    state.vin?.let { append(s.get(R.string.report_vin, it)).append("\n") }
+    state.vin?.let { append(s.get(R.string.report_vin, if (includeVin) it else Format.maskedVin(it))).append("\n") }
     scan.finishedAt?.let { append(s.get(R.string.report_date, fmt.format(Date(it)))).append("\n") }
     val diff = scan.diff
     diff.previousTime?.let {

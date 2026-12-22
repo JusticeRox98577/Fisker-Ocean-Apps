@@ -1,6 +1,7 @@
 package com.justicemw.oceanlive
 
 import com.justicemw.oceanlive.car.Ask
+import com.justicemw.oceanlive.car.AskChat
 import com.justicemw.oceanlive.car.AskTurn
 import com.justicemw.oceanlive.car.CarState
 import com.justicemw.oceanlive.car.FaultScan
@@ -15,11 +16,51 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Test
 
 class AskTest {
     private val now = 1_800_000_000_000L
+
+    @After fun emptyChat() = Ask.reset()
+
+    @Test fun answersAreAddedAndFailedQuestionsTakenBackOut() = runBlocking<Unit> {
+        Ask.ask(" Range? ") { turns ->
+            assertEquals(listOf(AskTurn(true, "Range?")), turns)
+            assertTrue(Ask.chat.value.waiting)
+            assertNull("one question at a time", Ask.ask("Another?") { error("not sent") })
+            Ask.Reply.Answer("About 350 miles", freeLeft = 4)
+        }
+        assertFalse(Ask.chat.value.waiting)
+        assertEquals(listOf("Range?", "About 350 miles"), Ask.chat.value.turns.map { it.text })
+        assertEquals(4, Ask.chat.value.freeLeft)
+
+        Ask.ask("And in winter?") { Ask.Reply.Failed(R.string.ask_error_offline) }
+        assertFalse(Ask.chat.value.waiting)
+        assertEquals(2, Ask.chat.value.turns.size)
+        assertEquals("And in winter?", Ask.chat.value.retry)
+    }
+
+    @Test fun nothingOfTheChatStaysForTheNextAccount() = runBlocking<Unit> {
+        Ask.ask("Mine") { Ask.Reply.Answer("Yours", freeLeft = 1) }
+        Ask.reset()
+        assertEquals(AskChat(), Ask.chat.value)
+
+        // Signed out while waiting: the chat is free again, and the late answer goes nowhere.
+        val late = Ask.ask("Mine again") {
+            Ask.reset()
+            assertEquals(AskChat(), Ask.chat.value)
+            Ask.ask("Next owner's") { turns ->
+                assertEquals(listOf(AskTurn(true, "Next owner's")), turns)
+                Ask.Reply.Answer("Their answer")
+            }
+            Ask.Reply.Answer("Late", balanceCents = 500)
+        }
+        assertNull(late)
+        assertEquals(listOf("Next owner's", "Their answer"), Ask.chat.value.turns.map { it.text })
+    }
 
     @Test fun carSummaryHasReadingsAndCodesButNoVin() {
         val state = CarState(
