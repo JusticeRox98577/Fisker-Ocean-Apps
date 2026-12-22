@@ -8,6 +8,10 @@ Each `## x.y.z` section is used as the release notes for that version.
 * The apps now use the Driftwood look: Shell and white by day and deep sea at night (following the
   phone's setting), the Sora and Nunito Sans fonts, a beach header on the Live tab with its text on a
   panel, clearer status pills and chips, and bigger buttons. The app keeps its name
+* Plan a trip: pick where you're going and the app finds the route and charging stops for your
+  Ocean, fastest or eco. Swap, add or remove chargers (on the map or from a list), set the
+  battery you start with and the least you want to arrive with, then send it to Driftwood in your
+  car. The car starts the trip by itself as soon as it's on, and you can undo it there
 * The app opens on a choice: OBD (the dashboard, battery, trips and fault codes through your
   adapter) or Driftwood Harbor. Back (Android) or Home (iPhone) returns to it
 * Driftwood Harbor: pair your phone with a Driftwood Harbor using the code on the car screen (you
