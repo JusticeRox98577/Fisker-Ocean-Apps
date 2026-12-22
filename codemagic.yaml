@@ -1,0 +1,141 @@
+# iPhone app to TestFlight on Codemagic's Macs (https://codemagic.io), for when GitHub's shared Macs have a long queue.
+# The same steps as the TestFlight run in .github/workflows/ios.yml, which stays as the backup: keep the two alike.
+#
+# Builds are started by hand in Codemagic. There is no `triggering:` section on purpose, and this public repository
+# must not get a Codemagic webhook: with one, a pull request could bring its own copy of this file and use the Apple key.
+#
+# Codemagic needs one thing: an App Store Connect API key named "oceanlive" under Integrations > Developer Portal.
+workflows:
+  ios-testflight:
+    name: iPhone app to TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    integrations:
+      # Gives the steps APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER and APP_STORE_CONNECT_PRIVATE_KEY.
+      app_store_connect: oceanlive
+    environment:
+      # App Store Connect only accepts builds made with the iOS 26 SDK or later. The same version GitHub's Macs use.
+      xcode: "26.3"
+      vars:
+        # The app server ("Any questions?", accounts). A public address.
+        OCEAN_ASK_URL: https://api.oceanlive.org/ask
+        WORK: /tmp/oceanlive
+    scripts:
+      - name: Check the Apple key is there
+        # First, so a missing key costs seconds and not a whole build.
+        script: |
+          #!/usr/bin/env bash
+          set -eu
+          mkdir -p "$WORK"
+          for NAME in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY; do
+            if [ -z "${!NAME:-}" ]; then
+              echo "$NAME is empty. Add the App Store Connect key in Codemagic: Integrations > Developer Portal, name: oceanlive"
+              exit 1
+            fi
+          done
+          if ! printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" | grep -q "BEGIN PRIVATE KEY"; then
+            echo "The App Store Connect key isn't a .p8 key file. Upload the AuthKey_....p8 file from Apple."
+            exit 1
+          fi
+          xcodebuild -version
+      - name: Generate Xcode project
+        script: |
+          #!/usr/bin/env bash
+          set -eu
+          cd "$CM_BUILD_DIR/ios"
+          # XcodeGen at a fixed version and hash (its GitHub release), as this build holds the App Store Connect key.
+          curl -fsSL --retry 3 --max-time 300 -o "$WORK/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $WORK/xcodegen.zip" | shasum -a 256 -c -
+          unzip -qo "$WORK/xcodegen.zip" -d "$WORK"
+          # Build the app without the Apple Watch app: don't embed it (its comment and embed lines go too).
+          perl -0pi -e 's/(?:      #[^\n]*\n)*      - target: OceanLiveWatch\n(?:        [^\n]*\n)*//' project.yml
+          if grep -q "target: OceanLiveWatch" project.yml; then echo "Could not remove the Apple Watch app"; exit 1; fi
+          "$WORK/xcodegen/bin/xcodegen" generate
+      - name: Unit tests
+        # The OceanLiveTests target on an iPhone simulator. A failure stops the build before any TestFlight upload.
+        script: |
+          #!/usr/bin/env bash
+          set -eu
+          cd "$CM_BUILD_DIR/ios"
+          SIM=$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          [ -n "$SIM" ] || { echo "No iPhone simulator on this Mac:"; xcrun simctl list devices available; exit 1; }
+          xcodebuild -project OceanLive.xcodeproj -scheme OceanLive -destination "id=$SIM" -derivedDataPath build-test \
+            OCEAN_ASK_URL="$OCEAN_ASK_URL" CODE_SIGNING_ALLOWED=NO test
+      - name: Archive and sign
+        script: |
+          #!/usr/bin/env bash
+          set -eu
+          if [ "${CM_BRANCH:-}" != "main" ] || [ "${CM_PULL_REQUEST:-false}" = "true" ]; then
+            echo "Built and tested only. TestFlight uploads are made from main."
+            exit 0
+          fi
+          cd "$CM_BUILD_DIR/ios"
+          # Above GitHub's numbers (4000 + run number), and always counting up. Never lower it. If this app is ever
+          # removed from Codemagic and added again, its count starts at 1: raise 5000 past the last upload first.
+          BUILD=$((5000 + PROJECT_BUILD_NUMBER))
+          echo "Build number: $BUILD"
+          # The key is only on disk while this step runs.
+          umask 077
+          mkdir -p "$WORK/keys"
+          trap 'rm -rf "$WORK/keys"' EXIT
+          KEY="$WORK/keys/AuthKey_${APP_STORE_CONNECT_KEY_IDENTIFIER}.p8"
+          printf '%s\n' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$KEY"
+          umask 022
+          # Archive unsigned and sign only at export (distribution). Signing the archive makes Xcode
+          # create a development certificate, and the account is at its certificate limit.
+          xcodebuild -project OceanLive.xcodeproj -scheme OceanLive -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$WORK/OceanLive.xcarchive" \
+            CURRENT_PROJECT_VERSION="$BUILD" OCEAN_ASK_URL="$OCEAN_ASK_URL" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= archive
+          # An unsigned archive carries no entitlements, and export only re-signs what is there. Ad-hoc sign it with
+          # ours (no certificate needed) so the CarPlay and App Group entitlements survive export. Inside-out: the
+          # widget extension first, then the app around it.
+          APP="$WORK/OceanLive.xcarchive/Products/Applications/OceanLive.app"
+          WIDGETS="$APP/PlugIns/OceanLiveWidgets.appex"
+          if [ ! -d "$WIDGETS" ]; then
+            echo "The archive is missing the widget extension:"; ls -la "$APP/PlugIns" || true
+            exit 1
+          fi
+          codesign --force --sign - --timestamp=none --generate-entitlement-der \
+            --entitlements OceanLiveWidgets/OceanLiveWidgets.entitlements "$WIDGETS"
+          codesign --force --sign - --timestamp=none --generate-entitlement-der \
+            --entitlements OceanLive/OceanLive.entitlements "$APP"
+          if ! xcodebuild -exportArchive -archivePath "$WORK/OceanLive.xcarchive" \
+            -exportOptionsPlist ExportOptions.plist -exportPath build/ipa -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" -authenticationKeyID "$APP_STORE_CONNECT_KEY_IDENTIFIER" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"; then
+            echo "Signing failed. If it says \"Cloud signing permission error\", the Apple key needs the Admin role."
+            exit 1
+          fi
+          # The signed app must carry these, or CarPlay, the widgets or Sign in with Apple stop working.
+          rm -rf "$WORK/check" && mkdir -p "$WORK/check"
+          unzip -q build/ipa/*.ipa -d "$WORK/check"
+          codesign -d --entitlements - --xml "$WORK/check/Payload/OceanLive.app" > "$WORK/entitlements.plist" 2>/dev/null || true
+          for NAME in com.apple.developer.carplay-driving-task com.apple.security.application-groups com.apple.developer.applesignin; do
+            if ! grep -q "$NAME" "$WORK/entitlements.plist"; then
+              echo "The signed app is missing $NAME. Signed entitlements:"; cat "$WORK/entitlements.plist"
+              exit 1
+            fi
+            echo "$NAME present."
+          done
+          if [ ! -d "$WORK/check/Payload/OceanLive.app/PlugIns/OceanLiveWidgets.appex" ]; then
+            echo "The signed app is missing the widget extension."
+            exit 1
+          fi
+      - name: Upload to TestFlight
+        script: |
+          #!/usr/bin/env bash
+          set -eu
+          cd "$CM_BUILD_DIR/ios"
+          if ! ls build/ipa/*.ipa >/dev/null 2>&1; then
+            echo "Nothing to upload: this build isn't from main."
+            exit 0
+          fi
+          umask 077
+          mkdir -p "$WORK/keys"
+          trap 'rm -rf "$WORK/keys"' EXIT
+          printf '%s\n' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$WORK/keys/AuthKey_${APP_STORE_CONNECT_KEY_IDENTIFIER}.p8"
+          API_PRIVATE_KEYS_DIR="$WORK/keys" xcrun altool --upload-app --type ios -f build/ipa/*.ipa \
+            --apiKey "$APP_STORE_CONNECT_KEY_IDENTIFIER" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+    artifacts:
+      - ios/build/ipa/*.ipa
