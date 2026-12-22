@@ -78,3 +78,6 @@ A Deep sea disc with a Sunshine sun at upper right, a Sea foam wave and a Shell 
 ```
 
 The same mark is the app icon (on a Shell or Deep sea square with rounded corners).
+
+The phone and watch apps have their own icon (approved by the owner on 2026-12-22): the sun with its halo over two
+layered waves, filling the whole square. Its drawings and the script that makes every size are in `brand/app-icon/`.

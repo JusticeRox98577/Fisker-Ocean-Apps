@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Ocean Live, Driftwood brand: dark Home Screen, night colours -->
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#062a3a"/><stop offset="0.8" stop-color="#145068"/><stop offset="1" stop-color="#145068"/></linearGradient>
+    <linearGradient id="foam" gradientUnits="userSpaceOnUse" x1="0" y1="550" x2="0" y2="940"><stop offset="0" stop-color="#7fd6cb"/><stop offset="1" stop-color="#145068"/></linearGradient>
+    <linearGradient id="sea" gradientUnits="userSpaceOnUse" x1="0" y1="780" x2="0" y2="1024"><stop offset="0" stop-color="#0d3b4f"/><stop offset="1" stop-color="#062a3a"/></linearGradient>
+    <radialGradient id="halo" gradientUnits="userSpaceOnUse" cx="664" cy="322" r="236"><stop offset="0.68" stop-color="#ffc861" stop-opacity=".38"/><stop offset="1" stop-color="#ffc861" stop-opacity=".12"/></radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#ground)"/>
+  <!-- sun with its halo (25% on average, softer at the rim) -->
+  <circle cx="664" cy="322" r="236" fill="url(#halo)"/>
+  <circle cx="664" cy="322" r="160" fill="#ffc861"/>
+  <!-- back wave -->
+  <path d="M -260 640 C -112 640, -18 530, 130 530 C 261 530, 343 626, 474 626 C 613 626, 701 498, 840 498 C 988 498, 1082 640, 1230 640 V 1024 H -260 Z" fill="url(#foam)"/>
+  <!-- soft shade the front wave casts on the back one -->
+  <path d="M -190 780 C -43 780, 49 676, 196 676 C 330 676, 414 768, 548 768 C 689 768, 777 646, 918 646 C 1063 646, 1155 780, 1300 780 V 1024 H -190 Z" transform="translate(0 -24)" fill="#062a3a" fill-opacity="0.24"/>
+  <!-- front wave, then the deep water under it -->
+  <path d="M -190 780 C -43 780, 49 676, 196 676 C 330 676, 414 768, 548 768 C 689 768, 777 646, 918 646 C 1063 646, 1155 780, 1300 780 V 1024 H -190 Z" fill="#fbf4e6"/>
+  <path d="M -190 896 C -43 896, 49 808, 196 808 C 330 808, 414 888, 548 888 C 689 888, 777 778, 918 778 C 1063 778, 1155 896, 1300 896 V 1024 H -190 Z" fill="url(#sea)"/>
+</svg>
