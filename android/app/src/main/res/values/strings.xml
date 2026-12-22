@@ -216,7 +216,7 @@
     <string name="settings_abrp_both">Both the token and the API key are needed to send to ABRP.</string>
     <string name="settings_abrp_every">Send every</string>
     <string name="settings_abrp_location">Include phone location</string>
-    <string name="settings_abrp_note">Leave both empty to send nothing to ABRP. In ABRP open your car, choose Live data, then Generic to get the token. The API key is a free telemetry key from abetterrouteplanner.com/resources/api. Apart from ABRP, Ocean Live uses the internet for your account and balance, Any questions?, tips (through Google Play), Plan a trip and its map (with your location, if you allow it), Driftwood Harbor and Buoy, fault descriptions you download, and Security Access, which sends your VIN.</string>
+    <string name="settings_abrp_note">Leave both empty to send nothing to ABRP. In ABRP open your car, choose Live data, then Generic to get the token. The API key is a free telemetry key from abetterrouteplanner.com/resources/api. Apart from ABRP, Ocean Live uses the internet for your account and balance, Any questions?, tips (through Google Play), Plan a trip and its map (with your location, if you allow it), Driftwood Harbor and Buoy, and fault descriptions you download.</string>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_flip_current">Flip current sign</string>
     <string name="settings_flip_note">Turn on only if charging shows as using power on your car.</string>

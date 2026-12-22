@@ -212,7 +212,7 @@
     <string name="settings_abrp_both">Le jeton et la clé API sont tous deux nécessaires pour envoyer à ABRP.</string>
     <string name="settings_abrp_every">Envoyer toutes les</string>
     <string name="settings_abrp_location">Inclure la position du téléphone</string>
-    <string name="settings_abrp_note">Laissez les deux champs vides pour ne rien envoyer à ABRP. Dans ABRP, ouvrez votre voiture, choisissez Live data, puis Generic pour obtenir le jeton. La clé API est une clé de télémétrie gratuite sur abetterrouteplanner.com/resources/api. En dehors d\'ABRP, Ocean Live utilise Internet pour votre compte et votre solde, Des questions ?, les pourboires (via Google Play), Planifier un trajet et sa carte (avec votre position, si vous l\'autorisez), Driftwood Harbor et Buoy, les descriptions de défauts que vous téléchargez et Security Access, qui envoie votre VIN.</string>
+    <string name="settings_abrp_note">Laissez les deux champs vides pour ne rien envoyer à ABRP. Dans ABRP, ouvrez votre voiture, choisissez Live data, puis Generic pour obtenir le jeton. La clé API est une clé de télémétrie gratuite sur abetterrouteplanner.com/resources/api. En dehors d\'ABRP, Ocean Live utilise Internet pour votre compte et votre solde, Des questions ?, les pourboires (via Google Play), Planifier un trajet et sa carte (avec votre position, si vous l\'autorisez), Driftwood Harbor et Buoy, et les descriptions de défauts que vous téléchargez.</string>
     <string name="settings_advanced">Avancé</string>
     <string name="settings_flip_current">Inverser le signe du courant</string>
     <string name="settings_flip_note">À activer seulement si la charge apparaît comme une consommation sur votre voiture.</string>

@@ -246,7 +246,7 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
     val tips by TipJar.state.collectAsState()
     // Security Access (UDS 0x27) — a separate page, EULA-gated for everyone but the owner.
     var showSecurity by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = showSecurity) { showSecurity = false }
+    BackHandler(enabled = BuildConfig.SECURITY_ACCESS && showSecurity) { showSecurity = false }
     // "Plan a trip" for Driftwood (route and chargers here, the car starts it). Needs the Ocean Live account.
     var showPlan by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = showPlan) { showPlan = false }
@@ -390,7 +390,7 @@ private fun App(keepScreenOn: (Boolean) -> Unit) {
             }
             return@BoxWithConstraints
         }
-        if (showSecurity) {
+        if (BuildConfig.SECURITY_ACCESS && showSecurity) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                 com.justicemw.oceanlive.ui.SecurityScreen(
                     settings = settings,

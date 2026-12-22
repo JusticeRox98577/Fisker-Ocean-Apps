@@ -212,7 +212,7 @@
     <string name="settings_abrp_both">Om naar ABRP te sturen zijn zowel de token als de API-sleutel nodig.</string>
     <string name="settings_abrp_every">Versturen elke</string>
     <string name="settings_abrp_location">Locatie van de telefoon meesturen</string>
-    <string name="settings_abrp_note">Laat beide leeg om niets naar ABRP te sturen. Open in ABRP je auto, kies Live data en dan Generic om de token te krijgen. De API-sleutel is een gratis telemetriesleutel van abetterrouteplanner.com/resources/api. Behalve voor ABRP gebruikt Ocean Live internet voor je account en tegoed, Vragen?, fooien (via Google Play), Rit plannen en de kaart daarbij (met je locatie, als je dat toestaat), Driftwood Harbor en Buoy, foutomschrijvingen die je ophaalt en Security Access, dat je VIN verstuurt.</string>
+    <string name="settings_abrp_note">Laat beide leeg om niets naar ABRP te sturen. Open in ABRP je auto, kies Live data en dan Generic om de token te krijgen. De API-sleutel is een gratis telemetriesleutel van abetterrouteplanner.com/resources/api. Behalve voor ABRP gebruikt Ocean Live internet voor je account en tegoed, Vragen?, fooien (via Google Play), Rit plannen en de kaart daarbij (met je locatie, als je dat toestaat), Driftwood Harbor en Buoy, en foutomschrijvingen die je ophaalt.</string>
     <string name="settings_advanced">Geavanceerd</string>
     <string name="settings_flip_current">Teken van stroom omdraaien</string>
     <string name="settings_flip_note">Alleen aanzetten als laden bij jouw auto als verbruik wordt getoond.</string>

@@ -38,6 +38,8 @@ android {
         versionCode = buildNumber
         versionName = "3.5.0"
         buildConfigField("String", "ASK_URL", "\"$askUrl\"")
+        // The Security Access page is off in every build: nothing opens it and nothing it does runs.
+        buildConfigField("boolean", "SECURITY_ACCESS", "false")
     }
     signingConfigs {
         if (uploadStore != null) create("upload") {

@@ -19,6 +19,7 @@ import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.justicemw.oceanlive.BuildConfig
 import com.justicemw.oceanlive.OceanService
 import com.justicemw.oceanlive.OceanWidget
 import com.justicemw.oceanlive.WatchAlarm
@@ -1577,6 +1578,7 @@ object Car {
      * anything is sent, and again from fresh readings before the module is asked and before the key goes out.
      */
     fun unlockSecurity(ecu: Ecu, level: Int) {
+        if (!BuildConfig.SECURITY_ACCESS) return
         if (_security.value.running || _action.value.running || _faults.value.running || _versions.value.running) return
         val token = _settings.value.securityToken
         val vin = _state.value.vin

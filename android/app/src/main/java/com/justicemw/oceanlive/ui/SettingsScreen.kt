@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.justicemw.oceanlive.BuildConfig
 import com.justicemw.oceanlive.R
 import com.justicemw.oceanlive.car.CarModel
 import com.justicemw.oceanlive.car.Settings
@@ -155,23 +156,25 @@ fun SettingsScreen(
         Text(stringResource(R.string.settings_flip_note), color = Dim, fontSize = 13.sp)
     }
 
-    SectionTitle("Security access")
-    Card {
-        Row(
-            Modifier.fillMaxWidth().clickable { onSecurity() }.padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Open Security Access", color = Ink, modifier = Modifier.weight(1f), fontSize = 15.sp)
-            Text("›", color = Dim, fontSize = 20.sp)
+    if (BuildConfig.SECURITY_ACCESS) {
+        SectionTitle("Security access")
+        Card {
+            Row(
+                Modifier.fillMaxWidth().clickable { onSecurity() }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Open Security Access", color = Ink, modifier = Modifier.weight(1f), fontSize = 15.sp)
+                Text("›", color = Dim, fontSize = 20.sp)
+            }
+            Text(
+                "Advanced: unlock UDS SecurityAccess (0x27) on a module. Owner or authorized use only.",
+                color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
+            )
         }
-        Text(
-            "Advanced: unlock UDS SecurityAccess (0x27) on a module. Owner or authorized use only.",
-            color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
-        )
     }
 
     Spacer(Modifier.height(18.dp))
-    Text(stringResource(R.string.settings_about, "3.4"), color = Dim, fontSize = 13.sp)
+    Text(stringResource(R.string.settings_about, BuildConfig.VERSION_NAME), color = Dim, fontSize = 13.sp)
 }
 
 /** A number as typed: with a decimal comma or a point. */

@@ -212,7 +212,7 @@
     <string name="settings_abrp_both">Zum Senden an ABRP werden Token und API-Schlüssel gebraucht.</string>
     <string name="settings_abrp_every">Senden alle</string>
     <string name="settings_abrp_location">Standort des Handys mitsenden</string>
-    <string name="settings_abrp_note">Lass beides leer, um nichts an ABRP zu senden. Öffne in ABRP dein Auto, wähle Live data und dann Generic, um das Token zu bekommen. Der API-Schlüssel ist ein kostenloser Telemetrie-Schlüssel von abetterrouteplanner.com/resources/api. Abgesehen von ABRP nutzt Ocean Live das Internet für dein Konto und Guthaben, Fragen?, Trinkgelder (über Google Play), Fahrt planen samt Karte (mit deinem Standort, wenn du es erlaubst), Driftwood Harbor und Buoy, Fehlerbeschreibungen, die du lädst, und Security Access, das deine FIN sendet.</string>
+    <string name="settings_abrp_note">Lass beides leer, um nichts an ABRP zu senden. Öffne in ABRP dein Auto, wähle Live data und dann Generic, um das Token zu bekommen. Der API-Schlüssel ist ein kostenloser Telemetrie-Schlüssel von abetterrouteplanner.com/resources/api. Abgesehen von ABRP nutzt Ocean Live das Internet für dein Konto und Guthaben, Fragen?, Trinkgelder (über Google Play), Fahrt planen samt Karte (mit deinem Standort, wenn du es erlaubst), Driftwood Harbor und Buoy sowie Fehlerbeschreibungen, die du lädst.</string>
     <string name="settings_advanced">Erweitert</string>
     <string name="settings_flip_current">Stromvorzeichen umkehren</string>
     <string name="settings_flip_note">Nur einschalten, wenn Laden bei deinem Auto als Verbrauch angezeigt wird.</string>
