@@ -21,7 +21,7 @@ workflows:
         OCEAN_ASK_URL: https://api.oceanlive.org/ask
         WORK: /tmp/oceanlive
     scripts:
-      - name: Check the Apple key is there
+      - name: Check the Apple key
         # First, so a missing key costs seconds and not a whole build.
         script: |
           #!/usr/bin/env bash
@@ -33,10 +33,33 @@ workflows:
               exit 1
             fi
           done
-          if ! printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" | grep -q "BEGIN PRIVATE KEY"; then
-            echo "The App Store Connect key isn't a .p8 key file. Upload the AuthKey_....p8 file from Apple."
+          # Codemagic can hand the key over as its text, as a pointer to a file or variable, or encoded on one line.
+          # Whichever it is, write it out as the .p8 file that Apple's tools read. The key itself is never printed.
+          RAW="$APP_STORE_CONNECT_PRIVATE_KEY"
+          case "$RAW" in
+            @file:*) KIND="a pointer to a file"; RAW=$(cat "${RAW#@file:}") ;;
+            @env:*) KIND="a pointer to a variable"; FROM="${RAW#@env:}"; RAW="${!FROM:-}" ;;
+            /*|~*|./*) KIND="a file path"; RAW=$(cat "$RAW") ;;
+            *) KIND="text" ;;
+          esac
+          case "$RAW" in
+            *-----BEGIN*) ;;
+            *)
+              PLAIN=$(printf '%s' "$RAW" | tr -d '[:space:]' | openssl base64 -d -A 2>/dev/null | tr -d '\000' || true)
+              case "$PLAIN" in *-----BEGIN*) KIND="$KIND, encoded"; RAW="$PLAIN" ;; esac ;;
+          esac
+          BODY=$(printf '%s' "$RAW" | sed -E 's/-----[A-Z ]+-----//g; s/\\[nr]//g' | tr -d '[:space:]"')
+          umask 077
+          mkdir -p "$WORK/keys"
+          KEY="$WORK/keys/AuthKey_${APP_STORE_CONNECT_KEY_IDENTIFIER}.p8"
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s\n' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY"
+          if ! openssl pkey -in "$KEY" -noout 2>/dev/null; then
+            rm -rf "$WORK/keys"
+            echo "Couldn't read the App Store Connect key that Codemagic gave this build."
+            echo "It came as $KIND, ${#APP_STORE_CONNECT_PRIVATE_KEY} characters, ${#BODY} without its header lines (an Apple key has about 200)."
             exit 1
           fi
+          echo "Apple key read ($KIND)."
           xcodebuild -version
       - name: Generate Xcode project
         script: |
@@ -74,13 +97,8 @@ workflows:
           # removed from Codemagic and added again, its count starts at 1: raise 5000 past the last upload first.
           BUILD=$((5000 + PROJECT_BUILD_NUMBER))
           echo "Build number: $BUILD"
-          # The key is only on disk while this step runs.
-          umask 077
-          mkdir -p "$WORK/keys"
-          trap 'rm -rf "$WORK/keys"' EXIT
+          # Written by the first step, removed after the upload.
           KEY="$WORK/keys/AuthKey_${APP_STORE_CONNECT_KEY_IDENTIFIER}.p8"
-          printf '%s\n' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$KEY"
-          umask 022
           # Archive unsigned and sign only at export (distribution). Signing the archive makes Xcode
           # create a development certificate, and the account is at its certificate limit.
           xcodebuild -project OceanLive.xcodeproj -scheme OceanLive -configuration Release \
@@ -126,15 +144,12 @@ workflows:
         script: |
           #!/usr/bin/env bash
           set -eu
+          trap 'rm -rf "$WORK/keys"' EXIT
           cd "$CM_BUILD_DIR/ios"
           if ! ls build/ipa/*.ipa >/dev/null 2>&1; then
             echo "Nothing to upload: this build isn't from main."
             exit 0
           fi
-          umask 077
-          mkdir -p "$WORK/keys"
-          trap 'rm -rf "$WORK/keys"' EXIT
-          printf '%s\n' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$WORK/keys/AuthKey_${APP_STORE_CONNECT_KEY_IDENTIFIER}.p8"
           API_PRIVATE_KEYS_DIR="$WORK/keys" xcrun altool --upload-app --type ios -f build/ipa/*.ipa \
             --apiKey "$APP_STORE_CONNECT_KEY_IDENTIFIER" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
     artifacts:
