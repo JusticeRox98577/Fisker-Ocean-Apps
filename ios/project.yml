@@ -14,6 +14,9 @@ settings:
     CURRENT_PROJECT_VERSION: "4000"
     DEVELOPMENT_TEAM: L2TJW2J666
     CODE_SIGN_STYLE: Automatic
+    # The Security Access page is left out of every build. To build a copy with it on your own Mac, add this line to the
+    # settings of the OceanLive and OceanLiveTests targets below (not here, where it would drop Xcode's own DEBUG):
+    # SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) SECURITY_ACCESS
 targets:
   OceanLive:
     type: application

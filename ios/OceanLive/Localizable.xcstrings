@@ -9137,6 +9137,34 @@
         }
       }
     },
+    "Ocean Live %@ · unofficial community app. It mostly reads from the car, except when you clear fault codes or restart a module from the Faults tab.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocean Live %@ · inoffizielle Community-App. Sie liest fast nur aus dem Auto, außer wenn du im Tab Fehler Fehlercodes löschst oder ein Steuergerät neu startest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocean Live %@ · app no oficial de la comunidad. Casi solo lee del coche, salvo cuando borras códigos de avería o reinicias un módulo desde la pestaña Averías."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocean Live %@ · app communautaire non officielle. Elle ne fait presque que lire la voiture, sauf quand vous effacez des codes défaut ou redémarrez un module depuis l’onglet Défauts."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocean Live %@ · onofficiële community-app. Hij leest vooral uit de auto, behalve als je in het tabblad Storingen foutcodes wist of een module herstart."
+          }
+        }
+      }
+    },
     "Ocean Live battery report": {
       "localizations": {
         "de": {
@@ -20493,6 +20521,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "Behalve voor ABRP gebruikt Ocean Live internet voor je account en tegoed, Vragen? (vragen en meldingen over antwoorden), ritten plannen en versturen (de plaatsen en, bij Mijn locatie, je locatie), Driftwood (deze telefoon koppelen, de status van de auto en je opdrachten), Security Access (het VIN van de auto en de seed van de module) en fooien, die via de App Store gaan. De details staan in het privacybeleid."
+          }
+        }
+      }
+    },
+    "Apart from ABRP, Ocean Live uses the internet for your account and balance, Any questions? (questions and reports about answers), planning and sending trips (the places, and your location for My location), Driftwood (pairing this phone, the car's status and your commands) and tips, which go through the App Store. The privacy policy has the details.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abgesehen von ABRP nutzt Ocean Live das Internet für dein Konto und Guthaben, Fragen? (Fragen und Meldungen zu Antworten), das Planen und Senden von Fahrten (die Orte und bei Mein Standort deinen Standort), Driftwood (Koppeln dieses Handys, Zustand des Autos und deine Befehle) und Trinkgelder, die über den App Store laufen. Einzelheiten stehen in der Datenschutzerklärung."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparte de ABRP, Ocean Live usa internet para tu cuenta y tu saldo, ¿Preguntas? (preguntas y reportes de respuestas), planificar y enviar viajes (los lugares y, con Mi ubicación, tu ubicación), Driftwood (vincular este teléfono, el estado del coche y tus órdenes) y las propinas, que pasan por el App Store. Los detalles están en la política de privacidad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En dehors d'ABRP, Ocean Live utilise Internet pour votre compte et votre solde, Des questions ? (questions et signalements de réponses), la planification et l'envoi de trajets (les lieux et, avec Ma position, votre position), Driftwood (l'association de ce téléphone, l'état de la voiture et vos commandes) et les pourboires, qui passent par l'App Store. Les détails sont dans la politique de confidentialité."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behalve voor ABRP gebruikt Ocean Live internet voor je account en tegoed, Vragen? (vragen en meldingen over antwoorden), ritten plannen en versturen (de plaatsen en, bij Mijn locatie, je locatie), Driftwood (deze telefoon koppelen, de status van de auto en je opdrachten) en fooien, die via de App Store gaan. De details staan in het privacybeleid."
           }
         }
       }

@@ -1,3 +1,4 @@
+#if SECURITY_ACCESS // Off in every build: see SECURITY_ACCESS in project.yml.
 import Foundation
 
 /// Live state of a Security Access (UDS 0x27) unlock attempt, shown on the Security Access screen.
@@ -77,3 +78,4 @@ enum SeedKeySigner {
         }
     }
 }
+#endif

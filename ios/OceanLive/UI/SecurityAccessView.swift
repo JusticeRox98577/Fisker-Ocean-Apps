@@ -1,3 +1,4 @@
+#if SECURITY_ACCESS // Off in every build: see SECURITY_ACCESS in project.yml.
 import SwiftUI
 
 /// Security Access page (UDS 0x27). Presented as a sheet from Settings. Separate from the rest of the
@@ -226,3 +227,4 @@ struct SecurityAccessView: View {
     of the app works without it.
     """
 }
+#endif

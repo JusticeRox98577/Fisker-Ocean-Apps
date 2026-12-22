@@ -102,6 +102,7 @@ final class ObdTests: XCTestCase {
         XCTAssertNil(Uds.seed(nil, sub: 1))
     }
 
+    #if SECURITY_ACCESS
     func testSignedKeyMustBeSixtyFourBytesOfHex() {
         let key = String(repeating: "0aF9", count: 32)
         XCTAssertEqual(SeedKeySigner.validKey(key), key.uppercased())
@@ -109,6 +110,7 @@ final class ObdTests: XCTestCase {
         XCTAssertNil(SeedKeySigner.validKey(key + "00"))
         XCTAssertNil(SeedKeySigner.validKey(String(key.dropLast(4)) + "0\r2E"))
     }
+    #endif
 }
 
 final class TrackerTests: XCTestCase {

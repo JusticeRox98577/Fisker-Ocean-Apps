@@ -9,7 +9,9 @@ struct SettingsView: View {
     @State private var customKwh = ""
     @State private var homePrice = ""
     @State private var dcPrice = ""
+    #if SECURITY_ACCESS
     @State private var showSecurity = false
+    #endif
     @State private var confirmClear = false
     /// iPhone has notifications off for Ocean Live, so the alerts below can't show.
     @State private var alertsBlocked = false
@@ -158,7 +160,7 @@ struct SettingsView: View {
                 SliderRow(label: "Send every", value: s.abrpEverySec, range: 5...60, suffix: " sec") { v in car.updateSettings { $0.abrpEverySec = v } }
                 ToggleRow(label: "Include phone location", value: s.abrpLocation) { v in car.updateSettings { $0.abrpLocation = v } }
                 Note(String(localized: "Leave both empty to send nothing to ABRP. In ABRP open your car, choose Live data, then Generic to get the token. The API key is a free telemetry key from abetterrouteplanner.com/resources/api."))
-                Note(String(localized: "Apart from ABRP, Ocean Live uses the internet for your account and balance, Any questions? (questions and reports about answers), planning and sending trips (the places, and your location for My location), Driftwood (pairing this phone, the car's status and your commands), Security Access (the car's VIN and the module's seed) and tips, which go through the App Store. The privacy policy has the details."))
+                Note(Self.internetUse)
             }
 
             SectionTitle(String(localized: "Advanced"))
@@ -174,6 +176,7 @@ struct SettingsView: View {
                     .padding(.top, 10)
             }
 
+            #if SECURITY_ACCESS
             SectionTitle(String(localized: "Security access"))
             CardBox {
                 Button { showSecurity = true } label: {
@@ -186,6 +189,7 @@ struct SettingsView: View {
                 .buttonStyle(PressStyle())
                 Note(String(localized: "Advanced: unlock UDS SecurityAccess (0x27) on a module. Owner or authorized use only."))
             }
+            #endif
 
             // The owner's business use log: TestFlight and debug builds only, and only for the owner.
             if BusinessLog.available(isTestFlight: BusinessLog.isTestFlight, isDebug: BusinessLog.isDebug,
@@ -193,7 +197,7 @@ struct SettingsView: View {
                 BusinessLogSection()
             }
 
-            let footer = Text("Ocean Live \(Self.version) · unofficial community app. It mostly reads from the car, except when you clear fault codes or restart a module from the Faults tab, or use the Security Access add-on.")
+            let footer = Text(Self.about)
                 .font(.ds(size: 12)).foregroundStyle(Theme.dim).padding(.top, 18)
             if BusinessLog.buildAllows {
                 // Holding the version text for two seconds turns the business use log on or off, for when the
@@ -208,7 +212,9 @@ struct SettingsView: View {
                 footer
             }
         }
+        #if SECURITY_ACCESS
         .sheet(isPresented: $showSecurity) { SecurityAccessView().environmentObject(car) }
+        #endif
         .alert("Clear all car data?", isPresented: $confirmClear) {
             Button("Clear", role: .destructive) { car.clearCarData() }
             Button("Cancel", role: .cancel) {}
@@ -220,6 +226,24 @@ struct SettingsView: View {
     }
 
     private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+
+    /// What the app uses the internet for, besides ABRP.
+    private static var internetUse: String {
+        #if SECURITY_ACCESS
+        return String(localized: "Apart from ABRP, Ocean Live uses the internet for your account and balance, Any questions? (questions and reports about answers), planning and sending trips (the places, and your location for My location), Driftwood (pairing this phone, the car's status and your commands), Security Access (the car's VIN and the module's seed) and tips, which go through the App Store. The privacy policy has the details.")
+        #else
+        return String(localized: "Apart from ABRP, Ocean Live uses the internet for your account and balance, Any questions? (questions and reports about answers), planning and sending trips (the places, and your location for My location), Driftwood (pairing this phone, the car's status and your commands) and tips, which go through the App Store. The privacy policy has the details.")
+        #endif
+    }
+
+    /// The line at the bottom, with the version.
+    private static var about: String {
+        #if SECURITY_ACCESS
+        return String(localized: "Ocean Live \(Self.version) · unofficial community app. It mostly reads from the car, except when you clear fault codes or restart a module from the Faults tab, or use the Security Access add-on.")
+        #else
+        return String(localized: "Ocean Live \(Self.version) · unofficial community app. It mostly reads from the car, except when you clear fault codes or restart a module from the Faults tab.")
+        #endif
+    }
 
     /// A typed price, or nil while it isn't a valid number. Empty means not set.
     static func price(_ text: String) -> Double? {

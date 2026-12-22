@@ -128,8 +128,10 @@ final class Car: ObservableObject {
     private var v12Ahead: [V12Sample] = []
     /// Quick checks that couldn't reach the adapter during the latest night of watching.
     @Published private(set) var v12Missed = 0
+    #if SECURITY_ACCESS
     /// Live state of a Security Access (UDS 0x27) unlock attempt.
     @Published private(set) var security = SecurityState()
+    #endif
 
     private let transport = ElmTransport()
     private let bus = AsyncLock()
@@ -1485,6 +1487,7 @@ final class Car: ObservableObject {
         if !action.running { action = ActionRun() }
     }
 
+    #if SECURITY_ACCESS
     // MARK: Security access (service 27): seed -> signed key
 
     func dismissSecurity() {
@@ -1597,6 +1600,7 @@ final class Car: ObservableObject {
         let t = (s ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? "NO DATA" : t
     }
+    #endif
 
     private func runAction(_ kind: CarAction, _ requested: [Ecu]) {
         // Safety-critical modules are never restarted, even if asked.
